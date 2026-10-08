@@ -19,5 +19,6 @@ private/
 
 # Data snapshots, LLM cache and build output: never committed (snapshots are GitHub release assets, see data/README.md)
 data/raw/
+data/*.zip
 data/cache/
 data/build/
