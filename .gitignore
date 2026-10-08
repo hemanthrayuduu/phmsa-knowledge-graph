@@ -1,0 +1,23 @@
+# macOS and editors
+.DS_Store
+~$*
+*.swp
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv*/
+venv/
+
+# Secrets
+.env
+
+# Personal files kept on the local disk only
+private/
+
+# Data snapshots, LLM cache and build output: never committed (snapshots are GitHub release assets, see data/README.md)
+data/raw/
+data/cache/
+data/build/
