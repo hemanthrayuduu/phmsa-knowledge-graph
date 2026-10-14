@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: design phase.** The four data sources have been profiled and linked (see [How the data connects](#how-the-data-connects)). The ontology, the two graph stores and the agents come next; see the [roadmap](docs/architecture/architecture.md#roadmap).
+> **Status: design phase.** The four data sources have been profiled and linked (see [How the data connects](#how-the-data-connects)). The ontology, the two graph stores and the agents come next; see the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -48,6 +48,7 @@ docs/
 data/
   README.md                every source, how to download the snapshot, what was removed
   SHA256SUMS               checksum of every snapshot file
+ROADMAP.md                 milestones and progress
 LICENSE                    Apache License 2.0
 ```
 
