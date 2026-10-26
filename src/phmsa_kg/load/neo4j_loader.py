@@ -99,7 +99,13 @@ def _chunks(rows: list[dict]) -> Iterator[list[dict]]:
         yield rows[start:start + BATCH]
 
 
-def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver) -> dict[str, int]:
+def relationship_query(kind: str, start: str, end: str) -> str:
+    """Both ends are matched with their label, so each lookup uses the unique index on iri."""
+    return (f"UNWIND $rows AS row MATCH (a:{start} {{iri: row.`from`}}) MATCH (b:{end} {{iri: row.`to`}}) "
+            f"MERGE (a)-[:{kind}]->(b)")
+
+
+def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapping: dict) -> dict[str, int]:
     """MERGE every node by IRI, then every relationship. Returns the node count per label, read back."""
     labels = list(nodes)
     with driver.session() as session:
@@ -111,7 +117,7 @@ def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver) -> d
                 session.run(f"UNWIND $rows AS row MERGE (n:{name} {{iri: row.iri}}) SET n += row",
                             rows=chunk).consume()
         for kind, rows in rels.items():
+            start, end = mapping["endpoints"][kind]
             for chunk in _chunks(rows):
-                session.run(f"UNWIND $rows AS row MATCH (a {{iri: row.`from`}}) MATCH (b {{iri: row.`to`}}) "
-                            f"MERGE (a)-[:{kind}]->(b)", rows=chunk).consume()
+                session.run(relationship_query(kind, start, end), rows=chunk).consume()
         return {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}

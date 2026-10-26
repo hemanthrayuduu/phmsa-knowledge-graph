@@ -75,7 +75,7 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
             return False, f"skipped: {exc}"
         try:
             nodes, rels = to_rows(facts, reasons, mapping)
-            counts = load(nodes, rels, driver)
+            counts = load(nodes, rels, driver, mapping)
             mark_build(driver, build_id)
         except errors as exc:
             return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run make slice again"

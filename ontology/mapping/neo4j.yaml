@@ -19,3 +19,14 @@ relationships:
   inCategory: IN_CATEGORY
   refersTo: REFERS_TO
   forOperator: FOR_OPERATOR
+endpoints:  # relationship type: [start label, end label], from each object property's domain and range
+  REPORTED_BY: [Incident, Operator]
+  HAS_CAUSE: [Incident, Cause]
+  BROADER: [Cause, Cause]
+  AGAINST: [EnforcementCase, Operator]
+  NAMES: [EnforcementCase, Incident]
+  ALLEGES: [EnforcementCase, AllegedViolation]
+  CITES: [AllegedViolation, Section]
+  IN_CATEGORY: [AllegedViolation, ViolationCategory]
+  REFERS_TO: [Section, Section]
+  FOR_OPERATOR: [Mileage, Operator]

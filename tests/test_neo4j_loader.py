@@ -16,8 +16,8 @@ def test_rows(tiny_facts):
 @pytest.mark.neo4j
 def test_load_is_idempotent(neo4j_driver, tiny_facts):
     nodes, rels = to_rows(tiny_facts, {}, MAPPING)
-    first = load(nodes, rels, neo4j_driver)
-    second = load(nodes, rels, neo4j_driver)
+    first = load(nodes, rels, neo4j_driver, MAPPING)
+    second = load(nodes, rels, neo4j_driver, MAPPING)
     assert first == second and first["Incident"] == len(tiny_facts.incidents)
 
 
@@ -49,3 +49,21 @@ def test_load_failure_after_wipe_is_reported(neo4j_driver, tiny_facts, monkeypat
     monkeypatch.setattr(build, "load", broken_load)
     loaded, message = build._load_neo4j(tiny_facts, {}, "test-build")
     assert not loaded and message.startswith("failed")
+
+
+def _operators(plan: dict) -> list[str]:
+    return [plan["operatorType"], *(op for child in plan.get("children", []) for op in _operators(child))]
+
+
+@pytest.mark.neo4j
+def test_relationship_load_uses_the_iri_index(neo4j_driver, tiny_facts):
+    from phmsa_kg.load.neo4j_loader import relationship_query
+
+    nodes, rels = to_rows(tiny_facts, {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)  # creates the uniqueness constraints on iri
+    start, end = MAPPING["endpoints"]["REPORTED_BY"]
+    with neo4j_driver.session() as session:
+        plan = session.run("EXPLAIN " + relationship_query("REPORTED_BY", start, end), rows=[]).consume().plan
+    operators = _operators(plan)
+    assert not any("AllNodesScan" in o for o in operators), operators
+    assert any("NodeUniqueIndexSeek" in o for o in operators), operators
