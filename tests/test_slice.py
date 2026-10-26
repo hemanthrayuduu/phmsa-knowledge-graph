@@ -17,7 +17,9 @@ def test_slice_answers(raw_dir, tmp_path):
     g = latest_graph(tmp_path)
     cq1 = ask("cq1", g)
     assert len({row["number"] for row in cq1}) == 22
-    assert {"number": "195.573", "refers_to": "195.452"} in [{k: row[k] for k in ("number", "refers_to")} for row in cq1]
+    pairs = [{k: row[k] for k in ("number", "refers_to")} for row in cq1]
+    assert {"number": "195.573", "refers_to": "195.452"} in pairs
+    assert {"number": "195.589", "refers_to": "195.579"} in pairs  # "§§ 195.569, 195.573(a) and (b), and 195.579(b)(3)"
     cq2 = ask("cq2", g, incident="hl/20100181")
     assert cq2[0]["significant"] is True and cq2[0]["phmsa_flag"] is True
     assert {row["reason"] for row in cq2} == {"at least 50 barrels of another liquid",

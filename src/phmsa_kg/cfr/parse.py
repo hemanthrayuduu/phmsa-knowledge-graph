@@ -15,6 +15,10 @@ _SEC = r"\d{2,3}\.\d+[a-z]?(?:\([a-zA-Z0-9]+\))*"
 # "§§ 195.402 and 195.404(a)", "§§ 192.3, 192.7 or § 192.9": a list after a double section sign
 _LIST = re.compile(rf"§§\s*({_SEC}(?:(?:,\s*|\s+)(?:and\s+|or\s+|through\s+|to\s+)?(?:§\s*)?{_SEC})*)")
 _ONE = re.compile(r"§\s*(\d{2,3}\.\d+[a-z]?)")
+# A number in the pipeline safety parts (190 to 199) is a reference even without its own section sign:
+# "§§ 195.573(a) and (b), and 195.579", "§ 195.50 and 195.52", "49 CFR 190.206", "Section 192.925", "under 195.402".
+# One that follows a letter or digit is part of a name, as in "ASME B31.8".
+_BARE = re.compile(r"(?<![\w.])(19\d\.\d+[a-z]?)")
 _NUMBER = re.compile(r"\d{2,3}\.\d+[a-z]?")
 _SKIP = {"HEAD", "CITA", "SOURCE", "AUTH", "EDNOTE"}
 
@@ -30,6 +34,7 @@ def section_refs(text: str, own: str) -> set[str]:
         found.update(_NUMBER.findall(match.group(1)))
     masked = _LIST.sub(lambda m: " " * len(m.group(0)), text)
     found.update(_ONE.findall(masked))
+    found.update(_BARE.findall(text))
     found.discard(own)
     return found
 
