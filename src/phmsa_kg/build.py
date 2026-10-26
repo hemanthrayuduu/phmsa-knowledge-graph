@@ -13,7 +13,7 @@ import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
-from phmsa_kg.facts.models import FactSet
+from phmsa_kg.facts.models import FactSet, Operator
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
@@ -35,10 +35,19 @@ def _input(raw_dir: Path, default: Path) -> Path:
     return Path(raw_dir) / default.relative_to(config.RAW_DIR)
 
 
-def build_facts(raw_dir: Path, operators: Iterable[int]) -> FactSet:
-    incidents, ops, causes = read_incidents(_input(raw_dir, config.INCIDENT_FILE), operators)
-    cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents})
-    mileage = read_decade_mileage(_input(raw_dir, config.ANNUAL_HL_DIR), operators)
+def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] | None = None) -> FactSet:
+    """Read every source for the operators. Rows a reader can't use are listed in `quarantine`."""
+    operators = list(operators)
+    incidents, ops, causes = read_incidents(_input(raw_dir, config.INCIDENT_FILE), operators, quarantine)
+    cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents},
+                                   quarantine)
+    mileage = read_decade_mileage(_input(raw_dir, config.ANNUAL_HL_DIR), operators, quarantine=quarantine)
+    # An operator can have cases or mileage but no liquid incidents: every one referenced gets a node.
+    known = {o.iri for o in ops}
+    names = {c.operator_iri: c.operator_name for c in cases if c.operator_name}
+    for iri in sorted({c.operator_iri for c in cases} | {m.operator_iri for m in mileage}):
+        if iri not in known:
+            ops.append(Operator(iri=iri, operator_id=int(iri.rsplit("/", 1)[1]), name=names.get(iri)))
     ecfr = _input(raw_dir, config.ECFR_DIR)
     sections = parse_part(ecfr / "part-192.xml") + parse_part(ecfr / "part-195.xml")
     parsed = {s.number for s in sections}
@@ -65,7 +74,8 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[bool, st
 
 def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_DIR,
                 operators: Iterable[int] = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
-    facts = build_facts(raw_dir, operators)
+    quarantine: list[str] = []
+    facts = build_facts(raw_dir, operators, quarantine)
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
     report = run_gate(graph, config.SHAPES_FILE)  # raises GateFailed: nothing unvalidated is written or loaded
 
@@ -83,8 +93,10 @@ def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_D
         "stubs": sum(s.stub for s in facts.sections),
         "mileage": len(facts.mileage),
         "triples": len(graph),
+        "quarantined": len(quarantine),
     }
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
+    (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
     (Path(build_dir) / "latest.txt").write_text(build_id)
 
     loaded, message = _load_neo4j(facts, significance(graph)) if load_neo4j else (False, "skipped (--no-neo4j)")

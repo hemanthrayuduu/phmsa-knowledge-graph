@@ -42,16 +42,17 @@ def _int(value) -> int | None:
 
 
 def _float(value) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
+    """Blank means no miles (0). A thousands separator is allowed; other text raises ValueError."""
+    if value is None or (isinstance(value, str) and value.strip() == ""):
         return 0.0
+    return float(str(value).replace(",", ""))
 
 
-def read_decade_mileage(annual_dir: Path, operator_ids: Iterable[int],
-                        years: range = range(2010, 2026)) -> list[MileageRecord]:
+def read_decade_mileage(annual_dir: Path, operator_ids: Iterable[int], years: range = range(2010, 2026),
+                        quarantine: list[str] | None = None) -> list[MileageRecord]:
     """Sum each operator's reported miles per year and state (PHMSA files one report per commodity and per
-    interstate/intrastate pipe, so one operator can have several rows for the same state)."""
+    interstate/intrastate pipe, so one operator can have several rows for the same state). A row with an
+    unreadable mileage is set aside with a reason in `quarantine`, never counted as zero."""
     wanted = {int(o) for o in operator_ids}
     totals: dict[tuple[int, int, str], float] = {}
     for year in years:
@@ -72,7 +73,14 @@ def read_decade_mileage(annual_dir: Path, operator_ids: Iterable[int],
                 if operator not in wanted or state is None:
                     continue
                 key = (operator, _int(row[ix["REPORT_YEAR"]]) or year, state)
-                totals[key] = totals.get(key, 0.0) + _float(row[ix["PARTITOTAL"]])
+                try:
+                    miles = _float(row[ix["PARTITOTAL"]])
+                except ValueError:
+                    if quarantine is not None:
+                        quarantine.append(f"mileage {operator} {key[1]} {state}: unreadable PARTITOTAL "
+                                          f"{row[ix['PARTITOTAL']]!r}")
+                    continue
+                totals[key] = totals.get(key, 0.0) + miles
         finally:
             workbook.close()
     return [

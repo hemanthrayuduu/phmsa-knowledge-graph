@@ -32,3 +32,17 @@ def test_read_slice_cases(raw_dir):
     assert by_cit["195.52(a)"].category_iri == category_iri("Reporting")
     assert by_cit["195.505(c)"].category_iri == category_iri("Operator Qualification")
     assert by_cit["195.452(h)(2)"].section_number == "195.452" and by_cit["195.452(h)(2)"].paragraph == "(h)(2)"
+
+
+def test_case_reader_skips_blank_cells(tmp_path):
+    header = ["CPF_Number", "Operator_ID", "Operator_Name", "Case_Type", "Opened_Date", "Report_Number",
+              "Violation_Category", "Cited_Regulations"]
+    rows = [["1001", "1", "A CO", "Warning Letter", "1/2/20", "", "Reporting", "195.52(a)"],
+            ["1002", "", "B CO", "Warning Letter", "1/2/20", "", "Reporting", "195.52(a)"],  # blank operator
+            ["1003", "1", "A CO", "Warning Letter", "", "", "Reporting", "195.52(a)"]]  # blank opened date
+    path = tmp_path / "enforcement.txt"
+    path.write_text("\n".join("\t".join(r) for r in [header, *rows]) + "\n", encoding="latin-1")
+    quarantine: list[str] = []
+    cases, _ = read_cases(path, [1], set(), quarantine=quarantine)
+    assert [c.cpf for c in cases] == ["1001"]
+    assert len(quarantine) == 1 and "1003" in quarantine[0]

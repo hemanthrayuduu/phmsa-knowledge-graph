@@ -53,7 +53,9 @@ def infer_category(case_categories: list[str], section: str | None, votes: dict[
     return max(best)[1] if best else None
 
 
-def read_cases(path: Path, operator_ids: Iterable[int], incident_iris: set[str]) -> tuple[list[Case], list[Category]]:
+def read_cases(path: Path, operator_ids: Iterable[int], incident_iris: set[str],
+               quarantine: list[str] | None = None) -> tuple[list[Case], list[Category]]:
+    """Read the operators' cases. A case with an unreadable opened date is set aside with a reason in `quarantine`."""
     wanted = {int(o) for o in operator_ids}
     df = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False, encoding="latin-1")
     df = df.apply(lambda column: column.str.strip())
@@ -61,8 +63,14 @@ def read_cases(path: Path, operator_ids: Iterable[int], incident_iris: set[str])
 
     cases: list[Case] = []
     categories: dict[str, Category] = {}
-    for row in df[df.Operator_ID.astype(int).isin(wanted)].itertuples(index=False):
+    for row in df[pd.to_numeric(df.Operator_ID, errors="coerce").isin(wanted)].itertuples(index=False):
         cpf = row.CPF_Number
+        try:
+            opened = datetime.strptime(row.Opened_Date, "%m/%d/%y").date()
+        except ValueError:
+            if quarantine is not None:
+                quarantine.append(f"case {cpf}: unreadable Opened_Date {row.Opened_Date!r}")
+            continue
         names: list[str] = []
         for item in split_list(row.Report_Number):
             match = _REPORT.fullmatch(item)
@@ -82,7 +90,8 @@ def read_cases(path: Path, operator_ids: Iterable[int], incident_iris: set[str])
                 paragraph=paragraph, category_iri=category_iri(category) if category else None,
             ))
         cases.append(Case(
-            iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(int(row.Operator_ID)), case_type=row.Case_Type,
-            opened=datetime.strptime(row.Opened_Date, "%m/%d/%y").date(), names=names, violations=violations,
+            iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(int(float(row.Operator_ID))),
+            operator_name=row.Operator_Name or None, case_type=row.Case_Type, opened=opened, names=names,
+            violations=violations,
         ))
     return cases, list(categories.values())

@@ -24,8 +24,9 @@ def _text(value) -> str | None:
 
 
 def _number(value) -> float:
+    """Blank means none reported (0). A thousands separator is allowed; other text raises ValueError."""
     text = _text(value)
-    return float(text) if text is not None else 0.0
+    return float(text.replace(",", "")) if text is not None else 0.0
 
 
 def _yes(value) -> bool:
@@ -42,41 +43,54 @@ def total_barrels(unintentional: str | None, intentional: str | None) -> float:
     return _number(unintentional) + _number(intentional)
 
 
-def read_incidents(path: Path, operator_ids: Iterable[int]) -> tuple[list[Incident], list[Operator], list[Cause]]:
+def read_incidents(path: Path, operator_ids: Iterable[int],
+                   quarantine: list[str] | None = None) -> tuple[list[Incident], list[Operator], list[Cause]]:
+    """Read the operators' incidents. A row missing its date or cause, or with an unreadable number, is set
+    aside with a reason in `quarantine` instead of stopping the build."""
     wanted = {int(o) for o in operator_ids}
     df = pd.read_excel(path, sheet_name=INCIDENT_SHEET, dtype=str, usecols=COLUMNS)
-    df = df[df.OPERATOR_ID.astype(int).isin(wanted)]
+    df = df[pd.to_numeric(df.OPERATOR_ID, errors="coerce").isin(wanted)]
 
     incidents: list[Incident] = []
     causes: dict[str, Cause] = {}
     names: dict[int, tuple[datetime, str | None]] = {}
     for row in df.itertuples(index=False):
-        when = datetime.strptime(row.LOCAL_DATETIME, "%Y-%m-%d %H:%M:%S")
-        op = int(row.OPERATOR_ID)
-        category, detail = _text(row.CAUSE), _text(row.CAUSE_DETAILS)
+        try:
+            when_text, category, detail = _text(row.LOCAL_DATETIME), _text(row.CAUSE), _text(row.CAUSE_DETAILS)
+            if when_text is None:
+                raise ValueError("blank LOCAL_DATETIME")
+            if category is None:
+                raise ValueError("blank CAUSE")
+            when = datetime.strptime(when_text, "%Y-%m-%d %H:%M:%S")
+            op = int(float(row.OPERATOR_ID))
+            incident = Incident(
+                iri=incident_iri("hl", row.REPORT_NUMBER),
+                system="hl",
+                report_number=row.REPORT_NUMBER,
+                operator_iri=operator_iri(op),
+                date=when.date(),
+                state=_text(row.ONSHORE_STATE_ABBREVIATION),
+                line_pipe=(_text(row.SYSTEM_PART_INVOLVED) or "").startswith("ONSHORE PIPELINE"),
+                cause_iri=cause_iri(category, detail),
+                fatalities=int(_number(row.FATAL)),
+                injuries=int(_number(row.INJURE)),
+                cost_1984=_number(row.TOTAL_COST_IN84),
+                barrels=total_barrels(row.UNINTENTIONAL_RELEASE_BBLS, row.INTENTIONAL_RELEASE_BBLS),
+                hvl=is_hvl(row.COMMODITY_RELEASED_TYPE),
+                fire=_yes(row.IGNITE_IND),
+                explosion=_yes(row.EXPLODE_IND),
+                phmsa_significant_flag=_yes(row.SIGNIFICANT),
+            )
+        except ValueError as problem:
+            if quarantine is not None:
+                quarantine.append(f"incident hl/{row.REPORT_NUMBER}: {problem}")
+            continue
         causes.setdefault(cause_iri(category), Cause(iri=cause_iri(category), label=category))
         if detail:
             causes.setdefault(cause_iri(category, detail),
                               Cause(iri=cause_iri(category, detail), label=detail, broader_iri=cause_iri(category)))
         if op not in names or when >= names[op][0]:
             names[op] = (when, _text(row.NAME))
-        incidents.append(Incident(
-            iri=incident_iri("hl", row.REPORT_NUMBER),
-            system="hl",
-            report_number=row.REPORT_NUMBER,
-            operator_iri=operator_iri(op),
-            date=when.date(),
-            state=_text(row.ONSHORE_STATE_ABBREVIATION),
-            line_pipe=(_text(row.SYSTEM_PART_INVOLVED) or "").startswith("ONSHORE PIPELINE"),
-            cause_iri=cause_iri(category, detail),
-            fatalities=int(_number(row.FATAL)),
-            injuries=int(_number(row.INJURE)),
-            cost_1984=_number(row.TOTAL_COST_IN84),
-            barrels=total_barrels(row.UNINTENTIONAL_RELEASE_BBLS, row.INTENTIONAL_RELEASE_BBLS),
-            hvl=is_hvl(row.COMMODITY_RELEASED_TYPE),
-            fire=_yes(row.IGNITE_IND),
-            explosion=_yes(row.EXPLODE_IND),
-            phmsa_significant_flag=_yes(row.SIGNIFICANT),
-        ))
+        incidents.append(incident)
     operators = [Operator(iri=operator_iri(op), operator_id=op, name=name) for op, (_, name) in sorted(names.items())]
     return incidents, operators, list(causes.values())

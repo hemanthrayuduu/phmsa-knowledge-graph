@@ -60,6 +60,7 @@ class Case(BaseModel):
     iri: str
     cpf: str
     operator_iri: str
+    operator_name: str | None = None
     case_type: str
     opened: date
     names: list[str] = []
