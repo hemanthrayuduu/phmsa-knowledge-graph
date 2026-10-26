@@ -1,0 +1,21 @@
+# How the ontology maps to the property graph: one label per class, one relationship type per object property.
+labels:
+  operator: Operator
+  incident: Incident
+  cause: Cause
+  category: ViolationCategory
+  case: EnforcementCase
+  alleged_violation: AllegedViolation
+  section: Section
+  mileage: Mileage
+relationships:
+  reportedBy: REPORTED_BY
+  hasCause: HAS_CAUSE
+  broader: BROADER
+  againstOperator: AGAINST
+  names: NAMES
+  alleges: ALLEGES
+  cites: CITES
+  inCategory: IN_CATEGORY
+  refersTo: REFERS_TO
+  forOperator: FOR_OPERATOR

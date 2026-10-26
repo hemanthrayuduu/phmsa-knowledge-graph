@@ -1,0 +1,91 @@
+"""The same facts as a property graph: nodes keyed by IRI, loaded into Neo4j with MERGE so reloading is safe."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from phmsa_kg.facts.models import FactSet
+
+BATCH = 1000
+
+
+def to_rows(facts: FactSet, significance: dict[str, list[str]],
+            mapping: dict) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
+    """Nodes by label and relationships by type, named through the ontology's Neo4j mapping."""
+    label, rel = mapping["labels"], mapping["relationships"]
+    sections = {s.iri for s in facts.sections}
+    section_iri = {s.number: s.iri for s in facts.sections}
+    nodes: dict[str, list[dict]] = {name: [] for name in label.values()}
+    rels: dict[str, list[dict]] = {name: [] for name in rel.values()}
+
+    def link(kind: str, start: str, end: str) -> None:
+        rels[rel[kind]].append({"from": start, "to": end})
+
+    for op in facts.operators:
+        nodes[label["operator"]].append({"iri": op.iri, "operator_id": op.operator_id, "name": op.name})
+    for c in facts.causes:
+        nodes[label["cause"]].append({"iri": c.iri, "label": c.label})
+        if c.broader_iri:
+            link("broader", c.iri, c.broader_iri)
+    for c in facts.categories:
+        nodes[label["category"]].append({"iri": c.iri, "label": c.label})
+    for i in facts.incidents:
+        reasons = significance.get(i.iri, [])
+        nodes[label["incident"]].append({
+            "iri": i.iri, "system": i.system, "report_number": i.report_number, "date": i.date, "state": i.state,
+            "line_pipe": i.line_pipe, "fatalities": i.fatalities, "injuries": i.injuries, "cost_1984": i.cost_1984,
+            "barrels": i.barrels, "hvl": i.hvl, "fire": i.fire, "explosion": i.explosion,
+            "phmsa_significant_flag": i.phmsa_significant_flag, "significant": bool(reasons),
+            "significance_reasons": reasons,
+        })
+        link("reportedBy", i.iri, i.operator_iri)
+        link("hasCause", i.iri, i.cause_iri)
+    for s in facts.sections:
+        nodes[label["section"]].append({"iri": s.iri, "number": s.number, "part": s.part, "title": s.title,
+                                        "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub})
+        for number in s.refers_to:
+            if number in section_iri:
+                link("refersTo", s.iri, section_iri[number])
+    for case in facts.cases:
+        nodes[label["case"]].append({"iri": case.iri, "cpf": case.cpf, "case_type": case.case_type,
+                                     "opened": case.opened})
+        link("againstOperator", case.iri, case.operator_iri)
+        for incident in case.names:
+            link("names", case.iri, incident)
+        for v in case.violations:
+            nodes[label["alleged_violation"]].append({"iri": v.iri, "citation": v.citation,
+                                                      "section_number": v.section_number, "paragraph": v.paragraph})
+            link("alleges", case.iri, v.iri)
+            target = section_iri.get(v.section_number or "")
+            if target in sections:
+                link("cites", v.iri, target)
+            if v.category_iri:
+                link("inCategory", v.iri, v.category_iri)
+    for m in facts.mileage:
+        nodes[label["mileage"]].append({"iri": m.iri, "system": m.system, "year": m.year, "state": m.state,
+                                        "miles": m.miles})
+        link("forOperator", m.iri, m.operator_iri)
+    return nodes, rels
+
+
+def _chunks(rows: list[dict]) -> Iterator[list[dict]]:
+    for start in range(0, len(rows), BATCH):
+        yield rows[start:start + BATCH]
+
+
+def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver) -> dict[str, int]:
+    """MERGE every node by IRI, then every relationship. Returns the node count per label, read back."""
+    labels = list(nodes)
+    with driver.session() as session:
+        for name in labels:
+            session.run(f"CREATE CONSTRAINT {name.lower()}_iri IF NOT EXISTS "
+                        f"FOR (n:{name}) REQUIRE n.iri IS UNIQUE").consume()
+        for name, rows in nodes.items():
+            for chunk in _chunks(rows):
+                session.run(f"UNWIND $rows AS row MERGE (n:{name} {{iri: row.iri}}) SET n += row",
+                            rows=chunk).consume()
+        for kind, rows in rels.items():
+            for chunk in _chunks(rows):
+                session.run(f"UNWIND $rows AS row MATCH (a {{iri: row.`from`}}) MATCH (b {{iri: row.`to`}}) "
+                            f"MERGE (a)-[:{kind}]->(b)", rows=chunk).consume()
+        return {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}
