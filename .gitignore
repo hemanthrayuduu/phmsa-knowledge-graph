@@ -23,3 +23,11 @@ data/raw/
 data/*.zip
 data/cache/
 data/build/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local secrets such as the GraphDB license key
+secrets/

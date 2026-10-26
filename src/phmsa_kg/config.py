@@ -1,0 +1,42 @@
+"""Paths, identifiers and settings shared by the whole package."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+BASE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/"
+ONT = BASE + "ontology#"
+ID = BASE + "id/"
+
+ROOT = Path(__file__).resolve().parents[2]
+RAW_DIR = ROOT / "data" / "raw"
+BUILD_DIR = ROOT / "data" / "build"
+
+# The first slice: Enbridge, Enterprise Crude, Buckeye and Mid-Valley (hazardous liquid only).
+SLICE_OPERATORS: tuple[int, ...] = (11169, 30829, 1845, 12470)
+
+INCIDENT_FILE = RAW_DIR / "PHMSA_Pipeline_Safety_Flagged_Incidents" / "hl2010toPresent.xlsx"
+INCIDENT_SHEET = "hl2010toPresent"
+ENFORCEMENT_FILE = RAW_DIR / "PHMSA Pipeline Enforcement Raw Data.txt"
+ANNUAL_HL_DIR = RAW_DIR / "annual_hazardous_liquid_2010_present"
+ECFR_DIR = RAW_DIR / "ecfr_title49_parts_192_195_2026-10-01"
+TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
+
+
+def _dotenv(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    return values
+
+
+def neo4j_settings() -> tuple[str, str, str]:
+    """URI, user and password for the local Neo4j. The environment wins over `.env`."""
+    dotenv = _dotenv(ROOT / ".env")
+    password = os.environ.get("NEO4J_PASSWORD") or dotenv.get("NEO4J_PASSWORD", "")
+    return os.environ.get("NEO4J_URI", "bolt://localhost:7687"), "neo4j", password
