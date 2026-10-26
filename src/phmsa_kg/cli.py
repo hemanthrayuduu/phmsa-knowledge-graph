@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import re
+import sys
 
 import neo4j
 
@@ -31,6 +33,14 @@ def print_table(rows: list[dict]) -> None:
         print("  ".join(v[:w].ljust(w) for v, w in zip(r, widths)))
 
 
+def incident_id(value: str) -> str:
+    """`--incident` names the system and the report number, as in hl/20100181."""
+    if not re.fullmatch(r"[a-z]+/\d+", value):
+        raise argparse.ArgumentTypeError(f"{value!r} isn't an incident: give the system and report number, "
+                                         "like hl/20100181")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -38,7 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--no-neo4j", action="store_true", help="build the RDF graph only")
     question = commands.add_parser("ask", help="answer a competency question")
     question.add_argument("cq", choices=sorted(QUESTIONS))
-    question.add_argument("--incident", default="hl/20100181", help="for cq2: system/report number")
+    question.add_argument("--incident", type=incident_id, default="hl/20100181",
+                          help="for cq2: system/report number")
     question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
     args = parser.parse_args(argv)
 
@@ -59,10 +70,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.cq != "cq3":
             parser.error("only cq3 has a Cypher version in this slice")
         uri, user, password = config.neo4j_settings()
-        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
-            print_table(ask_neo4j_cq3(driver))
+        try:
+            with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+                rows = ask_neo4j_cq3(driver)
+        except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+            print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make slice.",
+                  file=sys.stderr)
+            return 1
+        print_table(rows)
         return 0
-    print_table(ask(args.cq, latest_graph(), incident=args.incident if args.cq == "cq2" else None))
+    try:
+        graph = latest_graph()
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make slice first.", file=sys.stderr)
+        return 1
+    print_table(ask(args.cq, graph, incident=args.incident if args.cq == "cq2" else None))
     return 0
 
 

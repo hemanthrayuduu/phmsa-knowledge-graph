@@ -10,9 +10,11 @@ from phmsa_kg import config
 from phmsa_kg.ids import cause_iri, incident_iri
 
 
-def latest_graph(build_dir: Path = config.BUILD_DIR) -> Graph:
-    build_id = (Path(build_dir) / "latest.txt").read_text().strip()
-    return Graph().parse(Path(build_dir) / build_id / "facts.ttl")
+def latest_graph(build_dir: Path | None = None) -> Graph:
+    """The latest build's graph. Raises FileNotFoundError when nothing has been built."""
+    build_dir = Path(build_dir or config.BUILD_DIR)
+    build_id = (build_dir / "latest.txt").read_text().strip()
+    return Graph().parse(build_dir / build_id / "facts.ttl")
 
 
 def ask(cq: str, graph: Graph, incident: str | None = None) -> list[dict]:
