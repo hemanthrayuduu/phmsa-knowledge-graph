@@ -1,0 +1,55 @@
+"""IRIs minted from source keys, so every rebuild gives every thing the same identifier."""
+
+from __future__ import annotations
+
+import re
+
+from phmsa_kg.config import ID
+
+_SECTION_CITATION = re.compile(r"^(\d{2,3}\.\d+[a-z]?)((?:\([0-9a-zA-Z]+\))*)$")
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def operator_iri(operator_id: int) -> str:
+    return f"{ID}operator/{operator_id}"
+
+
+def incident_iri(system: str, report_number: str) -> str:
+    return f"{ID}incident/{system}/{report_number}"
+
+
+def case_iri(cpf: str) -> str:
+    return f"{ID}case/{cpf}"
+
+
+def violation_iri(cpf: str, citation: str) -> str:
+    """`195.402(c)(3)` becomes `…/violation/195.402-c-3`; anything else is slugged as written."""
+    match = _SECTION_CITATION.match(citation.strip())
+    if match:
+        key = match.group(1) + "".join("-" + label for label in re.findall(r"\(([0-9a-zA-Z]+)\)", match.group(2)))
+    else:
+        key = slug(citation)
+    return f"{case_iri(cpf)}/violation/{key}"
+
+
+def section_iri(number: str) -> str:
+    return f"{ID}cfr/49/{number}"
+
+
+def cause_iri(category: str, detail: str | None = None) -> str:
+    return f"{ID}cause/{slug(category)}" + (f"/{slug(detail)}" if detail else "")
+
+
+def category_iri(name: str) -> str:
+    return f"{ID}violation-category/{slug(name)}"
+
+
+def mileage_iri(system: str, operator_id: int, year: int, state: str) -> str:
+    return f"{ID}mileage/{system}/{operator_id}/{year}/{state}"
+
+
+def scheme_iri(name: str) -> str:
+    return f"{ID}scheme/{name}"
