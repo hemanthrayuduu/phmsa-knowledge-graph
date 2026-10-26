@@ -1,0 +1,77 @@
+"""49 CFR sections, their cross-references, and title-only stubs for sections in parts the graph doesn't load."""
+
+from __future__ import annotations
+
+import json
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+from pathlib import Path
+
+from phmsa_kg.facts.models import Section
+from phmsa_kg.ids import section_iri
+
+_SEC = r"\d{2,3}\.\d+[a-z]?(?:\([a-zA-Z0-9]+\))*"
+# "§§ 195.402 and 195.404(a)", "§§ 192.3, 192.7 or § 192.9": a list after a double section sign
+_LIST = re.compile(rf"§§\s*({_SEC}(?:(?:,\s*|\s+)(?:and\s+|or\s+|through\s+|to\s+)?(?:§\s*)?{_SEC})*)")
+_ONE = re.compile(r"§\s*(\d{2,3}\.\d+[a-z]?)")
+_NUMBER = re.compile(r"\d{2,3}\.\d+[a-z]?")
+_SKIP = {"HEAD", "CITA", "SOURCE", "AUTH", "EDNOTE"}
+
+
+def _plain(element: ET.Element | None) -> str:
+    return re.sub(r"\s+", " ", "".join(element.itertext())).strip() if element is not None else ""
+
+
+def section_refs(text: str, own: str) -> set[str]:
+    """Section numbers a section's text refers to (paragraphs dropped, ranges not expanded)."""
+    found: set[str] = set()
+    for match in _LIST.finditer(text):
+        found.update(_NUMBER.findall(match.group(1)))
+    masked = _LIST.sub(lambda m: " " * len(m.group(0)), text)
+    found.update(_ONE.findall(masked))
+    found.discard(own)
+    return found
+
+
+def parse_part(xml_path: Path) -> list[Section]:
+    """Live sections of one part, with their subpart and the sections they refer to."""
+    sections: list[Section] = []
+
+    def visit(element: ET.Element, letter: str | None, subpart_title: str | None) -> None:
+        if element.tag == "DIV6":
+            letter = element.get("N")
+            head = _plain(element.find("HEAD"))
+            subpart_title = head.split("—", 1)[1].strip() if "—" in head else head
+        if element.tag == "DIV8":
+            number = element.get("N") or ""
+            head = _plain(element.find("HEAD"))
+            if re.fullmatch(_NUMBER.pattern, number) and "[Reserved]" not in head:
+                text = " ".join(_plain(child) for child in element if child.tag not in _SKIP)
+                sections.append(Section(
+                    iri=section_iri(number), number=number, part=int(number.split(".")[0]),
+                    title=re.sub(rf"^§\s*{re.escape(number)}\s*", "", head), subpart=letter,
+                    subpart_title=subpart_title, text=text, refers_to=sorted(section_refs(text, number)),
+                ))
+            return
+        for child in element:
+            visit(child, letter, subpart_title)
+
+    visit(ET.parse(xml_path).getroot(), None, None)
+    return sections
+
+
+def stub_sections(numbers: Iterable[str], toc_path: Path) -> list[Section]:
+    """Number-and-title stubs from the eCFR outline, so citations to unloaded parts still link somewhere."""
+    wanted = set(numbers)
+    titles: dict[str, str] = {}
+
+    def walk(node: dict) -> None:
+        if node.get("type") == "section" and node.get("identifier") in wanted and not node.get("reserved"):
+            titles[node["identifier"]] = (node.get("label_description") or "").strip()
+        for child in node.get("children") or []:
+            walk(child)
+
+    walk(json.loads(Path(toc_path).read_text()))
+    return [Section(iri=section_iri(n), number=n, part=int(n.split(".")[0]), title=t, stub=True)
+            for n, t in sorted(titles.items())]
