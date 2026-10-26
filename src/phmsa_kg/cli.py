@@ -1,0 +1,70 @@
+"""Command line: `phmsa-kg slice` builds the first slice; `phmsa-kg ask cq1|cq2|cq3` answers a question."""
+
+from __future__ import annotations
+
+import argparse
+
+import neo4j
+
+from phmsa_kg import config
+from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
+from phmsa_kg.build import build_slice
+from phmsa_kg.validate.gate import GateFailed
+
+QUESTIONS = {
+    "cq1": "Which Part 195 sections govern corrosion control, and which sections do they cross-reference?",
+    "cq2": "Is incident X significant? Classify it from PHMSA's definition and explain why.",
+    "cq3": "Which rule sections are cited most often in enforcement cases linked to corrosion incidents?",
+}
+
+
+def print_table(rows: list[dict]) -> None:
+    if not rows:
+        print("(no rows)")
+        return
+    columns = list(rows[0])
+    cells = [[("" if row[c] is None else str(row[c])) for c in columns] for row in rows]
+    widths = [min(60, max(len(c), *(len(r[i]) for r in cells))) for i, c in enumerate(columns)]
+    print("  ".join(c.ljust(w) for c, w in zip(columns, widths)))
+    print("  ".join("-" * w for w in widths))
+    for r in cells:
+        print("  ".join(v[:w].ljust(w) for v, w in zip(r, widths)))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="phmsa-kg")
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("slice", help="build the first slice and load it into Neo4j")
+    build.add_argument("--no-neo4j", action="store_true", help="build the RDF graph only")
+    question = commands.add_parser("ask", help="answer a competency question")
+    question.add_argument("cq", choices=sorted(QUESTIONS))
+    question.add_argument("--incident", default="hl/20100181", help="for cq2: system/report number")
+    question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
+    args = parser.parse_args(argv)
+
+    if args.command == "slice":
+        try:
+            result = build_slice(load_neo4j=not args.no_neo4j)
+        except GateFailed as failure:
+            print(failure.report)
+            return 1
+        print(f"Build {result.build_id} → {result.out_dir}")
+        print("  " + ", ".join(f"{k} {v:,}" for k, v in result.counts.items()))
+        print("  SHACL gate: conforms")
+        print(f"  Neo4j: {result.neo4j_message}")
+        return 0
+
+    print(f"{args.cq.upper()}: {QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else ""))
+    if args.store == "neo4j":
+        if args.cq != "cq3":
+            parser.error("only cq3 has a Cypher version in this slice")
+        uri, user, password = config.neo4j_settings()
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            print_table(ask_neo4j_cq3(driver))
+        return 0
+    print_table(ask(args.cq, latest_graph(), incident=args.incident if args.cq == "cq2" else None))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

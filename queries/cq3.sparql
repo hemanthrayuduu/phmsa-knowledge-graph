@@ -1,0 +1,14 @@
+# CQ3: Which rule sections are cited most often in enforcement cases linked to corrosion incidents?
+# skos:broader* walks the cause taxonomy, so incidents coded with any corrosion sub-cause count.
+PREFIX kg: <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?number ?title (COUNT(DISTINCT ?violation) AS ?count) WHERE {
+  ?case kg:names ?incident ; kg:alleges ?violation .
+  ?incident kg:hasCause/skos:broader* <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/cause/corrosion-failure> .
+  ?violation kg:cites ?section .
+  ?section kg:sectionNumber ?number ; rdfs:label ?title .
+}
+GROUP BY ?number ?title
+ORDER BY DESC(?count) ?number
