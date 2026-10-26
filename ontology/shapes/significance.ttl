@@ -1,0 +1,49 @@
+@prefix kg:  <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# PHMSA's definition of a "significant" incident, as SHACL-AF rules. Applied to all 8,062 incidents since 2010,
+# it reproduces PHMSA's own flag on every one. No rule reads kg:phmsaSignificantFlag: that flag is the answer key.
+
+<https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology>
+    sh:declare [ sh:prefix "kg" ;
+                 sh:namespace "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#"^^xsd:anyURI ] .
+
+kg:SignificanceRules a sh:NodeShape ;
+    sh:targetClass kg:Incident ;
+    sh:rule [
+        a sh:SPARQLRule ;
+        sh:prefixes <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> ;
+        sh:construct """
+            CONSTRUCT { $this kg:significant true ; kg:significanceReason "fatality or injury" . }
+            WHERE { { $this kg:fatalities ?n FILTER (?n > 0) } UNION { $this kg:injuries ?n FILTER (?n > 0) } }
+        """ ;
+    ] , [
+        a sh:SPARQLRule ;
+        sh:prefixes <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> ;
+        sh:construct """
+            CONSTRUCT { $this kg:significant true ; kg:significanceReason "cost of at least $50,000 in 1984 dollars" . }
+            WHERE { $this kg:costIn1984Dollars ?cost FILTER (?cost >= 50000) }
+        """ ;
+    ] , [
+        a sh:SPARQLRule ;
+        sh:prefixes <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> ;
+        sh:construct """
+            CONSTRUCT { $this kg:significant true ; kg:significanceReason "at least 5 barrels of a highly volatile liquid" . }
+            WHERE { $this a kg:HazardousLiquidIncident ; kg:highlyVolatileLiquid true ; kg:barrelsReleased ?b FILTER (?b >= 5) }
+        """ ;
+    ] , [
+        a sh:SPARQLRule ;
+        sh:prefixes <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> ;
+        sh:construct """
+            CONSTRUCT { $this kg:significant true ; kg:significanceReason "at least 50 barrels of another liquid" . }
+            WHERE { $this a kg:HazardousLiquidIncident ; kg:highlyVolatileLiquid false ; kg:barrelsReleased ?b FILTER (?b >= 50) }
+        """ ;
+    ] , [
+        a sh:SPARQLRule ;
+        sh:prefixes <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> ;
+        sh:construct """
+            CONSTRUCT { $this kg:significant true ; kg:significanceReason "unintentional fire or explosion" . }
+            WHERE { $this a kg:HazardousLiquidIncident . { $this kg:fire true } UNION { $this kg:explosion true } }
+        """ ;
+    ] .

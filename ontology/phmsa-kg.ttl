@@ -1,0 +1,110 @@
+@prefix kg:   <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+
+<https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> a owl:Ontology ;
+    rdfs:label "PHMSA Knowledge Graph ontology"@en ;
+    dct:description "Pipeline incidents, operators, enforcement cases, alleged violations, pipe mileage and the federal pipeline safety rules (49 CFR)."@en ;
+    owl:versionInfo "0.1.0" ;
+    dct:license <https://www.apache.org/licenses/LICENSE-2.0> .
+
+# ---------------------------------------------------------------- classes
+
+kg:Operator a owl:Class ;
+    rdfs:label "Operator"@en ;
+    rdfs:comment "A company that operates a pipeline, identified by its PHMSA operator ID."@en .
+
+kg:Incident a owl:Class ;
+    rdfs:label "Incident"@en ;
+    rdfs:comment "A release or failure that an operator reported to PHMSA, identified by the system and the report number."@en .
+
+kg:HazardousLiquidIncident a owl:Class ;
+    rdfs:subClassOf kg:Incident ;
+    rdfs:label "Hazardous liquid incident"@en ;
+    rdfs:comment "An incident on a hazardous liquid pipeline, reported on PHMSA form F7000-1."@en .
+
+kg:EnforcementCase a owl:Class ;
+    rdfs:label "Enforcement case"@en ;
+    rdfs:comment "A PHMSA enforcement action against an operator, identified by its CPF number."@en .
+
+kg:AllegedViolation a owl:Class ;
+    rdfs:label "Alleged violation"@en ;
+    rdfs:comment "One rule that an enforcement case says the operator broke. It stays alleged until a final order decides it."@en .
+
+kg:Section a owl:Class ;
+    rdfs:label "CFR section"@en ;
+    rdfs:comment "A section of Title 49 of the Code of Federal Regulations. Sections in parts the graph doesn't load are stubs: number and title only."@en .
+
+kg:DecadeMileage a owl:Class ;
+    rdfs:label "Decade mileage"@en ;
+    rdfs:comment "Miles of pipe an operator reported for one system, year and state."@en .
+
+# ---------------------------------------------------------------- object properties
+
+kg:reportedBy a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "reported by"@en ; rdfs:comment "The operator that filed the incident report."@en ;
+    rdfs:domain kg:Incident ; rdfs:range kg:Operator .
+
+kg:hasCause a owl:ObjectProperty ;
+    rdfs:label "has cause"@en ; rdfs:comment "The cause PHMSA coded for the incident, as a concept in the cause taxonomy."@en ;
+    rdfs:domain kg:Incident ; rdfs:range skos:Concept .
+
+kg:againstOperator a owl:ObjectProperty ;
+    rdfs:label "against operator"@en ; rdfs:comment "The operator the enforcement case was brought against."@en ;
+    rdfs:domain kg:EnforcementCase ; rdfs:range kg:Operator .
+
+kg:names a owl:ObjectProperty ;
+    rdfs:label "names"@en ; rdfs:comment "An incident the enforcement case names."@en ;
+    rdfs:domain kg:EnforcementCase ; rdfs:range kg:Incident .
+
+kg:alleges a owl:ObjectProperty ;
+    rdfs:label "alleges"@en ; rdfs:comment "An alleged violation listed in the case."@en ;
+    rdfs:domain kg:EnforcementCase ; rdfs:range kg:AllegedViolation .
+
+kg:cites a owl:ObjectProperty ;
+    rdfs:label "cites"@en ; rdfs:comment "The CFR section the alleged violation cites."@en ;
+    rdfs:domain kg:AllegedViolation ; rdfs:range kg:Section .
+
+kg:inCategory a owl:ObjectProperty ;
+    rdfs:label "in category"@en ; rdfs:comment "PHMSA's violation category for the alleged violation, inferred per citation."@en ;
+    rdfs:domain kg:AllegedViolation ; rdfs:range skos:Concept .
+
+kg:refersTo a owl:ObjectProperty ;
+    rdfs:label "refers to"@en ; rdfs:comment "Another section this section's text refers to."@en ;
+    rdfs:domain kg:Section ; rdfs:range kg:Section .
+
+kg:forOperator a owl:ObjectProperty ;
+    rdfs:label "for operator"@en ; rdfs:comment "The operator whose miles this record counts."@en ;
+    rdfs:domain kg:DecadeMileage ; rdfs:range kg:Operator .
+
+# ---------------------------------------------------------------- data properties
+
+kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
+kg:opened a owl:DatatypeProperty ; rdfs:label "opened"@en ; rdfs:comment "The date the case was opened."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:date .
+kg:state a owl:DatatypeProperty ; rdfs:label "state"@en ; rdfs:comment "Two-letter state code (OCS for federal offshore waters)."@en ; rdfs:range xsd:string .
+kg:system a owl:DatatypeProperty ; rdfs:label "system"@en ; rdfs:comment "hl (hazardous liquid), gt (gas transmission) or gg-* (gas gathering by type)."@en ; rdfs:range xsd:string .
+kg:caseType a owl:DatatypeProperty ; rdfs:label "case type"@en ; rdfs:comment "PHMSA's case type, for example Notice of Probable Violation."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .
+kg:citationAsWritten a owl:DatatypeProperty ; rdfs:label "citation as written"@en ; rdfs:comment "The cited rule exactly as PHMSA's data writes it."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:paragraph a owl:DatatypeProperty ; rdfs:label "paragraph"@en ; rdfs:comment "The paragraph of the cited section, for example (h)(2)."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:sectionNumber a owl:DatatypeProperty ; rdfs:label "section number"@en ; rdfs:comment "For example 195.452."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
+kg:part a owl:DatatypeProperty ; rdfs:label "part"@en ; rdfs:comment "The CFR part, for example 195."@en ; rdfs:domain kg:Section ; rdfs:range xsd:integer .
+kg:subpart a owl:DatatypeProperty ; rdfs:label "subpart"@en ; rdfs:comment "The subpart letter, for example H."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
+kg:subpartTitle a owl:DatatypeProperty ; rdfs:label "subpart title"@en ; rdfs:comment "For example Corrosion Control."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
+kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a section the graph knows only by number and title."@en ; rdfs:domain kg:Section ; rdfs:range xsd:boolean .
+kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:integer .
+kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onLinePipe a owl:DatatypeProperty ; rdfs:label "on line pipe"@en ; rdfs:comment "True when the incident was on onshore line pipe, not at a station or tank."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:fatalities a owl:DatatypeProperty ; rdfs:label "fatalities"@en ; rdfs:comment "Number of deaths."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .
+kg:injuries a owl:DatatypeProperty ; rdfs:label "injuries"@en ; rdfs:comment "Number of injuries needing in-patient hospital care."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .
+kg:costIn1984Dollars a owl:DatatypeProperty ; rdfs:label "cost in 1984 dollars"@en ; rdfs:comment "Total cost, converted by PHMSA to 1984 dollars."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:decimal .
+kg:barrelsReleased a owl:DatatypeProperty ; rdfs:label "barrels released"@en ; rdfs:comment "Intentional plus unintentional barrels released."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:decimal .
+kg:highlyVolatileLiquid a owl:DatatypeProperty ; rdfs:label "highly volatile liquid"@en ; rdfs:comment "True when the commodity released is a highly volatile liquid."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:fire a owl:DatatypeProperty ; rdfs:label "fire"@en ; rdfs:comment "True when the release ignited."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:explosion a owl:DatatypeProperty ; rdfs:label "explosion"@en ; rdfs:comment "True when the release exploded."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:phmsaSignificantFlag a owl:DatatypeProperty ; rdfs:label "PHMSA significant flag"@en ; rdfs:comment "PHMSA's own significant label. An answer key for checking the rule; no rule or feature reads it."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:significant a owl:DatatypeProperty ; rdfs:label "significant"@en ; rdfs:comment "True when PHMSA's significance definition holds, as computed by the SHACL-AF rules."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:significanceReason a owl:DatatypeProperty ; rdfs:label "significance reason"@en ; rdfs:comment "Which part of the significance definition the incident meets."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:string .

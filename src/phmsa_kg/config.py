@@ -40,3 +40,10 @@ def neo4j_settings() -> tuple[str, str, str]:
     dotenv = _dotenv(ROOT / ".env")
     password = os.environ.get("NEO4J_PASSWORD") or dotenv.get("NEO4J_PASSWORD", "")
     return os.environ.get("NEO4J_URI", "bolt://localhost:7687"), "neo4j", password
+
+
+ONTOLOGY_DIR = ROOT / "ontology"
+ONTOLOGY_FILE = ONTOLOGY_DIR / "phmsa-kg.ttl"
+SHAPES_FILE = ONTOLOGY_DIR / "shapes" / "core.ttl"
+RULES_FILE = ONTOLOGY_DIR / "shapes" / "significance.ttl"
+MAPPING_FILE = ONTOLOGY_DIR / "mapping" / "neo4j.yaml"

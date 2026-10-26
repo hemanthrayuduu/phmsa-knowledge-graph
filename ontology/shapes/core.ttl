@@ -1,0 +1,42 @@
+@prefix kg:   <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# The build gate: every fact must pass these shapes before it reaches a store.
+
+kg:IncidentShape a sh:NodeShape ;
+    sh:targetClass kg:Incident ;
+    sh:property [ sh:path kg:reportedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Operator ;
+                  sh:message "Every incident must be reported by exactly one operator." ] ;
+    sh:property [ sh:path kg:date ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ;
+                  sh:message "Every incident must have exactly one date." ] ;
+    sh:property [ sh:path kg:hasCause ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "Every incident must have exactly one coded cause." ] .
+
+kg:EnforcementCaseShape a sh:NodeShape ;
+    sh:targetClass kg:EnforcementCase ;
+    sh:property [ sh:path kg:againstOperator ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Operator ;
+                  sh:message "Every case must be against exactly one operator." ] ;
+    sh:property [ sh:path kg:opened ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ;
+                  sh:message "Every case must have exactly one opened date." ] .
+
+kg:AllegedViolationShape a sh:NodeShape ;
+    sh:targetClass kg:AllegedViolation ;
+    sh:property [ sh:path kg:citationAsWritten ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "Every alleged violation keeps its citation exactly as written." ] ;
+    sh:property [ sh:path kg:cites ; sh:maxCount 1 ; sh:class kg:Section ;
+                  sh:message "An alleged violation cites at most one section." ] .
+
+kg:DecadeMileageShape a sh:NodeShape ;
+    sh:targetClass kg:DecadeMileage ;
+    sh:property [ sh:path kg:forOperator ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Operator ] ;
+    sh:property [ sh:path kg:year ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path kg:state ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path kg:miles ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 ;
+                  sh:message "Mileage must be one non-negative decimal." ] .
+
+kg:SectionShape a sh:NodeShape ;
+    sh:targetClass kg:Section ;
+    sh:property [ sh:path kg:sectionNumber ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] .
