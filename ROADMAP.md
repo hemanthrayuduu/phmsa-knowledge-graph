@@ -1,14 +1,15 @@
 # Roadmap
 
-This page shows where the PHMSA Knowledge Graph stands and what comes next. The milestones and their components (① to ⑪) follow the [architecture](docs/architecture/architecture.md#roadmap). Checked items are done.
+This page shows where the PHMSA Knowledge Graph stands and what comes next. The milestones follow the approved [design spec](docs/design/design-spec.md#10-build-order-and-milestones), and the components (① to ⑪) follow the [architecture](docs/architecture/architecture.md). Checked items are done.
 
 | Milestone | Target | Status |
 |---|---|---|
 | [1. Data foundation](#1-data-foundation) | Oct 8 | Done |
-| [2. Design](#2-design) | Week of Oct 5 | In progress |
-| [3. First build](#3-first-build) | Oct 26 | Planned |
-| [4. Second build](#4-second-build) | Nov 16 | Planned |
-| [5. Release 1.0](#5-release-10) | Dec 7 | Planned |
+| [2. Design](#2-design) | Oct 25 | Done |
+| [3. First build: the slice](#3-first-build-the-slice) | Oct 26 | Done |
+| [4. Core complete](#4-core-complete) | Nov 9 | Planned |
+| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Planned |
+| [6. Release 1.0](#6-release-10) | Dec 7 | Planned |
 
 ## 1. Data foundation
 
@@ -25,52 +26,55 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## 2. Design
 
-*Component ④ in full, plus schemas, tool contracts and the evaluation design. In progress.*
+*Done.*
 
-- [x] Architecture v0.1: components, data flow, interfaces and decisions
-- [x] Architecture v0.2, revised from the data profile. It adds:
-  - alleged violations, dated rule versions and scoped defined terms
-  - link checks as a build gate
-  - Claude Haiku 5.5 within a $30 LLM budget
-- [ ] Design spec in `docs/design/`, covering:
-  - the full knowledge model
-  - schemas
-  - tool contracts
-  - the evaluation design, including how the backtest treats Type C gathering lines
-- [ ] Build plan, task by task
-- [ ] Add 49 CFR Part 191, and the earlier wording of sections changed since 2017, to the next data snapshot
+- [x] Architecture v0.1, then v0.2 revised from the data profile
+- [x] The [design spec](docs/design/design-spec.md), approved on October 25: the knowledge model, the pipeline, the stores, tools and agents, and the evaluation design
+- [x] The [plan for the first slice](docs/design/plan-01-slice.md), task by task
+- [ ] Architecture v0.3, updated to match the spec
 
-## 3. First build
+## 3. First build: the slice
 
-*Components ② to ⑦. Target Oct 26.*
+*Components ② to ⑥ for four operators. Done.*
 
-- [ ] Project setup: package, pinned dependencies, Makefile, Docker Compose for GraphDB and Neo4j, and CI on small sample fixtures
-- [ ] A first slice end to end: a few operators with their incidents, cases, mileage and cited sections, in both stores, answering two or three competency questions
-- [ ] Ingest all sources, and parse 49 CFR into sections, paragraphs, cross-references, scoped terms and dated versions
-- [ ] The ontology in Protégé, with the SKOS vocabularies, SHACL shapes and the Neo4j mapping
-- [ ] Facts and IRIs, the SHACL gate and the link checks; load both stores and reconcile their counts
-- [ ] Per-mile rates, as-of features, graph analytics and the risk-ranking backtest
-- [ ] The 200-narrative pilot: measure test 2, then decide whether to read all 8,028 narratives
-- [ ] Final-order sample: extract the outcome of each alleged violation (test 5)
+- [x] Project setup: package, Makefile, Docker Compose for Neo4j, and CI
+- [x] Read incidents, enforcement cases, alleged violations and pipe mileage for four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye, Mid-Valley)
+- [x] Parse 49 CFR Parts 192 and 195 into sections and cross-references, with title-only stubs for cited sections in other parts
+- [x] The first OWL ontology, the SKOS cause and violation-category vocabularies, and SHACL shapes as a build gate
+- [x] PHMSA's significance definition as SHACL-AF rules, matching PHMSA's own flag on every incident in the slice
+- [x] Load the same facts into Neo4j, keyed by IRI
+- [x] Answer CQ1 to CQ3, with CQ3 answered the same way in both stores
 
-**Done when** CQ1 to CQ7 are answered from the graphs, the SHACL gate and link checks pass, and test 2 is measured.
+## 4. Core complete
 
-## 4. Second build
+*Components ② to ⑦ for all the data. Target Nov 9.*
 
-*Components ⑧ to ⑪. Target Nov 16.*
+- [ ] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums and its tag recorded in each build, and CI on small sample fixtures
+- [ ] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
+- [ ] All incidents (hazardous liquid and gas), all cases, and both mileage measures
+- [ ] Paragraphs, defined terms with their scope, and dated section versions
+- [ ] GraphDB Free as the rules store, and the link checks as a build gate
+- [ ] Per-mile rates, as-of features, graph analytics and the risk-ranking backtest (test 1)
+- [ ] The 200-narrative pilot (test 2) and the read-all decision
 
-- [ ] The domain MCP server and its 15 tools, with the GraphDB and Neo4j MCP servers set up read-only
+**Done when** CQ1 to CQ7 are answered from the graphs, the gates pass, test 1 is run, and test 2 is measured.
+
+## 5. Second build: the agents
+
+*Components ⑧ to ⑩. Target Nov 16.*
+
+- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only
 - [ ] A single agent with the evidence ledger and the citation check
 - [ ] The supervisor and four specialists, on the same tools
-- [ ] The Streamlit planner app
-- [ ] The evaluation harness for tests 1 to 6
+- [ ] A first run of test 6, against plain vector search
 
-**Done when** CQ8 briefs work and test 6 compares the single agent and the multi-agent system with plain vector RAG.
+**Done when** CQ8 briefs work from both agent setups.
 
-## 5. Release 1.0
+## 6. Release 1.0
 
 *Target Dec 7.*
 
+- [ ] The final-order outcomes (test 5) and the Streamlit planner app
 - [ ] All seven tests reported in `docs/evaluation/`
 - [ ] Hardening: failure handling, and cost and trace reports
 - [ ] A comparison of the local deployment with a hosted one
@@ -85,4 +89,4 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## Budget
 
-LLM spend is capped at $30 for the whole project. The current plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)).
+LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls.
