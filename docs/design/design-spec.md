@@ -77,7 +77,7 @@ Any of these makes the project a failure, even if everything else works:
 - A per-mile rate mixes in incidents that aren't on onshore line pipe, or combines two mileage dimensions that PHMSA never reports together.
 - The core build depends on a language model, or LLM spending goes past $30.
 - Personal data appears in the graphs, the indexes or the repository.
-- The public repository reads like coursework: no course, professor or assignment framing in public files.
+- The public repository presents the project as anything other than a standalone open-source project.
 
 ---
 
@@ -590,7 +590,7 @@ These choices don't change what gets built, so the builder makes them and record
 | Milestone | Target | Steps | Done when |
 |---|---|---|---|
 | Design | Oct 25 | This spec, and the plan for the slice | Done: approved on Oct 25 |
-| First build: a mini slice | Oct 25, for the Oct 26 defense | 1 and 2, on `data-2026-10` without narratives | 3–4 operators, including Enbridge and the 2010 Marshall spill, with their incidents, cases, mileage and cited sections, are loaded under the first ontology and the SHACL gate. CQ1 to CQ3 are answered end to end |
+| First build: a mini slice | Oct 25 | 1 and 2, on `data-2026-10` without narratives | 3–4 operators, including Enbridge and the 2010 Marshall spill, with their incidents, cases, mileage and cited sections, are loaded under the first ontology and the SHACL gate. CQ1 to CQ3 are answered end to end |
 | Core complete | Nov 9 | 3, 4, and the narrative pilot from 5 | All sources are loaded and the gates pass. CQ1 to CQ7 are answered from the graphs, test 1 is run, and test 2 and the read-all decision are done |
 | Second build: the agents | Nov 16 | 6 to 8 | CQ8 briefs work from the single agent and the multi-agent system, and a first run of test 6 compares them with plain vector search |
 | Release 1.0 | Dec 7 | The final-order sample from 5, then 9 and 10, plus hardening and the deployment comparison | All seven tests are reported, and the results are published |

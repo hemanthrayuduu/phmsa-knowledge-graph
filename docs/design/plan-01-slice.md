@@ -26,7 +26,7 @@
   - those that need `data/raw/` carry the marker `data` and skip when it's absent
   - those that need Neo4j carry the marker `neo4j` and skip when it can't be reached
 - **Commits:** none happen without the maintainer's go-ahead. Work goes on a local branch `slice-1`, and nothing is pushed.
-- **No course framing** appears in any committed file.
+- **Committed files present the project as a standalone open-source project.**
 
 ## Review Focus
 
