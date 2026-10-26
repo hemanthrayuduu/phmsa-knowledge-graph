@@ -18,7 +18,7 @@ from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.mileage import read_decade_mileage
-from phmsa_kg.load.neo4j_loader import load, to_rows
+from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, to_rows
 from phmsa_kg.validate.gate import apply_rules, run_gate, significance
 
 
@@ -58,18 +58,28 @@ def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] |
                    sections=sections + stubs, mileage=mileage)
 
 
-def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[bool, str]:
+def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) -> tuple[bool, str]:
+    """A full rebuild of the local Neo4j: clear it (only if it holds nothing but this project's data), then load."""
     uri, user, password = config.neo4j_settings()
+    mapping = yaml.safe_load(config.MAPPING_FILE.read_text())
+    errors = (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError)
     try:
-        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
-            driver.verify_connectivity()
-            with driver.session() as session:  # a full rebuild: the build owns this local database
-                session.run("MATCH (n) DETACH DELETE n").consume()
-            nodes, rels = to_rows(facts, reasons, yaml.safe_load(config.MAPPING_FILE.read_text()))
+        driver = neo4j.GraphDatabase.driver(uri, auth=(user, password))
+        driver.verify_connectivity()
+    except errors as exc:
+        return False, f"skipped: Neo4j isn't reachable ({exc})"
+    with driver:
+        try:
+            clear_database(driver, mapping)
+        except ForeignDatabase as exc:
+            return False, f"skipped: {exc}"
+        try:
+            nodes, rels = to_rows(facts, reasons, mapping)
             counts = load(nodes, rels, driver)
-        return True, f"loaded {sum(counts.values())} nodes"
-    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
-        return False, f"skipped ({exc})"
+            mark_build(driver, build_id)
+        except errors as exc:
+            return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run make slice again"
+    return True, f"loaded {sum(counts.values())} nodes"
 
 
 def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_DIR,
@@ -99,5 +109,6 @@ def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_D
     (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
     (Path(build_dir) / "latest.txt").write_text(build_id)
 
-    loaded, message = _load_neo4j(facts, significance(graph)) if load_neo4j else (False, "skipped (--no-neo4j)")
+    loaded, message = (_load_neo4j(facts, significance(graph), build_id) if load_neo4j
+                       else (False, "skipped (--no-neo4j)"))
     return BuildResult(build_id, out_dir, counts, loaded, message)

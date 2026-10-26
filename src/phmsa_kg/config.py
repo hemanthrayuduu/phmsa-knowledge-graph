@@ -35,11 +35,14 @@ def _dotenv(path: Path) -> dict[str, str]:
     return values
 
 
+NEO4J_URI = "bolt://localhost:7687"  # fixed: the build clears this database, so it never follows NEO4J_URI
+
+
 def neo4j_settings() -> tuple[str, str, str]:
-    """URI, user and password for the local Neo4j. The environment wins over `.env`."""
+    """URI, user and password for the project's local Neo4j. For the password, the environment wins over `.env`."""
     dotenv = _dotenv(ROOT / ".env")
     password = os.environ.get("NEO4J_PASSWORD") or dotenv.get("NEO4J_PASSWORD", "")
-    return os.environ.get("NEO4J_URI", "bolt://localhost:7687"), "neo4j", password
+    return NEO4J_URI, "neo4j", password
 
 
 ONTOLOGY_DIR = ROOT / "ontology"

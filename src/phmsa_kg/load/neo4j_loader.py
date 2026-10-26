@@ -7,6 +7,32 @@ from collections.abc import Iterator
 from phmsa_kg.facts.models import FactSet
 
 BATCH = 1000
+PROJECT = "phmsa-kg"
+EXTRA_LABELS = {"Build", "Investigation"}  # the build marker, and the agents' saved investigations (later)
+
+
+class ForeignDatabase(Exception):
+    """The database holds data this project didn't create, so a full rebuild must not clear it."""
+
+
+def clear_database(driver, mapping: dict) -> None:
+    """Empty the database for a full rebuild, but only if every node in it carries one of this project's labels."""
+    ours = set(mapping["labels"].values()) | EXTRA_LABELS
+    with driver.session() as session:
+        present = {r["label"] for r in session.run("MATCH (n) UNWIND labels(n) AS label RETURN DISTINCT label")}
+        unlabelled = session.run("MATCH (n) WHERE size(labels(n)) = 0 RETURN count(n) AS c").single()["c"]
+        foreign = sorted(present - ours)
+        if foreign or unlabelled:
+            what = ", ".join(foreign) if foreign else "nodes without labels"
+            raise ForeignDatabase(f"Neo4j holds data this project didn't create ({what}), so it wasn't cleared")
+        session.run("MATCH (n) DETACH DELETE n").consume()
+
+
+def mark_build(driver, build_id: str) -> None:
+    """Record which build the database holds."""
+    with driver.session() as session:
+        session.run("MERGE (b:Build {project: $project}) SET b.id = $id, b.loaded_at = datetime()",
+                    project=PROJECT, id=build_id).consume()
 
 
 def to_rows(facts: FactSet, significance: dict[str, list[str]],

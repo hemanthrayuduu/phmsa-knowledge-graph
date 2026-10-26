@@ -19,8 +19,15 @@ def neo4j_driver():
         driver.verify_connectivity()
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         pytest.skip(f"Neo4j is not reachable: {exc}")
-    with driver.session() as session:  # only ever the local Docker database
-        session.run("MATCH (n) DETACH DELETE n").consume()
+    import yaml
+
+    from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database
+
+    try:  # clears the project's own data only; refuses a database holding anything else
+        clear_database(driver, yaml.safe_load(config.MAPPING_FILE.read_text()))
+    except ForeignDatabase as exc:
+        driver.close()
+        pytest.skip(str(exc))
     yield driver
     driver.close()
 
