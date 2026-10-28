@@ -1,4 +1,7 @@
-"""Command line: `phmsa-kg slice` builds the first slice; `phmsa-kg ask cq1|cq2|cq3` answers a question."""
+"""Command line: `phmsa-kg slice` builds the first slice; `phmsa-kg ask cq1|cq2|cq3` answers a question.
+
+`phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +14,9 @@ import neo4j
 from phmsa_kg import config
 from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import build_slice
+from phmsa_kg.snapshot.ecfr import fetch_ecfr
+from phmsa_kg.snapshot.http import FetchFailed
+from phmsa_kg.snapshot.stage import stage
 from phmsa_kg.snapshot.verify import SnapshotMismatch
 from phmsa_kg.validate.gate import GateFailed
 
@@ -42,6 +48,21 @@ def incident_id(value: str) -> str:
     return value
 
 
+def run_snapshot(args: argparse.Namespace) -> int:
+    """Run one snapshot tool on `data/staging/<tag>`. A failed check or fetch prints why and returns 1."""
+    staged = config.STAGING_DIR / args.tag
+    try:
+        if args.step == "stage":
+            print(f"Staged the snapshot's files → {stage(args.tag)}")
+        elif args.step == "fetch-ecfr":
+            counts = fetch_ecfr(staged / "raw")
+            print(f"part 191: {counts['191']} dates, part 192: {counts['192']}, part 195: {counts['195']}")
+    except (SnapshotMismatch, FileExistsError, FetchFailed) as failure:
+        print(failure, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -52,7 +73,17 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--incident", type=incident_id, default="hl/20100181",
                           help="for cq2: system/report number")
     question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
+    snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
+    steps = snapshot.add_subparsers(dest="step", required=True)
+    tagged = argparse.ArgumentParser(add_help=False)
+    tagged.add_argument("tag", help="the new snapshot, like data-2026-11: its files go to data/staging/TAG")
+    steps.add_parser("stage", parents=[tagged], help="copy the current snapshot's files to data/staging/TAG/raw")
+    steps.add_parser("fetch-ecfr", parents=[tagged],
+                     help="fetch Part 191, and every dated wording of Parts 191, 192 and 195")
     args = parser.parse_args(argv)
+
+    if args.command == "snapshot":
+        return run_snapshot(args)
 
     if args.command == "slice":
         try:
