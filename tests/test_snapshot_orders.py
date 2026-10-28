@@ -51,9 +51,11 @@ def test_order_links_accept_the_older_link_shape():
 
 def test_a_consent_agreement_and_order_is_a_consent_order():
     documents = "https://primis.phmsa.dot.gov/enforcement-documents/12025033NOPV/12025033NOPV_"
+    closure_letter = "Region Closure Letter-Consent Agreement Termination_05192026_(08-121917S)_text.pdf"
     page = (f'<a href="{documents}Consent Agreement and Order_04212026_(22-259271)_text.pdf">'
             f'<a href="{documents}consent agreement and order_11302018_text.pdf">'  # older shape, lower case
-            f'<a href="{documents}PCP_10172025_(22-259271)_text.pdf">')  # not an order
+            f'<a href="{documents}PCP_10172025_(22-259271)_text.pdf">'  # not an order
+            f'<a href="{documents}{closure_letter}">')  # nor is a closure letter that names a consent agreement
     docs = order_links(page, "12025033NOPV")
     assert [(doc.doc_type, doc.date) for doc in docs] == [
         ("Consent Order", date(2026, 4, 21)), ("Consent Order", date(2018, 11, 30))]

@@ -78,10 +78,12 @@ def select_sample(cases: pd.DataFrame, size: int = 30) -> list[str]:
 def _kind(doc_type: str) -> str | None:
     """`Final Order` or `Consent Order` when the document type names one, in whatever case, else None.
 
-    The pages title a consent order's document `Consent Agreement and Order`, so naming a consent agreement counts.
+    The pages title a consent order's document `Consent Agreement and Order`, so that counts. A bare `consent
+    agreement` doesn't: a closure letter about one is not an order.
     """
     lowered = doc_type.lower()
-    names = (("final order", "Final Order"), ("consent order", "Consent Order"), ("consent agreement", "Consent Order"))
+    names = (("final order", "Final Order"), ("consent order", "Consent Order"),
+             ("consent agreement and order", "Consent Order"))
     return next((kind for name, kind in names if name in lowered), None)
 
 
