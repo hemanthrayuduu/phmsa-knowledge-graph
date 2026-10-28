@@ -34,6 +34,21 @@ def test_order_links_keep_text_copies_of_orders():
     assert (doc.doc_type, doc.date, doc.url.endswith("_text.pdf")) == ("Final Order", date(2022, 8, 30), True)
 
 
+def test_order_links_accept_the_older_link_shape():
+    documents = "https://primis.phmsa.dot.gov/enforcement-documents/320051013/320051013_"
+    page = (f'<a href="{documents}consent order_05122008_text.pdf">'  # no (id), and the type in lower case
+            f'<a href="{documents}final order_05122008_text.pdf">'
+            f'<a href="{documents}final order_03012007_text.pdf">'
+            f'<a href="{documents}corrected final order_06012009_text.pdf">'
+            f'<a href="{documents}Final Order_05122008.pdf">')  # not a text copy: left out
+    docs = order_links(page, "320051013")
+    assert [(doc.doc_type, doc.date) for doc in docs] == [
+        ("Final Order", date(2009, 6, 1)), ("Final Order", date(2008, 5, 12)), ("Consent Order", date(2008, 5, 12)),
+        ("Final Order", date(2007, 3, 1))]  # the kind of order, though the page may name it more fully
+    assert docs[0].url.endswith("/320051013_corrected%20final%20order_06012009_text.pdf")
+    assert docs[1].url.endswith("/320051013_final%20order_05122008_text.pdf")
+
+
 def test_a_case_without_an_order_gives_its_seat_to_the_next(tmp_path):
     cases = _cases({"Western": 3})
     first, second = select_sample(cases, size=1)[:2]

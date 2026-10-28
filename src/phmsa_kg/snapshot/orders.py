@@ -75,17 +75,26 @@ def select_sample(cases: pd.DataFrame, size: int = 30) -> list[str]:
     return chosen + replacements
 
 
+def _kind(doc_type: str) -> str | None:
+    """`Final Order` or `Consent Order` when the document type names one, in whatever case, else None."""
+    lowered = doc_type.lower()
+    return next((kind for kind in ("Final Order", "Consent Order") if kind.lower() in lowered), None)
+
+
 def order_links(case_html: str, cpf: str) -> list[OrderDoc]:
     """The text copies of the case's final and consent orders that its page links, newest first.
 
-    On the same day a final order comes before a consent order. Each URL is percent-encoded, keeping `:/()`.
+    A link reads `CPF_type_MMDDYYYY_(id)_text.pdf`. Older cases leave out the `(id)` and may write the type in lower
+    case, so the type is matched without regard to case. `doc_type` is `Final Order` or `Consent Order`, while the
+    URL keeps the page's full name for it. On the same day a final order comes before a consent order. Each URL is
+    percent-encoded, keeping `:/()`.
     """
     prefix = re.escape(f"{DOCUMENTS}{cpf}/{cpf}_")
-    link = re.compile(rf'href="(?P<url>{prefix}(?P<type>[^"]*?)_(?P<day>\d{{8}})_\([^")]*\)_text\.pdf)"')
-    docs = [OrderDoc(cpf=cpf, doc_type=found["type"], date=datetime.strptime(found["day"], "%m%d%Y").date(),
+    link = re.compile(rf'href="(?P<url>{prefix}(?P<type>[^"]*?)_(?P<day>\d{{8}})(?:_\([^")]*\))?_text\.pdf)"')
+    docs = [OrderDoc(cpf=cpf, doc_type=kind, date=datetime.strptime(found["day"], "%m%d%Y").date(),
                      url=quote(unquote(found["url"]), safe=":/()"))
-            for found in link.finditer(case_html) if "Final Order" in found["type"] or "Consent Order" in found["type"]]
-    return sorted(docs, key=lambda doc: (doc.date, "Final Order" in doc.doc_type), reverse=True)
+            for found in link.finditer(case_html) if (kind := _kind(found["type"]))]
+    return sorted(docs, key=lambda doc: (doc.date, doc.doc_type == "Final Order"), reverse=True)
 
 
 def pdf_text(data: bytes) -> str:
