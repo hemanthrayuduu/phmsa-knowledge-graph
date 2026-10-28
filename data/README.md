@@ -7,12 +7,12 @@ The project is built from snapshots of public data. The snapshot files are not s
 From the repository root:
 
 ```bash
-gh release download data-2026-10 --repo hemanthrayuduu/phmsa-knowledge-graph --dir data
-unzip data/phmsa-kg-data-2026-10.zip -d data
+gh release download data-2026-11 --repo hemanthrayuduu/phmsa-knowledge-graph --dir data
+unzip data/phmsa-kg-data-data-2026-11.zip -d data
 (cd data && shasum -a 256 -c SHA256SUMS)
 ```
 
-This creates `data/raw/` with the files below. Each folder keeps the publisher's file names.
+This creates `data/raw/` with the files below. Each folder keeps the publisher's file names. [`snapshot.json`](snapshot.json) names the snapshot and says what each source's data is as of. The previous snapshot, `data-2026-10`, stays downloadable from its own release.
 
 ## What is in the snapshot
 
@@ -24,10 +24,24 @@ This creates `data/raw/` with the files below. Each folder keeps the publisher's
 | `raw/PHMSA Pipeline Enforcement Raw Data.txt` and `raw/Enforcement Data Dictionary.pdf` | 5,089 enforcement cases opened 2002–2026, with cited regulations and penalties (tab-separated) | [PHMSA enforcement data](https://primis.phmsa.dot.gov/enforcement-data/) | 2026-10-02 |
 | `raw/ecfr_title49_parts_192_195_2026-10-01/` | 49 CFR Parts 192 and 195: full text (`part-*.xml`) and each section's change history since 2017 (`versions-*.json`) | [eCFR API](https://www.ecfr.gov/developers/documentation/api/v1) | edition 2026-10-01 |
 | `raw/ecfr_title49_structure_2026-10-01/` | Table of contents of Title 49, with every section heading | eCFR API | 2026-10-01 |
+| `raw/ecfr_title49_part_191_2026-10-01/` | 49 CFR Part 191 (annual, incident and other reports for gas pipelines): full text (`part-191.xml`) and each section's change history since 2017 (`versions-191.json`) | eCFR API | edition 2026-10-01 |
+| `raw/ecfr_title49_versions/` | Every dated wording of Parts 191, 192 and 195: one file per date a section of the part changed, holding the whole part as of that date (`part-191/` 26 dates, `part-192/` 51, `part-195/` 32, from 2016-12-19 to 2026-08-03) | eCFR API | edition 2026-10-01 |
+| `raw/final_orders_sample/` | A sample of 30 enforcement orders as text (`<CPF>.txt`), with `manifest.csv` listing each order's kind, date, source URL, the PDF's SHA-256 and the word count as extracted | [PHMSA enforcement documents](https://primis.phmsa.dot.gov/enforcement-data/) | fetched 2026-10-28 |
 
 Left out of the snapshot because they are outside the project's scope or duplicate other files: gas distribution annual reports, incident files before 2010 and for gas distribution and LNG, the incident files without PHMSA's flags, and the per-part `.csv` copies of the annual reports.
 
-## Contact details removed
+## What is new in data-2026-11
+
+`data-2026-11` keeps every file of `data-2026-10` and adds:
+
+- **Part 191**, the reporting rules for gas pipelines, from the same eCFR edition as Parts 192 and 195.
+- **The earlier wording of Parts 191, 192 and 195**, one file for each date a section changed. The eCFR serves nothing dated before its first issue, 2017-01-01, while each part's oldest wording is dated 2016-12-19. So each `part-*/2016-12-19.xml` holds the text as of 2017-01-01. The wording is the same: no section of these parts changed in between, and the next dates are 2017-01-18 (Parts 191 and 192) and 2017-01-23 (Part 195).
+- **A sample of 30 final and consent orders**: 27 final orders and 3 consent orders (each titled "Consent Agreement and Order"), dated 2005 to 2026. The cases are those with a final or consent order that cite a Part 192 or 195 section. Each PHMSA region gets seats in proportion to its share of those cases, and within a region the cases are taken in the order of the SHA-256 of their CPF number, so a rerun picks the same ones. Each text is extracted from PHMSA's `_text.pdf` copy of the order.
+- **Names removed** from the incident narratives and the order texts, and e-mail addresses and phone numbers removed from the order texts, as described below.
+
+Only the two incident workbooks changed among the files `data-2026-10` already had, and in them only narrative cells.
+
+## Contact details and names removed
 
 PHMSA's incident and annual-report files include the names, job titles, e-mail addresses and phone numbers of the people who filed each report. Before publishing:
 
@@ -35,7 +49,12 @@ PHMSA's incident and annual-report files include the names, job titles, e-mail a
 - **Annual reports, sheet "Part N to O":** the preparer's and senior executive's name, title, e-mail, phone, fax and signature columns were emptied.
 - **Incident narratives:** e-mail addresses and phone numbers written inside 20 narratives were replaced with `[email removed]` and `[phone removed]`.
 
-Everything else is exactly as published. The edit touched only those cells and the matching entries in each file's shared-string table, and a check confirmed that every other cell is unchanged. Narratives can still contain people's names as the operators wrote them; the project scans narratives before indexing them. The original files are available from the publishers above.
+From `data-2026-11`:
+
+- **Names in incident narratives and order texts:** each honorific (Mr, Mrs, Ms, Miss or Dr, in any case, with or without a period) followed by a capitalized name was listed and reviewed by hand once. Each real name was replaced with `[NAME]`: the person's full name where it continues past the match, and the person's other mentions in the same narrative or order. Two other people those narratives name were removed too. False hits, such as "MS" for Mississippi, "DR" for drive or a vessel named after a person, were kept. The review changed 31 narratives (18 hazardous liquid, 13 gas) and 28 of the 30 order texts.
+- **Order texts:** the 29 e-mail addresses and 14 phone numbers they held were replaced with `[email removed]` and `[phone removed]`, as in the narratives. A check before release confirms that no narrative or order text holds an e-mail address or phone number, and that every name candidate left was reviewed and kept.
+
+Everything else is exactly as published. In the workbooks, the edit touched only those cells and the matching entries in each file's shared-string table, and a check confirmed that every other cell is unchanged. A name written without an honorific, such as that of the official who signs an order, can remain where the review didn't see it; the project scans narratives before indexing them. The original files are available from the publishers above.
 
 ## Refreshing from the publishers
 

@@ -15,12 +15,14 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 STAGING_DIR = DATA_DIR / "staging"
 BUILD_DIR = DATA_DIR / "build"
+PRIVATE_DIR = ROOT / "private"  # gitignored: the name review list lives here
 
 # The first slice: Enbridge, Enterprise Crude, Buckeye and Mid-Valley (hazardous liquid only).
 SLICE_OPERATORS: tuple[int, ...] = (11169, 30829, 1845, 12470)
 
 # The snapshot sources a build reads. Each is checked against SHA256SUMS before the build starts.
-BUILD_SOURCES: tuple[str, ...] = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr")
+BUILD_SOURCES: tuple[str, ...] = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr",
+                                 "ecfr-versions")
 
 INCIDENT_FILE = RAW_DIR / "PHMSA_Pipeline_Safety_Flagged_Incidents" / "hl2010toPresent.xlsx"
 INCIDENT_SHEET = "hl2010toPresent"

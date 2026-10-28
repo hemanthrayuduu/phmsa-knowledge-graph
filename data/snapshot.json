@@ -1,6 +1,45 @@
-{"tag": "data-2026-10",
- "sources": {
-  "phmsa-incidents": {"as_of": "2026-08-31", "paths": ["raw/PHMSA_Pipeline_Safety_Flagged_Incidents/"]},
-  "phmsa-enforcement": {"as_of": "2026-10-02", "paths": ["raw/PHMSA Pipeline Enforcement Raw Data.txt", "raw/Enforcement Data Dictionary.pdf"]},
-  "phmsa-annual-reports": {"as_of": "2026-10-05", "paths": ["raw/annual_hazardous_liquid_2010_present/", "raw/annual_gas_transmission_gathering_2010_present/"]},
-  "ecfr": {"as_of": "2026-10-01", "paths": ["raw/ecfr_title49_parts_192_195_2026-10-01/", "raw/ecfr_title49_structure_2026-10-01/"]}}}
+{
+  "tag": "data-2026-11",
+  "sources": {
+    "phmsa-incidents": {
+      "as_of": "2026-08-31",
+      "paths": [
+        "raw/PHMSA_Pipeline_Safety_Flagged_Incidents/"
+      ]
+    },
+    "phmsa-enforcement": {
+      "as_of": "2026-10-02",
+      "paths": [
+        "raw/PHMSA Pipeline Enforcement Raw Data.txt",
+        "raw/Enforcement Data Dictionary.pdf"
+      ]
+    },
+    "phmsa-annual-reports": {
+      "as_of": "2026-10-05",
+      "paths": [
+        "raw/annual_hazardous_liquid_2010_present/",
+        "raw/annual_gas_transmission_gathering_2010_present/"
+      ]
+    },
+    "ecfr": {
+      "as_of": "2026-10-01",
+      "paths": [
+        "raw/ecfr_title49_parts_192_195_2026-10-01/",
+        "raw/ecfr_title49_structure_2026-10-01/",
+        "raw/ecfr_title49_part_191_2026-10-01/"
+      ]
+    },
+    "ecfr-versions": {
+      "as_of": "2026-10-01",
+      "paths": [
+        "raw/ecfr_title49_versions/"
+      ]
+    },
+    "final-orders-sample": {
+      "as_of": "2026-10-28",
+      "paths": [
+        "raw/final_orders_sample/"
+      ]
+    }
+  }
+}

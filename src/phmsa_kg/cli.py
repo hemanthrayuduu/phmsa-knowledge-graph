@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from pathlib import Path
 
 import neo4j
 
@@ -17,8 +18,23 @@ from phmsa_kg.build import build_slice
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
+from phmsa_kg.snapshot.release import install, next_sources, release
+from phmsa_kg.snapshot.scrub import (
+    EMAIL,
+    NARRATIVES,
+    ORDERS,
+    PHONE,
+    ScrubIncomplete,
+    apply_review,
+    check_privacy,
+    find_names,
+    read_keeps,
+    read_review,
+    staged_texts,
+    write_review,
+)
 from phmsa_kg.snapshot.stage import stage
-from phmsa_kg.snapshot.verify import SnapshotMismatch
+from phmsa_kg.snapshot.verify import SnapshotMismatch, load_snapshot
 from phmsa_kg.validate.gate import GateFailed
 
 QUESTIONS = {
@@ -49,9 +65,26 @@ def incident_id(value: str) -> str:
     return value
 
 
+def find_for_review(staged: Path, review: Path) -> None:
+    """Write the name candidates to the review list, and say what `--apply` removes without review."""
+    if review.exists():
+        raise FileExistsError(f"{review} already exists: delete it to find names again (its decisions go with it)")
+    texts = list(staged_texts(staged))
+    hits = find_names(texts)
+    write_review(hits, review)
+    for group in [*NARRATIVES, ORDERS]:
+        mine = [text for source, _, text in texts if source == group or source.startswith(f"{group}/")]
+        found = [hit for hit in hits if hit.source == group or hit.source.startswith(f"{group}/")]
+        print(f"{group}: {len(found)} name candidates in {len({(h.source, h.key) for h in found})} texts; "
+              f"{sum(len(EMAIL.findall(t)) for t in mine)} e-mail addresses and "
+              f"{sum(len(PHONE.findall(t)) for t in mine)} phone numbers to remove")
+    print(f"Review the candidates → {review}")
+
+
 def run_snapshot(args: argparse.Namespace) -> int:
     """Run one snapshot tool on `data/staging/<tag>`. A failed check or fetch prints why and returns 1."""
     staged = config.STAGING_DIR / args.tag
+    review = config.PRIVATE_DIR / f"name-review-{args.tag}.csv"
     try:
         if args.step == "stage":
             print(f"Staged the snapshot's files → {stage(args.tag)}")
@@ -61,7 +94,20 @@ def run_snapshot(args: argparse.Namespace) -> int:
         elif args.step == "fetch-orders":
             orders = fetch_orders(staged / "raw", staged_cases(staged / "raw"), size=args.size)
             print(f"{len(orders)} orders → {staged / 'raw' / 'final_orders_sample'}")
-    except (SnapshotMismatch, FileExistsError, FetchFailed) as failure:
+        elif args.step == "scrub" and args.find:
+            find_for_review(staged, review)
+        elif args.step == "scrub":
+            for group, changed in apply_review(staged, read_review(review)).items():
+                print(f"{group}: {changed} {'texts' if group == ORDERS else 'narratives'} changed")
+        elif args.step == "release":
+            check_privacy(staged_texts(staged), read_keeps(review))  # raises ScrubIncomplete naming what is left
+            archive = release(staged, args.tag, next_sources(load_snapshot(), staged))
+            files = len((staged / "SHA256SUMS").read_text().splitlines())
+            print(f"Privacy check passed. SHA256SUMS lists {files} files → {archive}")
+        elif args.step == "install":
+            install(args.tag)
+            print(f"Installed {args.tag} → {config.DATA_DIR}")
+    except (SnapshotMismatch, FileExistsError, FileNotFoundError, FetchFailed, ScrubIncomplete) as failure:
         print(failure, file=sys.stderr)
         return 1
     return 0
@@ -87,6 +133,16 @@ def main(argv: list[str] | None = None) -> int:
     orders = steps.add_parser("fetch-orders", parents=[tagged],
                               help="fetch a region-balanced sample of final and consent orders as text")
     orders.add_argument("--size", type=int, default=30, help="how many orders to sample (default: 30)")
+    scrub = steps.add_parser("scrub", parents=[tagged],
+                             help="list name candidates for review, or remove the reviewed names and contact details")
+    mode = scrub.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--find", action="store_true", help="write the candidates to private/name-review-TAG.csv")
+    mode.add_argument("--apply", action="store_true",
+                      help="replace the reviewed names, and every e-mail address and phone number, in place")
+    steps.add_parser("release", parents=[tagged],
+                     help="check the scrub, then write SHA256SUMS, snapshot.json and the zip to data/staging/TAG")
+    steps.add_parser("install", parents=[tagged],
+                     help="check data/staging/TAG, then copy its files over data/raw and its SHA256SUMS into data")
     args = parser.parse_args(argv)
 
     if args.command == "snapshot":
