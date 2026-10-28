@@ -1,4 +1,4 @@
-"""Build the first slice: read the snapshot, build facts, apply the significance rules, pass the gate, write, load."""
+"""Build the first slice: check the snapshot, build facts, apply the significance rules, pass the gate, write, load."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.mileage import read_decade_mileage
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, to_rows
+from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
 from phmsa_kg.validate.gate import apply_rules, run_gate, significance
 
 
@@ -82,10 +83,14 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
     return True, f"loaded {sum(counts.values())} nodes"
 
 
-def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_DIR,
+def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD_DIR,
                 operators: Iterable[int] = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
+    started = datetime.now(UTC)
+    snapshot = verify_snapshot(data_dir, config.BUILD_SOURCES)  # raises SnapshotMismatch: nothing is read unchecked
+    commit = code_commit()
+    operators = list(operators)  # build_facts and build.json both need them: an iterator would be used up by the first
     quarantine: list[str] = []
-    facts = build_facts(raw_dir, operators, quarantine)
+    facts = build_facts(Path(data_dir) / "raw", operators, quarantine)
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
     report = run_gate(graph, config.SHAPES_FILE)  # raises GateFailed: nothing unvalidated is written or loaded
 
@@ -107,6 +112,10 @@ def build_slice(raw_dir: Path = config.RAW_DIR, build_dir: Path = config.BUILD_D
     }
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
     (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
+    record = {"build_id": build_id, "snapshot": snapshot.tag, "code_commit": commit,
+              "started": started.isoformat(timespec="seconds"),
+              "finished": datetime.now(UTC).isoformat(timespec="seconds"), "operators": operators}
+    (out_dir / "build.json").write_text(json.dumps(record, indent=2))
     (Path(build_dir) / "latest.txt").write_text(build_id)
 
     loaded, message = (_load_neo4j(facts, significance(graph), build_id) if load_neo4j

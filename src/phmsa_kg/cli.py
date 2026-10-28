@@ -11,6 +11,7 @@ import neo4j
 from phmsa_kg import config
 from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import build_slice
+from phmsa_kg.snapshot.verify import SnapshotMismatch
 from phmsa_kg.validate.gate import GateFailed
 
 QUESTIONS = {
@@ -56,6 +57,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "slice":
         try:
             result = build_slice(load_neo4j=not args.no_neo4j)
+        except SnapshotMismatch as failure:
+            print(failure, file=sys.stderr)
+            return 1
         except GateFailed as failure:
             print(failure.report)
             return 1
