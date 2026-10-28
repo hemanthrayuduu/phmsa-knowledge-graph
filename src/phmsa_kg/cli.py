@@ -16,6 +16,7 @@ from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import build_slice
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
+from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
 from phmsa_kg.snapshot.stage import stage
 from phmsa_kg.snapshot.verify import SnapshotMismatch
 from phmsa_kg.validate.gate import GateFailed
@@ -57,6 +58,9 @@ def run_snapshot(args: argparse.Namespace) -> int:
         elif args.step == "fetch-ecfr":
             counts = fetch_ecfr(staged / "raw")
             print(f"part 191: {counts['191']} dates, part 192: {counts['192']}, part 195: {counts['195']}")
+        elif args.step == "fetch-orders":
+            orders = fetch_orders(staged / "raw", staged_cases(staged / "raw"), size=args.size)
+            print(f"{len(orders)} orders → {staged / 'raw' / 'final_orders_sample'}")
     except (SnapshotMismatch, FileExistsError, FetchFailed) as failure:
         print(failure, file=sys.stderr)
         return 1
@@ -80,6 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     steps.add_parser("stage", parents=[tagged], help="copy the current snapshot's files to data/staging/TAG/raw")
     steps.add_parser("fetch-ecfr", parents=[tagged],
                      help="fetch Part 191, and every dated wording of Parts 191, 192 and 195")
+    orders = steps.add_parser("fetch-orders", parents=[tagged],
+                              help="fetch a region-balanced sample of final and consent orders as text")
+    orders.add_argument("--size", type=int, default=30, help="how many orders to sample (default: 30)")
     args = parser.parse_args(argv)
 
     if args.command == "snapshot":

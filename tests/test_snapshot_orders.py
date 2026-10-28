@@ -1,0 +1,49 @@
+from collections import Counter
+from datetime import date
+
+import pandas as pd
+
+from phmsa_kg.snapshot.orders import fetch_orders, order_links, select_sample
+
+
+def _cases(n_by_region):
+    rows = [{"CPF_Number": f"{region[:1]}{i:03d}", "Region": region, "Final_Order_Ind": "Yes", "Consent_Order_Ind": "",
+             "Cited_Regulations": "195.402(a)"} for region, n in n_by_region.items() for i in range(n)]
+    rows.append({"CPF_Number": "X999", "Region": "Western", "Final_Order_Ind": "", "Consent_Order_Ind": "",
+                 "Cited_Regulations": "195.402(a)"})
+    rows.append({"CPF_Number": "Y999", "Region": "Western", "Final_Order_Ind": "Yes", "Consent_Order_Ind": "",
+                 "Cited_Regulations": "49 U.S.C. 60118"})
+    return pd.DataFrame(rows)
+
+
+def test_sample_is_proportional_and_stable():
+    cases = _cases({"Western": 50, "Central": 30, "Eastern": 20})
+    sample = select_sample(cases, size=10)[:10]
+    assert Counter(cpf[0] for cpf in sample) == {"W": 5, "C": 3, "E": 2}
+    assert sample == select_sample(cases, size=10)[:10] and not {"X999", "Y999"} & set(select_sample(cases, size=10))
+
+
+_DOCUMENTS = "https://primis.phmsa.dot.gov/enforcement-documents/32021059NOPV/32021059NOPV_"
+PAGE = (f'<a href="{_DOCUMENTS}Closure Letter_08082023_(21-200404)_text.pdf">'
+        f'<a href="{_DOCUMENTS}Final Order_08302022_(21-200404).pdf">'
+        f'<a href="{_DOCUMENTS}Final Order_08302022_(21-200404)_text.pdf">')
+
+
+def test_order_links_keep_text_copies_of_orders():
+    (doc,) = order_links(PAGE, "32021059NOPV")
+    assert (doc.doc_type, doc.date, doc.url.endswith("_text.pdf")) == ("Final Order", date(2022, 8, 30), True)
+
+
+def test_a_case_without_an_order_gives_its_seat_to_the_next(tmp_path):
+    cases = _cases({"Western": 3})
+    first, second = select_sample(cases, size=1)[:2]
+
+    def get(url):
+        if url.endswith(first):
+            return b"<html>no documents</html>"
+        if "enforcement-data/case/" in url:
+            return PAGE.replace("32021059NOPV", url.rsplit("/", 1)[1]).encode()
+        return b"Item 1: The Notice alleged that Respondent violated 49 C.F.R. 195.402(a)"
+
+    docs = fetch_orders(tmp_path, cases, size=1, get=get, to_text=bytes.decode)
+    assert [d.cpf for d in docs] == [second] and (tmp_path / f"final_orders_sample/{second}.txt").exists()
