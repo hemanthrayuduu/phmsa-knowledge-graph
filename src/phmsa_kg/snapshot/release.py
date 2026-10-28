@@ -17,7 +17,7 @@ PART_191 = "raw/ecfr_title49_part_191_2026-10-01/"
 
 
 def release(stage_dir: Path, tag: str, sources: dict[str, dict]) -> Path:
-    """Write SHA256SUMS, snapshot.json and `phmsa-kg-data-<tag>.zip` into `stage_dir`. Returns the zip's path.
+    """Write SHA256SUMS, snapshot.json and `phmsa-kg-<tag>.zip` into `stage_dir`. Returns the zip's path.
 
     SHA256SUMS lists every file under `raw/`, sorted. The zip holds the same files in the same order, deflated, each
     dated 2026-11-01 00:00, so the same files always give the same bytes.
@@ -30,7 +30,7 @@ def release(stage_dir: Path, tag: str, sources: dict[str, dict]) -> Path:
             sums.append(f"{hashlib.file_digest(handle, 'sha256').hexdigest()}  {name}\n")
     (stage_dir / "SHA256SUMS").write_text("".join(sums))
     (stage_dir / "snapshot.json").write_text(json.dumps({"tag": tag, "sources": sources}, indent=2) + "\n")
-    archive = stage_dir / f"phmsa-kg-data-{tag}.zip"
+    archive = stage_dir / f"phmsa-kg-{tag}.zip"
     with zipfile.ZipFile(archive, "w") as bundle:
         for name in names:
             entry = zipfile.ZipInfo(name, date_time=ZIP_TIME)

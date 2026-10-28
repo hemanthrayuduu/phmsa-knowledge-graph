@@ -8,7 +8,7 @@ From the repository root:
 
 ```bash
 gh release download data-2026-11 --repo hemanthrayuduu/phmsa-knowledge-graph --dir data
-unzip data/phmsa-kg-data-data-2026-11.zip -d data
+unzip data/phmsa-kg-data-2026-11.zip -d data
 (cd data && shasum -a 256 -c SHA256SUMS)
 ```
 
