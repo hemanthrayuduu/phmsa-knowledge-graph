@@ -76,9 +76,13 @@ def select_sample(cases: pd.DataFrame, size: int = 30) -> list[str]:
 
 
 def _kind(doc_type: str) -> str | None:
-    """`Final Order` or `Consent Order` when the document type names one, in whatever case, else None."""
+    """`Final Order` or `Consent Order` when the document type names one, in whatever case, else None.
+
+    The pages title a consent order's document `Consent Agreement and Order`, so naming a consent agreement counts.
+    """
     lowered = doc_type.lower()
-    return next((kind for kind in ("Final Order", "Consent Order") if kind.lower() in lowered), None)
+    names = (("final order", "Final Order"), ("consent order", "Consent Order"), ("consent agreement", "Consent Order"))
+    return next((kind for name, kind in names if name in lowered), None)
 
 
 def order_links(case_html: str, cpf: str) -> list[OrderDoc]:
@@ -106,16 +110,17 @@ def pdf_text(data: bytes) -> str:
 
 def fetch_orders(raw: Path, cases: pd.DataFrame, size: int = 30, get: Callable[[str], bytes] = http_get,
                  to_text: Callable[[bytes], str] = pdf_text) -> list[OrderDoc]:
-    """Fetch one order for each seat of the sample as text, into `raw/final_orders_sample/`, and list them there.
+    """Fetch an order for each seat of the sample, and write them as text with a manifest to `raw/final_orders_sample/`.
 
-    A case whose page links no order is skipped, and the next case of its region takes the seat.
+    A case whose page links no order is skipped, and the next case of its region takes the seat. The folder's old
+    texts and manifest are removed once the new sample is in hand, so a rerun never leaves a text the manifest
+    doesn't list, and a run that fails leaves the old sample as it was.
     """
-    out = Path(raw) / "final_orders_sample"
-    out.mkdir(parents=True, exist_ok=True)
     ranking = select_sample(cases, size)
     region = dict(zip(cases.CPF_Number, cases.Region))
     open_seats = Counter(region[cpf] for cpf in ranking[:size])
     docs: list[OrderDoc] = []
+    texts: dict[str, str] = {}
     manifest: list[dict] = []
     for cpf in ranking:
         if not open_seats[region[cpf]]:
@@ -126,10 +131,16 @@ def fetch_orders(raw: Path, cases: pd.DataFrame, size: int = 30, get: Callable[[
         doc = links[0]
         pdf = get(doc.url)
         text = to_text(pdf)
-        (out / f"{cpf}.txt").write_text(text, encoding="utf-8")
+        texts[cpf] = text
         manifest.append({"cpf": cpf, "doc_type": doc.doc_type, "date": doc.date.isoformat(), "url": doc.url,
                          "sha256_pdf": hashlib.sha256(pdf).hexdigest(), "words": len(text.split())})
         docs.append(doc)
         open_seats[region[cpf]] -= 1
+    out = Path(raw) / "final_orders_sample"
+    out.mkdir(parents=True, exist_ok=True)
+    for old in [*out.glob("*.txt"), out / "manifest.csv"]:
+        old.unlink(missing_ok=True)
+    for cpf, text in texts.items():
+        (out / f"{cpf}.txt").write_text(text, encoding="utf-8")
     pd.DataFrame(manifest, columns=MANIFEST_COLUMNS).to_csv(out / "manifest.csv", index=False)
     return docs

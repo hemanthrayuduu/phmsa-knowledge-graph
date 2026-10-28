@@ -49,6 +49,17 @@ def test_order_links_accept_the_older_link_shape():
     assert docs[1].url.endswith("/320051013_final%20order_05122008_text.pdf")
 
 
+def test_a_consent_agreement_and_order_is_a_consent_order():
+    documents = "https://primis.phmsa.dot.gov/enforcement-documents/12025033NOPV/12025033NOPV_"
+    page = (f'<a href="{documents}Consent Agreement and Order_04212026_(22-259271)_text.pdf">'
+            f'<a href="{documents}consent agreement and order_11302018_text.pdf">'  # older shape, lower case
+            f'<a href="{documents}PCP_10172025_(22-259271)_text.pdf">')  # not an order
+    docs = order_links(page, "12025033NOPV")
+    assert [(doc.doc_type, doc.date) for doc in docs] == [
+        ("Consent Order", date(2026, 4, 21)), ("Consent Order", date(2018, 11, 30))]
+    assert docs[0].url.endswith("/12025033NOPV_Consent%20Agreement%20and%20Order_04212026_(22-259271)_text.pdf")
+
+
 def test_a_case_without_an_order_gives_its_seat_to_the_next(tmp_path):
     cases = _cases({"Western": 3})
     first, second = select_sample(cases, size=1)[:2]
@@ -62,3 +73,19 @@ def test_a_case_without_an_order_gives_its_seat_to_the_next(tmp_path):
 
     docs = fetch_orders(tmp_path, cases, size=1, get=get, to_text=bytes.decode)
     assert [d.cpf for d in docs] == [second] and (tmp_path / f"final_orders_sample/{second}.txt").exists()
+
+
+def test_a_rerun_replaces_the_sample_instead_of_adding_to_it(tmp_path):
+    out = tmp_path / "final_orders_sample"
+    out.mkdir()
+    (out / "OLD001.txt").write_text("a text from an earlier run")
+    (out / "manifest.csv").write_text("cpf\nOLD001\n")
+
+    def get(url):
+        if "enforcement-data/case/" in url:
+            return PAGE.replace("32021059NOPV", url.rsplit("/", 1)[1]).encode()
+        return b"Item 1: The Notice alleged that Respondent violated 49 C.F.R. 195.402(a)"
+
+    (doc,) = fetch_orders(tmp_path, _cases({"Western": 3}), size=1, get=get, to_text=bytes.decode)
+    assert sorted(path.name for path in out.iterdir()) == sorted([f"{doc.cpf}.txt", "manifest.csv"])
+    assert "OLD001" not in (out / "manifest.csv").read_text()
