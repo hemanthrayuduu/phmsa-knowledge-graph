@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from rdflib import Graph, URIRef
 
@@ -21,7 +22,7 @@ def ask(cq: str, graph: Graph, incident: str | None = None) -> list[dict]:
     """Rows keyed by the query's variable names, with literals as Python values."""
     query = (config.QUERIES_DIR / f"{cq}.sparql").read_text()
     bindings = {"incident": URIRef(incident_iri(*incident.split("/")))} if incident else {}
-    result = graph.query(query, initBindings=bindings)
+    result: Any = graph.query(query, initBindings=bindings)  # rdflib types a SELECT's rows as a wide union
     return [{str(var): (row[var].toPython() if row[var] is not None else None) for var in result.vars}
             for row in result]
 

@@ -20,6 +20,7 @@ def apply_rules(data: Graph, rules_path: Path) -> Graph:
     """Return the data plus the triples the SHACL-AF rules infer."""
     rules = Graph().parse(rules_path)
     expanded = shacl_rules(data, shacl_graph=rules, advanced=True, inplace=False)
+    assert isinstance(expanded, Graph)  # pyshacl returns text only when asked to serialize
     for prefix, namespace in data.namespaces():
         expanded.bind(prefix, namespace, replace=True)
     return expanded

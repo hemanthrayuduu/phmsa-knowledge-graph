@@ -48,6 +48,8 @@ def infer_category(case_categories: list[str], section: str | None, votes: dict[
     """PHMSA lists categories once per case; pick the one this citation most likely belongs to."""
     if len(case_categories) == 1:
         return case_categories[0]
+    if section is None:
+        return None
     best = [(votes.get(section, Counter())[c], c) for c in case_categories]
     best = [b for b in best if b[0] > 0]
     return max(best)[1] if best else None

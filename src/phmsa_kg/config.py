@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 BASE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/"
@@ -24,14 +25,22 @@ ECFR_DIR = RAW_DIR / "ecfr_title49_parts_192_195_2026-10-01"
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 
 
+def _dotenv_value(raw: str) -> str:
+    quoted = re.match(r"""\s*(["'])(.*?)\1""", raw)
+    if quoted:
+        return quoted.group(2)  # matching quotes keep everything inside, `#` included
+    return raw.strip().split(" #", 1)[0].rstrip()  # an unquoted value ends at ` #`
+
+
 def _dotenv(path: Path) -> dict[str, str]:
+    """The KEY=VALUE pairs of a `.env` file, read as Docker Compose reads it, except for escapes and `${VAR}`."""
     values: dict[str, str] = {}
     if path.exists():
         for line in path.read_text().splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
+            line = re.sub(r"^export\s+", "", line.strip())
+            if not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
-                values[key.strip()] = value.strip()
+                values[key.strip()] = _dotenv_value(value)
     return values
 
 

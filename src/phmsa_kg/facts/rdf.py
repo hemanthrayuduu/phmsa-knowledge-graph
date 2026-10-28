@@ -43,10 +43,10 @@ def to_graph(facts: FactSet) -> Graph:
             g.add((causes, SKOS.hasTopConcept, s))
 
     categories = _scheme(g, scheme_iri("violation-category"), "PHMSA violation categories")
-    for c in facts.categories:
-        s = URIRef(c.iri)
+    for category in facts.categories:
+        s = URIRef(category.iri)
         g.add((s, RDF.type, SKOS.Concept))
-        g.add((s, SKOS.prefLabel, Literal(c.label, lang="en")))
+        g.add((s, SKOS.prefLabel, Literal(category.label, lang="en")))
         g.add((s, SKOS.inScheme, categories))
         g.add((s, SKOS.topConceptOf, categories))
         g.add((categories, SKOS.hasTopConcept, s))

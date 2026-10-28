@@ -53,8 +53,8 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
         nodes[label["cause"]].append({"iri": c.iri, "label": c.label})
         if c.broader_iri:
             link("broader", c.iri, c.broader_iri)
-    for c in facts.categories:
-        nodes[label["category"]].append({"iri": c.iri, "label": c.label})
+    for category in facts.categories:
+        nodes[label["category"]].append({"iri": category.iri, "label": category.label})
     for i in facts.incidents:
         reasons = significance.get(i.iri, [])
         nodes[label["incident"]].append({

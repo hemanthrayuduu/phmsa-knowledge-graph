@@ -10,17 +10,19 @@ readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.12"
 dependencies = [
-    "pandas>=2.2",
-    "openpyxl>=3.1",
-    "rdflib>=7.1",
-    "pyshacl>=0.30",
-    "pydantic>=2.7",
-    "neo4j>=5.20",
-    "pyyaml>=6",
+    "pandas>=3.1",
+    "openpyxl>=3.1.5",
+    "rdflib>=7.6",
+    "pyshacl>=0.40",
+    "pydantic>=2.14",
+    "neo4j>=6.4",
+    "pyyaml>=6.0.3",
+    "defusedxml>=0.7.1",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=2.4.0", "types-PyYAML>=6.0.12.20260906"]
+snapshot = ["pypdf>=6.21.4"]
 
 [project.scripts]
 phmsa-kg = "phmsa_kg.cli:main"
@@ -33,7 +35,13 @@ testpaths = ["tests"]
 markers = [
     "data: needs the data snapshot in data/raw",
     "neo4j: needs a running Neo4j (make up)",
+    "graphdb: needs GraphDB with its license key (make up)",
 ]
 
 [tool.ruff]
 line-length = 120
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+ignore_missing_imports = true

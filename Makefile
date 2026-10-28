@@ -1,10 +1,23 @@
-.PHONY: setup test up down slice ask
+.PHONY: setup lock typecheck test test-fast up down slice ask
 
 setup:
-	python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]' && .venv/bin/pip freeze --exclude-editable > requirements.lock
+	python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e .
+
+lock:
+	rm -rf .venv-lock
+	python3.12 -m venv .venv-lock
+	.venv-lock/bin/pip install -e '.[dev,snapshot]'
+	.venv-lock/bin/pip freeze --exclude-editable > requirements.lock
+	rm -rf .venv-lock
+
+typecheck:
+	.venv/bin/mypy
 
 test:
 	.venv/bin/pytest -q
+
+test-fast:
+	.venv/bin/pytest -q -m "not data and not neo4j and not graphdb"
 
 up:
 	docker compose up -d neo4j
