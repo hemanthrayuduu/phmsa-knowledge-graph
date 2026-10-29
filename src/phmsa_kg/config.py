@@ -65,6 +65,12 @@ def neo4j_settings() -> tuple[str, str, str]:
     return NEO4J_URI, "neo4j", password
 
 
+def anthropic_key() -> str | None:
+    """The Anthropic API key: the environment wins over `.env`. None when neither has one, and the SDK looks further."""
+    dotenv = _dotenv(ROOT / ".env")
+    return os.environ.get("ANTHROPIC_API_KEY") or dotenv.get("ANTHROPIC_API_KEY") or None
+
+
 ONTOLOGY_DIR = ROOT / "ontology"
 ONTOLOGY_FILE = ONTOLOGY_DIR / "phmsa-kg.ttl"
 SHAPES_FILE = ONTOLOGY_DIR / "shapes" / "core.ttl"

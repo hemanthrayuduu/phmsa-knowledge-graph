@@ -23,6 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=2.4.0", "types-PyYAML>=6.0.12.20260906"]
 snapshot = ["pypdf>=6.21.4"]
+agents = ["anthropic>=1.1"]
 
 [project.scripts]
 phmsa-kg = "phmsa_kg.cli:main"
@@ -36,6 +37,7 @@ markers = [
     "data: needs the data snapshot in data/raw",
     "neo4j: needs a running Neo4j (make up)",
     "graphdb: needs GraphDB with its license key (make up)",
+    "llm: calls the Anthropic API and needs credentials (spends from the LLM budget)",
 ]
 
 [tool.ruff]

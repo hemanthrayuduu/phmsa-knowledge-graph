@@ -6,7 +6,7 @@ setup:
 lock:
 	rm -rf .venv-lock
 	python3.12 -m venv .venv-lock
-	.venv-lock/bin/pip install -e '.[dev,snapshot]'
+	.venv-lock/bin/pip install -e '.[dev,snapshot,agents]'
 	.venv-lock/bin/pip freeze --exclude-editable > requirements.lock
 	rm -rf .venv-lock
 

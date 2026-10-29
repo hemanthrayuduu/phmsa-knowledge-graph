@@ -54,7 +54,7 @@ def test_dotenv_edge_cases(tmp_path):
 def test_lock_pins_every_dependency():
     project = tomllib.loads((config.ROOT / "pyproject.toml").read_text())["project"]
     extras = project["optional-dependencies"]
-    wanted = project["dependencies"] + extras["dev"] + extras["snapshot"]
+    wanted = project["dependencies"] + extras["dev"] + extras["snapshot"] + extras["agents"]
     name = lambda spec: re.split(r"[<>=\[ ;]", spec)[0].lower().replace("_", "-")
     locked = {name(line) for line in (config.ROOT / "requirements.lock").read_text().splitlines() if "==" in line}
     assert {name(spec) for spec in wanted} <= locked

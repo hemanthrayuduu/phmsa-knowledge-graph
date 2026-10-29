@@ -4,6 +4,9 @@
 `phmsa-kg backtest` runs test 1 and writes its report; `phmsa-kg rank --state TX --system hl` ranks the units in a
 state and system, and `--save` keeps every ranking in Neo4j.
 
+`phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
+the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
+
 `phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot.
 """
 
@@ -13,7 +16,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import neo4j
@@ -170,6 +173,43 @@ def rank_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def brief_command(args: argparse.Namespace) -> int:
+    """Have the agent write a brief for a state and system, print it, and save it with its ledger."""
+    try:
+        import anthropic
+
+        from phmsa_kg.agents import single
+        from phmsa_kg.agents.brief import render_markdown
+    except ModuleNotFoundError as missing:
+        if missing.name != "anthropic":
+            raise
+        print("The brief needs the anthropic package: pip install -e '.[agents]'", file=sys.stderr)
+        return 1
+    before = single.logged_cost()
+    try:
+        with single.open_tools() as tools:
+            brief = single.run_brief(single.default_question(args.state, args.system), args.state, args.system,
+                                     tools=tools)
+            ledger = tools.ledger
+    except (single.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError) as failure:
+        print(failure, file=sys.stderr)
+        return 1
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        print(f"Neo4j didn't answer ({exc}). Start it with make up, then load it with make build.", file=sys.stderr)
+        return 1
+    print(render_markdown(brief, ledger))
+    saved = config.BUILD_DIR / brief.build_id / "briefs" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_text(json.dumps({"brief": brief.model_dump(), "ledger": [item.model_dump() for item in ledger.items]},
+                                indent=2) + "\n")
+    print(f"Saved the brief and its ledger → {saved}")
+    print(f"Cost of this run: ${single.logged_cost() - before:.4f}; spent so far: ${single.logged_cost():.2f} "
+          f"of the ${single.STOP_AT:.0f} stop")
+    for claim in brief.removed_claims:
+        print(f"Removed (failed the citation check): {claim}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -191,6 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     ranking.add_argument("-k", type=int, default=10, help="how many units to print (default: 10)")
     ranking.add_argument("--save", action="store_true",
                          help="also save every scored state and system as of that date to Neo4j")
+    briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
+    briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
+    briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -219,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
         return backtest_command()
     if args.command == "rank":
         return rank_command(args)
+    if args.command == "brief":
+        return brief_command(args)
 
     if args.command in ("build", "slice"):
         try:
