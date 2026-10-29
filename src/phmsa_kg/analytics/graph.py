@@ -2,15 +2,18 @@
 the most central rule sections, ranked by PageRank over their cross-references, and the operators that most resemble
 one another, or the operators that later received large penalties (CQ6).
 
-Every call is repeatable: each algorithm runs with `concurrency: 1`, projections are built in sorted order, and every
-result is sorted with explicit tie-breaks. Every projection is dropped when its call ends, whatever happens.
+Every call is repeatable on one loaded database: each algorithm runs with `concurrency: 1`, projections are built in
+sorted order, and every result is sorted with explicit tie-breaks. FastRP, though, draws each node's random vector from
+the node's Neo4j ID as well as from `randomSeed`, so after the database is rebuilt, similarity scores, and the order of
+near-ties, can shift slightly. Every projection is dropped when its call ends, whatever happens.
 """
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import date
 from typing import Any, Literal, NamedTuple
@@ -20,7 +23,7 @@ MIN_CASES = 3  # nor has one with fewer cases a violation profile, unless it has
 PENALTY_PERCENTILE = 0.9  # a penalty is large when it is among the largest tenth of those assessed so far
 SEED = 42  # the `randomSeed` for the algorithms that take one; node similarity and Louvain take none
 AS_OF_LATEST = date(2026, 8, 31)  # the date of the last incident
-AS_OF_PENALTIES = date(2021, 12, 31)  # the large-penalty check profiles companies as of then; later penalties are "later"
+AS_OF_PENALTIES = date(2021, 12, 31)  # the penalty check profiles companies as of then; later penalties are "later"
 INCORPORATION_SECTIONS = ("192.7", "195.3")  # "documents incorporated by reference": nearly every section refers to them
 LEADERS = 5  # members named for each community: the ones with the most incidents
 TOP_CAUSES = 3
@@ -93,15 +96,9 @@ RETURN g.graphName AS name
 EMBED = ("CALL gds.fastRP.mutate($name, {embeddingDimension: 64, iterationWeights: [0.0, 1.0, 1.0], "
          "relationshipWeightProperty: 'weight', mutateProperty: 'embedding', randomSeed: $seed, concurrency: 1})")
 EMBEDDED = """
-CALL gds.graph.nodeProperty.stream($name, 'embedding', ['Operator']) YIELD nodeId
-WITH gds.util.asNode(nodeId) AS o
-RETURN o.operator_id AS operator_id, o.name AS name
-"""
-NEIGHBOURS = """
-CALL gds.knn.stream($name, {nodeLabels: ['Operator'], nodeProperties: {embedding: 'COSINE'}, topK: $top_k,
-                            randomSeed: $seed, sampleRate: 1.0, deltaThreshold: 0.0, concurrency: 1})
-YIELD node1, node2, similarity
-RETURN gds.util.asNode(node1).operator_id AS operator_id, gds.util.asNode(node2).operator_id AS neighbour, similarity
+CALL gds.graph.nodeProperty.stream($name, 'embedding', ['Operator']) YIELD nodeId, propertyValue
+WITH gds.util.asNode(nodeId) AS o, propertyValue
+RETURN o.operator_id AS operator_id, o.name AS name, propertyValue AS embedding
 """
 LARGE_PENALTY = """
 MATCH (c:EnforcementCase) WHERE c.opened <= $as_of AND c.assessed_penalty > 0
@@ -148,10 +145,10 @@ class Communities(list[dict]):
 
 
 class Embedding(NamedTuple):
-    """The in-memory graph in which the operators are embedded, and the operators in it: their IDs and names."""
+    """The embedded operators: their names, and their embeddings, both by operator ID."""
 
-    graph: str
     operators: dict[int, str]
+    vectors: dict[int, list[float]]
 
 
 @contextmanager
@@ -227,77 +224,80 @@ def central_rules(driver, part: int | None = None, k: int = 10) -> dict:
     return {"rules": rules, "left_out": omitted}
 
 
-@contextmanager
-def embed_operators(driver, as_of: date) -> Iterator[Embedding]:
-    """Embed the operators with FastRP, over an undirected graph of the cause categories of their incidents and the
-    violation categories of their alleged violations, up to `as_of`. Operators with similar profiles, or whose
-    profiles share categories with the same other operators, get similar embeddings. The graph is dropped when the
-    block ends. No operator is embedded when there is nothing to profile."""
-    with projection(driver, "lookalikes") as name:
-        operators: dict[int, str] = {}
-        with driver.session() as session:
-            if _project(session, PROJECT_EMBEDDINGS, name, as_of=as_of, min_incidents=MIN_INCIDENTS,
-                        min_cases=MIN_CASES):
-                session.run(EMBED, name=name, seed=SEED).consume()
-                operators = {row["operator_id"]: row["name"] for row in session.run(EMBEDDED, name=name)}
-        yield Embedding(name, dict(sorted(operators.items())))
+def embed_operators(driver, as_of: date, seed: int = SEED) -> Embedding:
+    """Embed the operators with FastRP (random seed `seed`), over an undirected graph of the cause categories of their
+    incidents and the violation categories of their alleged violations, up to `as_of`. Operators with similar
+    profiles, or whose profiles share categories with the same other operators, get similar embeddings. Nothing is
+    embedded when there is nothing to profile."""
+    operators: dict[int, str] = {}
+    vectors: dict[int, list[float]] = {}
+    with projection(driver, "lookalikes") as name, driver.session() as session:
+        if _project(session, PROJECT_EMBEDDINGS, name, as_of=as_of, min_incidents=MIN_INCIDENTS, min_cases=MIN_CASES):
+            session.run(EMBED, name=name, seed=seed).consume()
+            for row in sorted(session.run(EMBEDDED, name=name), key=lambda row: row["operator_id"]):
+                operators[row["operator_id"]] = row["name"]
+                vectors[row["operator_id"]] = row["embedding"]
+    return Embedding(operators, vectors)
 
 
-def _neighbours(driver, embedding: Embedding, top_k: int) -> dict[int, list[dict]]:
-    """For each embedded operator, the `top_k` operators with the most similar embeddings (kNN over cosine similarity,
-    from 0 to 1), the most similar first, then the lowest ID."""
-    top_k = min(top_k, len(embedding.operators) - 1)
-    found: dict[int, list[dict]] = {operator_id: [] for operator_id in embedding.operators}
-    if top_k < 1:
-        return found
-    with driver.session() as session:
-        for row in session.run(NEIGHBOURS, name=embedding.graph, top_k=top_k, seed=SEED):
-            found[row["operator_id"]].append({
-                "operator_id": row["neighbour"], "name": embedding.operators[row["neighbour"]],
-                "similarity": row["similarity"]})
-    for neighbours in found.values():
-        neighbours.sort(key=lambda neighbour: (-neighbour["similarity"], neighbour["operator_id"]))
+def nearest(embedding: Embedding, k: int, sources: Iterable[int] | None = None,
+            exclude: Collection[int] = ()) -> dict[int, list[dict]]:
+    """For each source operator (by default every embedded one), the `k` other embedded operators, leaving out those in
+    `exclude`, whose embeddings are the most similar to its own, as `{operator_id, name, similarity}`. The similarity
+    is the plain cosine of the two embeddings (from -1 to 1), computed exactly, not estimated: the most similar come
+    first, then the lowest operator ID. An embedding of all zeros is similar to nothing (0)."""
+    unit: dict[int, list[float]] = {}
+    for operator_id, vector in embedding.vectors.items():
+        length = math.sqrt(math.sumprod(vector, vector))
+        unit[operator_id] = [x / length for x in vector] if length else [0.0] * len(vector)
+    candidates = [operator_id for operator_id in sorted(unit) if operator_id not in exclude]
+    found: dict[int, list[dict]] = {}
+    for source in sorted(unit if sources is None else {s for s in sources if s in unit}):
+        ranked = sorted(((math.sumprod(unit[source], unit[other]), other) for other in candidates if other != source),
+                        key=lambda scored: (-scored[0], scored[1]))[:k]
+        found[source] = [{"operator_id": other, "name": embedding.operators[other], "similarity": similarity}
+                         for similarity, other in ranked]
     return found
 
 
 def similarities(driver, as_of: date = AS_OF_LATEST, k: int = 5) -> dict[int, list[dict]]:
     """The `k` operators most like each operator that has a profile up to `as_of`: at least MIN_INCIDENTS incidents or
-    MIN_CASES cases, and a cause or violation category among them."""
-    with embed_operators(driver, as_of) as embedding:
-        return _neighbours(driver, embedding, k)
+    MIN_CASES cases, and a cause or violation category among them. See `nearest` for the similarity."""
+    return nearest(embed_operators(driver, as_of), k)
 
 
 def similar_operators(driver, operator_id: int, k: int = 5, as_of: date = AS_OF_LATEST) -> list[dict]:
-    """The `k` operators most like this one, as `{operator_id, name, similarity}`: the most similar first, then the
-    lowest ID. An operator with no profile has none."""
-    return similarities(driver, as_of, k).get(operator_id, [])
+    """The `k` operators most like this one, as `{operator_id, name, similarity}` (see `nearest`). An operator with no
+    profile has none."""
+    return nearest(embed_operators(driver, as_of), k, sources=[operator_id]).get(operator_id, [])
 
 
-def penalty_lookalikes(driver, as_of: date = AS_OF_PENALTIES, k: int = 5) -> dict:
+def penalty_lookalikes(driver, as_of: date = AS_OF_PENALTIES, k: int = 5, seed: int = SEED) -> dict:
     """Which operators look like those that later received large penalties, and were they penalized too?
 
     A penalty is large if it reaches the PENALTY_PERCENTILE of the penalties above 0 assessed in cases opened up to
     `as_of`. The targets are the profiled operators with a case opened after `as_of` whose assessed penalty is large.
     Each target is listed with its `k` most similar profiled operators that are not targets. `hit_rate` is the share
     of those look-alikes (each counted once) assessed a penalty above 0 in a case opened after `as_of`, and
-    `base_rate` the same share of every profiled operator that is not a target. The profiles use only what is dated
-    up to `as_of`.
+    `base_rate` the same share of every profiled operator that is not a target; `hits` of `listed`, and `base_hits` of
+    `others`, are the counts behind them. The profiles use only what is dated up to `as_of`. They depend on the FastRP
+    random `seed`, so the rates do too, a little; the targets and the base rate do not.
     """
-    with embed_operators(driver, as_of) as embedding, driver.session() as session:
+    embedding = embed_operators(driver, as_of, seed)
+    with driver.session() as session:
         threshold = session.run(LARGE_PENALTY, as_of=as_of, percentile=PENALTY_PERCENTILE).single()["threshold"]
         later = {row["operator_id"]: row["largest"] for row in session.run(
             LATER_PENALTIES, as_of=as_of, operators=list(embedding.operators))}
-        targets = [] if threshold is None else [operator_id for operator_id, largest in later.items()
-                                               if largest >= threshold]
-        neighbours = _neighbours(driver, embedding, k + len(targets))  # enough that k of them aren't targets
-    listed = {operator_id: [n for n in neighbours[operator_id] if n["operator_id"] not in targets][:k]
-              for operator_id in sorted(targets)}
+    targets = [] if threshold is None else [operator_id for operator_id, largest in later.items()
+                                           if largest >= threshold]
+    listed = nearest(embedding, k, sources=targets, exclude=targets)
     penalized = {operator_id for operator_id, largest in later.items() if largest > 0}
     lookalikes = {n["operator_id"] for found in listed.values() for n in found}
     others = set(embedding.operators) - set(targets)
+    hits, base_hits = len(lookalikes & penalized), len(others & penalized)
     return {"as_of": as_of, "threshold": threshold,
             "targets": [{"operator_id": operator_id, "name": embedding.operators[operator_id], "lookalikes": found}
                         for operator_id, found in listed.items()],
-            "hit_rate": len(lookalikes & penalized) / len(lookalikes) if lookalikes else None,
-            "base_rate": len(others & penalized) / len(others) if others else None,
+            "hit_rate": hits / len(lookalikes) if lookalikes else None, "hits": hits, "listed": len(lookalikes),
+            "base_rate": base_hits / len(others) if others else None, "base_hits": base_hits, "others": len(others),
             "embedded": len(embedding.operators)}

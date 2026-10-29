@@ -5,7 +5,15 @@ import yaml
 from conftest import ANALYTICS_EXCAVATION, analytics_case, analytics_facts, analytics_incident
 
 from phmsa_kg import config
-from phmsa_kg.analytics.graph import central_rules, operator_communities, penalty_lookalikes, similar_operators
+from phmsa_kg.analytics.graph import (
+    Embedding,
+    central_rules,
+    nearest,
+    operator_communities,
+    penalty_lookalikes,
+    similar_operators,
+    similarities,
+)
 from phmsa_kg.facts.models import AllegedViolation, Case, Category, Operator
 from phmsa_kg.ids import case_iri, category_iri, operator_iri, violation_iri
 from phmsa_kg.load.neo4j_loader import load, save_communities, save_similarities, to_rows
@@ -118,6 +126,27 @@ def test_save_communities_replaces(neo4j_driver):
             assert len(communities_of(system, as_of)) == 2 and links_of(system, as_of) == 6
 
 
+def test_nearest_ranks_by_exact_cosine_then_operator_id():
+    vectors = {1: [1.0, 0.0], 2: [1.0, 1.0], 3: [2.0, 2.0], 4: [0.0, 1.0], 5: [-1.0, 0.0], 6: [0.0, 0.0]}
+    embedding = Embedding({operator: f"OPERATOR {operator}" for operator in vectors}, vectors)
+
+    def ranked(k: int, **options) -> dict[int, list[tuple[int, float]]]:
+        return {source: [(row["operator_id"], row["similarity"]) for row in found]
+                for source, found in nearest(embedding, k, **options).items()}
+
+    # From 1: 2 and 3 point the same way, 45 degrees off (cosine 1/sqrt(2)), so they tie, and the lower ID comes first;
+    # 4 is at right angles (0), as is the zero vector 6, which is like nothing (0), the lower ID first; 5 is opposite.
+    top = ranked(10)[1]
+    assert [operator for operator, _ in top] == [2, 3, 4, 6, 5]
+    assert [similarity for _, similarity in top] == pytest.approx([2 ** -0.5, 2 ** -0.5, 0.0, 0.0, -1.0])
+    assert top[0][1] == top[1][1]  # an exact tie, not a near one
+    assert [operator for operator, _ in ranked(3)[1]] == [2, 3, 4]  # the top k, and no operator is its own neighbour
+    assert [operator for operator, _ in ranked(3)[6]] == [1, 2, 3]  # all tied at 0: by ID
+    assert [operator for operator, _ in ranked(2, sources=[1], exclude=[2, 4])[1]] == [3, 6]  # excluded ones skipped
+    assert list(ranked(2, sources=[1, 99])) == [1]  # an operator that isn't embedded is skipped
+    assert list(ranked(2)) == [1, 2, 3, 4, 5, 6]
+
+
 @pytest.mark.neo4j
 def test_identical_profiles_are_each_others_top_lookalike(neo4j_driver):
     load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
@@ -150,7 +179,9 @@ def test_lookalikes_ignore_the_future(neo4j_driver):
                     for operator, penalty in ((103, 5_000_000.0), (401, 100.0)) for n in (1, 2, 3)]
     facts.incidents += [analytics_incident(f"F{n}", 101, ANALYTICS_EXCAVATION, date(2023, 6, 1 + n)) for n in range(6)]
     load_facts_into(neo4j_driver, facts)
-    assert profiles() == before  # 401 has three cases but all later; 103's later cases are far above the threshold
+    # 401 has three cases, but all later; 103's later cases are far above the threshold. The scores match to the last
+    # digit only because the first load's nodes keep their IDs: FastRP's random vectors depend on them.
+    assert profiles() == before
 
 
 @pytest.mark.neo4j
@@ -170,16 +201,21 @@ def test_penalty_lookalikes_exclude_targets(neo4j_driver):
     # Four distinct look-alikes (103, 301, 202, 203): only 202 was assessed a penalty later (17,999). Of the five
     # operators that aren't targets (those and 302), 202 and 302 (5,000) were; 301's later case assessed nothing.
     assert result["hit_rate"] == 1 / 4 and result["base_rate"] == 2 / 5
+    assert (result["hits"], result["listed"], result["base_hits"], result["others"]) == (1, 4, 2, 5)
+    other_seed = penalty_lookalikes(neo4j_driver, LOOKALIKE_AS_OF, k=2, seed=7)  # the targets don't depend on the seed
+    assert [target["operator_id"] for target in other_seed["targets"]] == [101, 102, 201]
+    assert (other_seed["threshold"], other_seed["base_rate"]) == (result["threshold"], result["base_rate"])
 
 
 @pytest.mark.neo4j
 def test_save_similarities_replaces(neo4j_driver):
     load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
-    assert save_similarities(neo4j_driver, LOOKALIKE_AS_OF, k=2) == 16  # eight operators, two look-alikes each
-    assert save_similarities(neo4j_driver, AS_OF, k=2) == 16
+    for as_of in (LOOKALIKE_AS_OF, AS_OF):  # eight operators, two look-alikes each, as of two dates
+        assert save_similarities(neo4j_driver, similarities(neo4j_driver, as_of, k=2), as_of) == 16
     with neo4j_driver.session() as session:  # 302 loses its cases, so it has no profile at either date
         session.run("MATCH (c:EnforcementCase)-[:AGAINST]->(:Operator {operator_id: 302}) DETACH DELETE c").consume()
-    assert save_similarities(neo4j_driver, LOOKALIKE_AS_OF, k=2) == 14
+    assert save_similarities(
+        neo4j_driver, similarities(neo4j_driver, LOOKALIKE_AS_OF, k=2), LOOKALIKE_AS_OF) == 14
 
     def saved(as_of: date) -> list[dict]:
         with neo4j_driver.session() as session:
@@ -196,3 +232,8 @@ def test_save_similarities_replaces(neo4j_driver):
     assert {link["rank"] for link in replaced} == {1, 2}
     untouched = saved(AS_OF)  # the other date still has its 16 links, 302's among them
     assert len(untouched) == 16 and 302 in {link["operator_id"] for link in untouched}
+
+    # Different neighbours altogether: the one link replaces all of that date's, and the other date is still whole
+    assert save_similarities(neo4j_driver, {101: [{"operator_id": 201, "similarity": 0.5}]}, LOOKALIKE_AS_OF) == 1
+    assert saved(LOOKALIKE_AS_OF) == [{"operator_id": 101, "neighbour": 201, "rank": 1, "score": 0.5}]
+    assert saved(AS_OF) == untouched

@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import statistics
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -41,6 +42,7 @@ from phmsa_kg.analytics.graph import (
     operator_communities,
     penalty_lookalikes,
     similar_operators,
+    similarities,
 )
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
 from phmsa_kg.analytics.rates import decade_coverage
@@ -277,9 +279,10 @@ def lookalikes_command(args: argparse.Namespace) -> int:
     try:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
             if args.save:
-                saved = save_similarities(driver, as_of, args.k)
+                saved = save_similarities(driver, similarities(driver, as_of, args.k), as_of)
             elif args.penalized:
                 result = penalty_lookalikes(driver, as_of, args.k)
+                by_seed = [penalty_lookalikes(driver, as_of, args.k, seed) for seed in range(1, (args.seeds or 0) + 1)]
             else:
                 found = similar_operators(driver, args.operator, args.k, as_of)
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
@@ -312,7 +315,13 @@ def lookalikes_command(args: argparse.Namespace) -> int:
     if result["hit_rate"] is None:
         print(f"\nNo company was assessed a large penalty after {as_of}, so there are no look-alikes to check.")
         return 0
-    print(f"\nlook-alikes later penalized: {result['hit_rate']:.0%} against {result['base_rate']:.0%} of all companies")
+    print(f"\nlook-alikes later penalized: {result['hits']} of {result['listed']} ({result['hit_rate']:.0%}), against "
+          f"{result['base_hits']} of {result['others']} other companies ({result['base_rate']:.0%})")
+    if by_seed:
+        rates = [run["hit_rate"] for run in by_seed]
+        print(f"Over the FastRP seeds 1 to {args.seeds}: look-alikes later penalized min {min(rates):.0%}, mean "
+              f"{statistics.fmean(rates):.0%}, max {max(rates):.0%}, against {result['base_rate']:.0%} of other "
+              "companies (the targets and that base rate don't depend on the seed)")
     return 0
 
 
@@ -383,8 +392,13 @@ def main(argv: list[str] | None = None) -> int:
     centrality = commands.add_parser("central-rules", help="rank the rule sections by how central they are")
     centrality.add_argument("--part", type=int, choices=[192, 195], help="only this part (default: both)")
     centrality.add_argument("-k", type=int, default=10, help="how many sections to print (default: 10)")
-    similar = commands.add_parser("lookalikes", help="find the companies most like one another, or like those that "
-                                                     "later received large penalties (CQ6)")
+    similar = commands.add_parser(
+        "lookalikes", help="find the companies most like one another, or like those that later received large "
+                           "penalties (CQ6)",
+        description="Companies are compared by the FastRP embedding of their failure-cause and violation-category "
+                    "profiles. The results repeat exactly on one loaded database; FastRP draws its random vectors "
+                    "from Neo4j's node IDs, so after a rebuild the similarity scores, and the order of near-ties, "
+                    "can shift slightly.")
     what = similar.add_mutually_exclusive_group(required=True)
     what.add_argument("--operator", type=int, help="the operator ID to find the most similar companies to")
     what.add_argument("--penalized", action="store_true",
@@ -394,6 +408,9 @@ def main(argv: list[str] | None = None) -> int:
     similar.add_argument("--as-of", type=date.fromisoformat,
                          help="use what was dated up to this day (default: 2026-08-31, or 2021-12-31 for --penalized)")
     similar.add_argument("-k", type=int, default=5, help="look-alikes for each company (default: 5)")
+    similar.add_argument("--seeds", type=int, metavar="N",
+                         help="with --penalized: also run FastRP with seeds 1 to N and print the minimum, mean and "
+                              "maximum of the share of look-alikes later penalized")
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -430,6 +447,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "central-rules":
         return central_rules_command(args)
     if args.command == "lookalikes":
+        if args.seeds is not None and not (args.penalized and args.seeds >= 1):
+            parser.error("--seeds N (at least 1) goes with --penalized")
         return lookalikes_command(args)
     if args.command == "brief":
         return brief_command(args)
