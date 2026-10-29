@@ -46,7 +46,7 @@ kg:Section a owl:Class ;
 
 kg:DecadeMileage a owl:Class ;
     rdfs:label "Decade mileage"@en ;
-    rdfs:comment "Miles of pipe an operator reported for one system, year and state."@en .
+    rdfs:comment "Miles of pipe an operator reported for one system, year and state, with the onshore miles by decade installed."@en .
 
 # ---------------------------------------------------------------- object properties
 
@@ -86,6 +86,10 @@ kg:forOperator a owl:ObjectProperty ;
     rdfs:label "for operator"@en ; rdfs:comment "The operator whose miles this record counts."@en ;
     rdfs:domain kg:DecadeMileage ; rdfs:range kg:Operator .
 
+kg:inMileageUnit a owl:ObjectProperty ;
+    rdfs:label "in mileage unit"@en ; rdfs:comment "The mileage record the incident belongs to: its system's miles for the operator, state and year. Only line-pipe incidents have one."@en ;
+    rdfs:domain kg:Incident ; rdfs:range kg:DecadeMileage .
+
 # ---------------------------------------------------------------- data properties
 
 kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
@@ -108,6 +112,18 @@ kg:subpartTitle a owl:DatatypeProperty ; rdfs:label "subpart title"@en ; rdfs:co
 kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a section the graph knows only by number and title."@en ; rdfs:domain kg:Section ; rdfs:range xsd:boolean .
 kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:integer .
 kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles a owl:DatatypeProperty ; rdfs:label "onshore miles"@en ; rdfs:comment "Miles of the reported pipe that are onshore."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesUnknownDecade a owl:DatatypeProperty ; rdfs:label "onshore miles, decade unknown"@en ; rdfs:comment "Onshore miles whose decade of installation is unknown. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesPre1940 a owl:DatatypeProperty ; rdfs:label "onshore miles installed before 1940"@en ; rdfs:comment "Onshore miles installed before 1940. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1940s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1940s"@en ; rdfs:comment "Onshore miles installed from 1940 to 1949. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1950s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1950s"@en ; rdfs:comment "Onshore miles installed from 1950 to 1959. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1960s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1960s"@en ; rdfs:comment "Onshore miles installed from 1960 to 1969. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1970s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1970s"@en ; rdfs:comment "Onshore miles installed from 1970 to 1979. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1980s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1980s"@en ; rdfs:comment "Onshore miles installed from 1980 to 1989. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles1990s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1990s"@en ; rdfs:comment "Onshore miles installed from 1990 to 1999. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles2000s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 2000s"@en ; rdfs:comment "Onshore miles installed from 2000 to 2009. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles2010s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 2010s"@en ; rdfs:comment "Onshore miles installed from 2010 to 2019. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:onshoreMiles2020s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 2020s"@en ; rdfs:comment "Onshore miles installed from 2020 on. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
 kg:gatheringType a owl:DatatypeProperty ; rdfs:label "gathering type"@en ; rdfs:comment "For a gas gathering incident: a, b, c or offshore."@en ; rdfs:domain kg:GasIncident ; rdfs:range xsd:string .
 kg:offshore a owl:DatatypeProperty ; rdfs:label "offshore"@en ; rdfs:comment "True when PHMSA's file puts the incident offshore."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
 kg:installationYear a owl:DatatypeProperty ; rdfs:label "installation year"@en ; rdfs:comment "The year the pipe was installed, when PHMSA's file gives one."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .

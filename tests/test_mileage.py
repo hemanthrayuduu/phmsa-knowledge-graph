@@ -1,43 +1,83 @@
-import openpyxl
+from collections import Counter
+
 import pytest
+from conftest import i_row, j_row, make_incident, write_annual
 
 from phmsa_kg import config
-from phmsa_kg.ids import operator_iri
-from phmsa_kg.ingest.mileage import read_decade_mileage, state_code
+from phmsa_kg.ids import mileage_iri
+from phmsa_kg.ingest.incidents import read_incidents
+from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, state_code
 
 
 def test_state_code_and_blank_rows(tmp_path):
     assert state_code("Texas") == "TX" and state_code("OCS-Gulf of America") == "OCS" and state_code(None) is None
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "HL AR Part I"
-    ws.append(["REPORT_YEAR", "OPERATOR_ID", "STATE_NAME", "PARTITOTAL"])
-    ws.append([2020, 1, "Texas", "12.5"])  # number stored as text
-    ws.append([2020, None, "Texas", 99])  # blank operator: skipped
-    ws.append([2020, 1, "Texas", None])  # blank miles count as 0
-    wb.save(tmp_path / "annual_hazardous_liquid_2020.xlsx")
-    (rec,) = read_decade_mileage(tmp_path, [1], years=range(2020, 2021))
+    write_annual(tmp_path, 2020, hl=[i_row(1, "Texas", PARTITOTAL="12.5"),  # number stored as text
+                                     i_row(None, "Texas", PARTITOTAL=99),  # blank operator: skipped
+                                     i_row(1, "Texas", PARTITOTAL=None)])  # blank miles count as 0
+    (rec,) = read_decade_mileage([1], years=range(2020, 2021), dirs=(tmp_path, tmp_path))
     assert (rec.state, rec.miles) == ("TX", 12.5)
 
 
 @pytest.mark.data
 def test_read_slice_mileage(raw_dir):
-    recs = read_decade_mileage(config.ANNUAL_HL_DIR, config.SLICE_OPERATORS)
-    assert len(recs) == 554
-    by_key = {(r.operator_iri, r.year, r.state): r.miles for r in recs}
-    assert round(by_key[(operator_iri(30829), 2021, "TX")], 2) == 3305.58
-    assert by_key[(operator_iri(11169), 2010, "MI")] == 839.0
+    recs = read_decade_mileage(config.SLICE_OPERATORS)
+    assert len(recs) == 563 and sum(r.system == "hl" for r in recs) == 554  # Buckeye also has 9 gas transmission records
+    by_key = {r.iri: r.miles for r in recs}
+    assert round(by_key[mileage_iri("hl", 30829, 2021, "TX")], 2) == 3305.58
+    assert by_key[mileage_iri("hl", 11169, 2010, "MI")] == 839.0
 
 
 def test_mileage_reader_quarantines_unreadable_numbers(tmp_path):
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "HL AR Part I"
-    ws.append(["REPORT_YEAR", "OPERATOR_ID", "STATE_NAME", "PARTITOTAL"])
-    ws.append([2020, 1, "Texas", "1,234.5"])  # thousands separator
-    ws.append([2020, 1, "Ohio", "n/a"])  # unreadable: quarantined, not silently zero
-    wb.save(tmp_path / "annual_hazardous_liquid_2020.xlsx")
+    write_annual(tmp_path, 2020, hl=[i_row(1, "Texas", PARTITOTAL="1,234.5"),  # thousands separator
+                                     i_row(1, "Ohio", PARTITOTAL="n/a")])  # unreadable: quarantined, not silently zero
     quarantine: list[str] = []
-    (rec,) = read_decade_mileage(tmp_path, [1], years=range(2020, 2021), quarantine=quarantine)
+    (rec,) = read_decade_mileage([1], years=range(2020, 2021), quarantine=quarantine, dirs=(tmp_path, tmp_path))
     assert (rec.state, rec.miles) == ("TX", 1234.5)
     assert len(quarantine) == 1 and "OH" in quarantine[0]
+
+
+def test_mileage_rows_that_dont_fit(tmp_path):
+    write_annual(tmp_path, 2021, hl=[i_row(1, "Texas", PARTITOTAL=5, REPORT_NUMBER="A", SUPPLEMENTAL_NUMBER=1),
+                                     i_row(1, "Texas", PARTITOTAL=5, REPORT_NUMBER="A", SUPPLEMENTAL_NUMBER=2),
+                                     i_row(1, "Atlantis", PARTITOTAL=7, REPORT_NUMBER="B")])
+    quarantine: list[str] = []
+    (rec,) = read_decade_mileage(years=range(2021, 2022), quarantine=quarantine, dirs=(tmp_path, tmp_path))
+    assert rec.miles == 5 and len(quarantine) == 2
+    assert any("Atlantis" in q for q in quarantine) and any("repeated report A" in q for q in quarantine)
+    assert all(q.startswith("mileage ") for q in quarantine)
+
+
+def test_buckets_fold_and_sum_exactly(tmp_path):
+    write_annual(tmp_path, 2020, hl=[i_row(1, "Texas", PARTIPRE20=1.1, PARTI192029=2.2, PARTI193039=3.3, PARTITOTAL=6.6),
+                                     i_row(1, "Texas", PARTI195059=0.1, PARTITOTAL=0.1, REPORT_NUMBER="C")])
+    (rec,) = read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+    assert rec.by_decade == {"pre-1940": pytest.approx(6.6), "1950s": pytest.approx(0.1)}
+    assert rec.miles == pytest.approx(6.7)
+
+
+def test_gathering_types_are_separate_systems(tmp_path):
+    write_annual(tmp_path, 2022, gt=[j_row(2, "Texas", PARTJTTOTAL=10, PARTJTONTOTAL=8, PARTJGONCTOTAL=4,
+                                           PARTJGOFFTOTAL=3)])
+    records = {r.system: r for r in read_decade_mileage(years=range(2022, 2023), dirs=(tmp_path, tmp_path))}
+    assert set(records) == {"gt", "gg-c", "gg-offshore"}
+    assert (records["gt"].miles, records["gt"].onshore_miles, records["gg-offshore"].onshore_miles) == (10, 8, 0)
+
+
+def test_incidents_without_a_unit():
+    units = {mileage_iri("hl", 1, 2025, "TX"), mileage_iri("gg-c", 1, 2024, "TX")}
+    assert mileage_unit(make_incident("hl", line_pipe=True, year=2026, state="TX"), units) == mileage_iri("hl", 1, 2025, "TX")
+    assert mileage_unit(make_incident("ungs", line_pipe=True, year=2024, state="TX"), units) is None
+    assert mileage_unit(make_incident("gg", gathering_type=None, line_pipe=True, year=2024, state="TX"), units) is None
+    assert mileage_unit(make_incident("gg", gathering_type="c", line_pipe=True, year=2024, state="TX"), units) == mileage_iri("gg-c", 1, 2024, "TX")
+    assert mileage_unit(make_incident("hl", line_pipe=False, year=2025, state="TX"), units) is None
+
+
+@pytest.mark.data
+def test_read_all_mileage(raw_dir):
+    decade = read_decade_mileage()
+    assert Counter(r.system for r in decade) == {"gt": 24145, "hl": 15429, "gg-a": 5001, "gg-b": 3271, "gg-c": 2034, "gg-offshore": 1057}
+    by_key = {r.iri: r for r in decade}
+    assert by_key[mileage_iri("hl", 30829, 2021, "TX")].miles == pytest.approx(3305.58)
+    assert by_key[mileage_iri("hl", 11169, 2010, "MI")].miles == pytest.approx(839)
+    incidents = read_incidents(config.INCIDENT_FILES["hl"][0], "hl")[0] + read_incidents(config.INCIDENT_FILES["gt"][0], "gt")[0]
+    assert sum(mileage_unit(i, set(by_key)) is not None for i in incidents if i.line_pipe) == 2794

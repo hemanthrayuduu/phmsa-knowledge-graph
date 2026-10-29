@@ -31,6 +31,7 @@ INCIDENT_FILES: dict[str, tuple[Path, str]] = {  # file key: (workbook, sheet). 
 }
 ENFORCEMENT_FILE = RAW_DIR / "PHMSA Pipeline Enforcement Raw Data.txt"
 ANNUAL_HL_DIR = RAW_DIR / "annual_hazardous_liquid_2010_present"
+ANNUAL_GT_DIR = RAW_DIR / "annual_gas_transmission_gathering_2010_present"
 ECFR_DIR = RAW_DIR / "ecfr_title49_parts_192_195_2026-10-01"
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 

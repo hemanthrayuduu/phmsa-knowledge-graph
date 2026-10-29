@@ -19,6 +19,7 @@ relationships:
   inCategory: IN_CATEGORY
   refersTo: REFERS_TO
   forOperator: FOR_OPERATOR
+  inMileageUnit: IN_UNIT
 endpoints:  # relationship type: [start label, end label], from each object property's domain and range
   REPORTED_BY: [Incident, Operator]
   HAS_CAUSE: [Incident, Cause]
@@ -30,3 +31,4 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   IN_CATEGORY: [AllegedViolation, ViolationCategory]
   REFERS_TO: [Section, Section]
   FOR_OPERATOR: [Mileage, Operator]
+  IN_UNIT: [Incident, Mileage]

@@ -92,13 +92,18 @@ class Section(BaseModel):
     refers_to: list[str] = []  # section numbers
 
 
-class MileageRecord(BaseModel):
+class DecadeMileage(BaseModel):
+    """One operator's miles of pipe in one system, year and state, and the decade the onshore miles were installed."""
+
     iri: str
-    system: str
+    system: str  # hl, gt, gg-a, gg-b, gg-c or gg-offshore
     operator_iri: str
     year: int
     state: str
     miles: float
+    onshore_miles: float
+    by_decade: dict[str, float] = {}  # onshore miles by decade installed; zero buckets are left out
+    reports: list[str] = []  # the report numbers the miles come from
 
 
 class FactSet(BaseModel):
@@ -108,4 +113,4 @@ class FactSet(BaseModel):
     incidents: list[Incident] = []
     cases: list[Case] = []
     sections: list[Section] = []
-    mileage: list[MileageRecord] = []
+    mileage: list[DecadeMileage] = []

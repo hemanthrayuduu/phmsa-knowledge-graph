@@ -17,7 +17,7 @@ from phmsa_kg.facts.models import Cause, FactSet, Incident, Operator
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
-from phmsa_kg.ingest.mileage import read_decade_mileage
+from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, to_rows
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
 from phmsa_kg.validate.gate import apply_rules, run_gate, significance
@@ -54,8 +54,12 @@ def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] |
     causes = list(cause_by_iri.values())
     cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents},
                                    quarantine)
-    mileage = read_decade_mileage(_input(raw_dir, config.ANNUAL_HL_DIR), operators, quarantine=quarantine)
-    # An operator can have cases or mileage but no liquid incidents: every one referenced gets a node.
+    mileage = read_decade_mileage(operators, quarantine=quarantine, dirs=(_input(raw_dir, config.ANNUAL_HL_DIR),
+                                                                          _input(raw_dir, config.ANNUAL_GT_DIR)))
+    units = {m.iri for m in mileage}
+    for incident in incidents:
+        incident.mileage_unit_iri = mileage_unit(incident, units)
+    # An operator can have cases or mileage but no incidents: every one referenced gets a node.
     known = {o.iri for o in ops}
     names = {c.operator_iri: c.operator_name for c in cases if c.operator_name}
     for iri in sorted({c.operator_iri for c in cases} | {m.operator_iri for m in mileage}):

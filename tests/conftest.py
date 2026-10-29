@@ -109,3 +109,67 @@ def write_cases(directory: Path, rows: list[dict]) -> Path:
     lines = ["\t".join(CASE_COLUMNS)] + ["\t".join(row[column] for column in CASE_COLUMNS) for row in rows]
     path.write_text("\n".join(lines) + "\n", encoding="latin-1")
     return path
+
+
+_DECADE_SUFFIXES = ["UNKWN", "PRE1940", "194049", "195059", "196069", "197079", "198089", "199099", "200009", "201019",
+                    "202029"]
+ANNUAL_HL_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID",
+                     "PARTA2NAMEOFCOMP", "PARTA5COMMODITY", "INTER_INTRA", "STATE_NAME", "PARTIUNKWN", "PARTIPRE20",
+                     "PARTI192029", "PARTI193039", "PARTI194049", "PARTI195059", "PARTI196069", "PARTI197079",
+                     "PARTI198089", "PARTI199099", "PARTI200009", "PARTI201019", "PARTI202029", "PARTITOTAL"]
+ANNUAL_GT_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID",
+                     "PARTA2NAMEOFCOMP", "PARTA5COMMODITY", "INTER_INTRA", "STATE_NAME", "PARTJTTOTAL",
+                     *[f"{part}{suffix}" for part in ("PARTJTON", "PARTJGONA", "PARTJGONB", "PARTJGONC", "PARTJGOFF")
+                       for suffix in [*_DECADE_SUFFIXES, "TOTAL"]]]  # the Part J columns the reader uses
+
+
+def _annual_row(columns: list[str], operator: int | None, state: str, cells: dict) -> dict:
+    """A Part I or Part J row: every column blank unless set. A blank REPORT_YEAR is filled in by `write_annual`."""
+    return {column: None for column in columns} | {
+        "DATAFILE_AS_OF": "2026-01-01", "REPORT_NUMBER": str(operator), "SUPPLEMENTAL_NUMBER": 0,
+        "OPERATOR_ID": operator, "INTER_INTRA": "INTERSTATE", "STATE_NAME": state} | cells
+
+
+def i_row(operator: int | None, state: str, **cells) -> dict:
+    """One row of a hazardous liquid annual report's Part I (miles by decade installed)."""
+    return _annual_row(ANNUAL_HL_COLUMNS, operator, state, cells)
+
+
+def j_row(operator: int | None, state: str, **cells) -> dict:
+    """One row of a gas annual report's Part J (miles by decade installed)."""
+    return _annual_row(ANNUAL_GT_COLUMNS, operator, state, cells)
+
+
+def write_annual(directory: Path, year: int, hl: list[dict] | None = None, gt: list[dict] | None = None) -> None:
+    """Both annual-report workbooks for one year, laid out as PHMSA's are: two title rows, then the header row."""
+    import openpyxl
+
+    for name, sheet, columns, rows in (
+            (f"annual_hazardous_liquid_{year}.xlsx", "HL AR Part I", ANNUAL_HL_COLUMNS, hl or []),
+            (f"annual_gas_transmission_gathering_{year}.xlsx", "GT AR Part J", ANNUAL_GT_COLUMNS, gt or [])):
+        workbook = openpyxl.Workbook()
+        worksheet = workbook.active
+        worksheet.title = sheet
+        worksheet.append(["One Report can have both Interstate and Intrastate and multiple States"])
+        worksheet.append(["Records sorted by REPORT_YEAR, OPERATOR_ID, PARTA5COMMODITY, REPORT_NUMBER."])
+        worksheet.append(columns)
+        for row in rows:
+            worksheet.append([year if column == "REPORT_YEAR" and row[column] is None else row[column]
+                              for column in columns])
+        workbook.save(Path(directory) / name)
+
+
+def make_incident(system: str, *, gathering_type: str | None = None, line_pipe: bool = True, year: int = 2024,
+                  state: str | None = "TX", operator: int = 1):
+    """An incident with the fields the mileage link reads; `system` is hl, gt, gg or ungs."""
+    from datetime import date
+
+    from phmsa_kg.facts.models import Incident
+    from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
+
+    file = "hl" if system == "hl" else "gt"
+    return Incident(iri=incident_iri(file, "1"), file=file, system=system, report_number="1",
+                    operator_iri=operator_iri(operator), date=date(year, 6, 1), state=state, line_pipe=line_pipe,
+                    cause_iri=cause_iri("CORROSION FAILURE"), fatalities=0, injuries=0, cost_1984=0.0,
+                    barrels=None, hvl=False, fire=False, explosion=False, phmsa_significant_flag=False,
+                    gathering_type=gathering_type)

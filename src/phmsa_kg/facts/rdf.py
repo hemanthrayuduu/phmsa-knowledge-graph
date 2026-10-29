@@ -9,6 +9,7 @@ from rdflib import RDF, RDFS, SKOS, XSD, Graph, Literal, Namespace, URIRef
 from phmsa_kg.config import ID, ONT
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.ids import scheme_iri, section_iri
+from phmsa_kg.ingest.mileage import BUCKET_NAMES
 
 KG = Namespace(ONT)
 
@@ -85,6 +86,8 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.fire, Literal(i.fire)))
         g.add((s, KG.explosion, Literal(i.explosion)))
         g.add((s, KG.phmsaSignificantFlag, Literal(i.phmsa_significant_flag)))
+        if i.mileage_unit_iri:
+            g.add((s, KG.inMileageUnit, URIRef(i.mileage_unit_iri)))
 
     known_sections = {s.number for s in facts.sections}
     for sec in facts.sections:
@@ -143,4 +146,7 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.year, Literal(m.year, datatype=XSD.integer)))
         g.add((s, KG.state, Literal(m.state)))
         g.add((s, KG.miles, _decimal(m.miles)))
+        g.add((s, KG.onshoreMiles, _decimal(m.onshore_miles)))
+        for decade, miles in m.by_decade.items():
+            g.add((s, KG["onshoreMiles" + BUCKET_NAMES[decade]], _decimal(miles)))
     return g

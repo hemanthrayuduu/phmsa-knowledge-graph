@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 from phmsa_kg.facts.models import FactSet
+from phmsa_kg.ingest.mileage import BUCKET_NAMES
 
 BATCH = 1000
 PROJECT = "phmsa-kg"
@@ -35,7 +37,12 @@ def mark_build(driver, build_id: str) -> None:
                     project=PROJECT, id=build_id).consume()
 
 
-def to_rows(facts: FactSet, significance: dict[str, list[str]],
+def _snake(name: str) -> str:
+    """`Pre1940` becomes `pre_1940`, `UnknownDecade` becomes `unknown_decade`, `1940s` stays."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z0-9])", "_", name).lower()
+
+
+def to_rows(facts: FactSet,significance: dict[str, list[str]],
             mapping: dict) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     """Nodes by label and relationships by type, named through the ontology's Neo4j mapping."""
     label, rel = mapping["labels"], mapping["relationships"]
@@ -67,6 +74,8 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
         })
         link("reportedBy", i.iri, i.operator_iri)
         link("hasCause", i.iri, i.cause_iri)
+        if i.mileage_unit_iri:
+            link("inMileageUnit", i.iri, i.mileage_unit_iri)
     for s in facts.sections:
         nodes[label["section"]].append({"iri": s.iri, "number": s.number, "part": s.part, "title": s.title,
                                         "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub})
@@ -92,7 +101,9 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
                 link("inCategory", v.iri, v.category_iri)
     for m in facts.mileage:
         nodes[label["mileage"]].append({"iri": m.iri, "system": m.system, "year": m.year, "state": m.state,
-                                        "miles": m.miles})
+                                        "miles": m.miles, "onshore_miles": m.onshore_miles,
+                                        **{f"onshore_miles_{_snake(BUCKET_NAMES[decade])}": miles
+                                           for decade, miles in m.by_decade.items()}})
         link("forOperator", m.iri, m.operator_iri)
     return nodes, rels
 
