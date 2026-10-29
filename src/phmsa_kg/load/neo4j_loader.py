@@ -144,3 +144,24 @@ def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapp
             for chunk in _chunks(rows):
                 session.run(relationship_query(kind, start, end), rows=chunk).consume()
         return {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}
+
+
+def save_assessments(driver, rows: list[dict]) -> int:
+    """MERGE each risk assessment by IRI and link it to its operator: (:RiskAssessment)-[:ASSESSES]->(:Operator).
+
+    A row carries the assessment's `iri`, its operator's IRI as `operator`, and the properties to store (everything
+    but `operator`). Returns how many assessments were saved and linked: a row whose operator isn't in the graph is
+    saved, but not counted.
+    """
+    saved = 0
+    with driver.session() as session:
+        session.run("CREATE CONSTRAINT riskassessment_iri IF NOT EXISTS "
+                    "FOR (n:RiskAssessment) REQUIRE n.iri IS UNIQUE").consume()
+        for chunk in _chunks(rows):
+            batch = [{"iri": row["iri"], "operator": row["operator"],
+                      "properties": {k: v for k, v in row.items() if k != "operator"}} for row in chunk]
+            saved += session.run(
+                "UNWIND $rows AS row MERGE (a:RiskAssessment {iri: row.iri}) SET a += row.properties "
+                "WITH a, row MATCH (o:Operator {iri: row.operator}) MERGE (a)-[:ASSESSES]->(o) "
+                "RETURN count(a) AS saved", rows=batch).single()["saved"]
+    return saved

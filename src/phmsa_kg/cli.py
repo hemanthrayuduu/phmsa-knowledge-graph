@@ -1,21 +1,31 @@
 """Command line: `phmsa-kg build --all` builds every operator (`phmsa-kg slice` builds the first slice);
 `phmsa-kg ask cq1|cq2|cq3` answers a question.
 
+`phmsa-kg backtest` runs test 1 and writes its report; `phmsa-kg rank --state TX --system hl` ranks the units in a
+state and system, and `--save` keeps every ranking in Neo4j.
+
 `phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import neo4j
 
 from phmsa_kg import config
+from phmsa_kg.analytics.backtest import BACKTEST_FILE, REPORT_FILE, read_model, render_report, run_backtest
+from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
+from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
+from phmsa_kg.analytics.units import latest_dir, load_facts
 from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
+from phmsa_kg.load.neo4j_loader import save_assessments
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
@@ -114,6 +124,52 @@ def run_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def backtest_command() -> int:
+    """Run test 1 on the latest build: write backtest.json to the build's folder and the report to docs/evaluation."""
+    try:
+        result = run_backtest(load_facts())
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
+        return 1
+    (latest_dir() / BACKTEST_FILE).write_text(json.dumps(result, indent=2) + "\n")
+    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_FILE.write_text(render_report(result))
+    print(f"Backtest of build {result['build_id']}: {BACKTEST_FILE} in {latest_dir()}, report {REPORT_FILE}")
+    return 0
+
+
+def rank_command(args: argparse.Namespace) -> int:
+    """Print the top units in a state and system, and with --save keep every scored unit's assessment in Neo4j."""
+    try:
+        facts = load_facts()
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
+        return 1
+    try:
+        weights, prior = read_model()
+    except FileNotFoundError:
+        print(f"No {BACKTEST_FILE} in the latest build: run phmsa-kg backtest first.", file=sys.stderr)
+        return 1
+    top = rank(facts, args.state, args.system, args.as_of, args.k, weights, prior)
+    print(f"{MODEL_VERSION} (prior {prior:g}), {args.system} units in {args.state} as of {args.as_of}")
+    print_table([{"rank": row["rank"], "operator": row["operator"], "operator_id": row["operator_id"],
+                  "miles": f"{row['miles']:,.0f}", "sig": row["sig_count"], "sig/1000mi-yr": f"{row['sig_rate']:.2f}",
+                  "enforcement": f"{row['enforcement_rate']:.2f}", "score": f"{row['score']:.2f}",
+                  "top factors": ", ".join(row["top_factors"])} for row in top.to_dict("records")])
+    if args.save:
+        rows = assessments(facts, args.as_of, weights, prior)
+        uri, user, password = config.neo4j_settings()
+        try:
+            with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+                saved = save_assessments(driver, rows)
+        except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+            print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
+                  file=sys.stderr)
+            return 1
+        print(f"Saved {saved:,} of {len(rows):,} risk assessments to Neo4j ({MODEL_VERSION}, as of {args.as_of})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -127,6 +183,14 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--incident", type=incident_id, default="hl/20100181",
                           help="for cq2: system/report number")
     question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
+    commands.add_parser("backtest", help="run test 1, the risk-ranking backtest, and write its report")
+    ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
+    ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
+    ranking.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
+    ranking.add_argument("--as-of", type=date.fromisoformat, default=date(2026, 8, 31), help="default: 2026-08-31")
+    ranking.add_argument("-k", type=int, default=10, help="how many units to print (default: 10)")
+    ranking.add_argument("--save", action="store_true",
+                         help="also save every scored state and system as of that date to Neo4j")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -151,6 +215,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "snapshot":
         return run_snapshot(args)
+    if args.command == "backtest":
+        return backtest_command()
+    if args.command == "rank":
+        return rank_command(args)
 
     if args.command in ("build", "slice"):
         try:

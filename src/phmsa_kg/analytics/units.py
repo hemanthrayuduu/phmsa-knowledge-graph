@@ -27,19 +27,19 @@ OLD_DECADES = ("pre-1940", "1940s", "1950s", "1960s")
 ENFORCEMENT_YEARS = 5
 
 
-def _latest_dir(build_dir: Path | None) -> Path:
-    """The latest build's folder. Raises FileNotFoundError when nothing has been built."""
+def latest_dir(build_dir: Path | None = None) -> Path:
+    """The latest build's folder (its name is the build id). Raises FileNotFoundError when nothing has been built."""
     build_dir = Path(build_dir or config.BUILD_DIR)
     return build_dir / (build_dir / "latest.txt").read_text().strip()
 
 
 def load_facts(build_dir: Path | None = None) -> FactSet:
-    return FactSet.model_validate_json((_latest_dir(build_dir) / "facts.json").read_text())
+    return FactSet.model_validate_json((latest_dir(build_dir) / "facts.json").read_text())
 
 
 def load_significance(build_dir: Path | None = None) -> dict[str, list[str]]:
     """Incident IRI -> the rule's reasons, for the incidents the rule finds significant."""
-    return json.loads((_latest_dir(build_dir) / "significance.json").read_text())
+    return json.loads((latest_dir(build_dir) / "significance.json").read_text())
 
 
 def _operator_id(operator_iri: str) -> int:

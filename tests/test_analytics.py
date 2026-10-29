@@ -113,6 +113,18 @@ def test_small_units_arent_scored():
                       "ndcg_at_10": pytest.approx((5 / math.log2(10) + 4 / math.log2(11)) / ideal)}
 
 
+def test_every_ranker_faces_the_same_positives():
+    index = pd.MultiIndex.from_tuples([("hl", op, "TX") for op in range(1, 13)],
+                                      names=["system", "operator_id", "state"])
+    rates = pd.Series([float(op) for op in range(1, 13)], index=index)  # a higher unit number is riskier
+    features = pd.DataFrame({"miles": 500.0}, index=index)
+    scores = pd.Series([float(op) for op in range(1, 12)], index=index[:11])  # unit 12 has no score: it ranks last
+    result = evaluate(scores, features, rates)
+    # The positives are the top tenth of all 12 scored units (11 and 12), not of the 11 this ranker happened to score
+    # (10 and 11), so only unit 11 is among its top 10.
+    assert result["pairs"] == 1 and result["precision_at_10"] == 0.1
+
+
 def test_metrics_by_hand():
     assert precision_at_k(["a", "b", "c"], {"a", "c"}, k=2) == 0.5
     assert ndcg_at_k(["b", "a"], {"a": 3, "b": 1}, k=2) == pytest.approx((1 + 3 / math.log2(3))

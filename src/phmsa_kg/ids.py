@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from phmsa_kg.config import ID
 
@@ -53,3 +54,7 @@ def mileage_iri(system: str, operator_id: int, year: int, state: str) -> str:
 
 def scheme_iri(name: str) -> str:
     return f"{ID}scheme/{name}"
+
+
+def risk_iri(model_version: str, as_of: date, system: str, operator_id: int, state: str) -> str:
+    return f"{ID}risk/{model_version}/{as_of.isoformat()}/{system}/{operator_id}/{state}"
