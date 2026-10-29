@@ -283,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  " + ", ".join(f"{k} {v:,}" if isinstance(v, int) else f"{k} {v}" for k, v in result.counts.items()))
         print("  SHACL gate: conforms")
         print(f"  Neo4j: {result.neo4j_message}")
-        return 0
+        # The load was asked for and didn't happen: the build is on disk, but Neo4j isn't current.
+        return 1 if not args.no_neo4j and result.neo4j_message.startswith(("failed:", "skipped:")) else 0
 
     print(f"{args.cq.upper()}: {QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else ""))
     if args.store == "neo4j":
@@ -294,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
                 rows = ask_neo4j_cq3(driver)
         except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
-            print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make slice.",
+            print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
                   file=sys.stderr)
             return 1
         print_table(rows)
@@ -302,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         graph = latest_graph()
     except FileNotFoundError:
-        print(f"No build found in {config.BUILD_DIR}: run make slice first.", file=sys.stderr)
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
         return 1
     print_table(ask(args.cq, graph, incident=args.incident if args.cq == "cq2" else None))
     return 0

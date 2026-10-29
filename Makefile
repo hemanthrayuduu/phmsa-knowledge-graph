@@ -14,10 +14,10 @@ typecheck:
 	.venv/bin/mypy
 
 test:
-	.venv/bin/pytest -q
+	.venv/bin/pytest -q -m "not llm"
 
 test-fast:
-	.venv/bin/pytest -q -m "not data and not neo4j and not graphdb"
+	.venv/bin/pytest -q -m "not data and not neo4j and not graphdb and not llm"
 
 up:
 	docker compose up -d neo4j

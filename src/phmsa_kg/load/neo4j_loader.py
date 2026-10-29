@@ -28,7 +28,7 @@ def clear_database(driver, mapping: dict) -> None:
             what = ", ".join(foreign) if foreign else "nodes without labels"
             raise ForeignDatabase(f"Neo4j holds data this project didn't create ({what}), so it wasn't cleared")
         # In batches, so a full graph goes in many small transactions, not one that has to fit in memory.
-        session.run("MATCH (n) CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS").consume()
+        session.run("MATCH (n) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS").consume()
 
 
 def mark_build(driver, build_id: str) -> None:
@@ -43,7 +43,7 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z0-9])", "_", name).lower()
 
 
-def to_rows(facts: FactSet,significance: dict[str, list[str]],
+def to_rows(facts: FactSet, significance: dict[str, list[str]],
             mapping: dict) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     """Nodes by label and relationships by type, named through the ontology's Neo4j mapping."""
     label, rel = mapping["labels"], mapping["relationships"]
