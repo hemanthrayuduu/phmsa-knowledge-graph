@@ -118,19 +118,23 @@ def unit_features(facts: FactSet, significant: set[str], as_of: date) -> pd.Data
 def outcome_rates(facts: FactSet, significant: set[str], start: date, end: date) -> pd.Series:
     """Significant line-pipe incidents per 1,000 miles per year, by unit, for incidents dated in [start, end].
 
-    The miles are the mean onshore miles over the window's report years (one per calendar year the window touches,
-    a year after 2025 counting as 2025, a year without a record as 0); the years are (end - start).days / 365.25.
-    Units with no onshore miles in the window are left out.
+    The miles are the unit's mean onshore miles over the window's report years in which it has a record with onshore
+    miles above 0: the distinct years min(year, 2025) for the calendar years the window touches, each counted once,
+    and a year without such a record left out, not counted as 0. The years are (end - start).days / 365.25. A unit
+    with no reported year in the window has no rate.
     """
-    years = [min(y, LATEST_YEAR) for y in range(start.year, end.year + 1)]
+    years = {min(y, LATEST_YEAR) for y in range(start.year, end.year + 1)}
     total: defaultdict[Unit, float] = defaultdict(float)
+    reported: Counter[Unit] = Counter()
     for m in facts.mileage:
-        total[_unit(m)] += m.onshore_miles * years.count(m.year)
+        if m.year in years and m.onshore_miles > 0:
+            total[_unit(m)] += m.onshore_miles
+            reported[_unit(m)] += 1
     counts = Counter(unit for incident, unit in _linked(facts)
                      if incident.iri in significant and start <= incident.date <= end)
     span = (end - start).days / 365.25
-    units = sorted(u for u, miles in total.items() if miles > 0)
-    return pd.Series([counts[u] / (total[u] / len(years) / 1000) / span for u in units], dtype=float,
+    units = sorted(total)
+    return pd.Series([counts[u] / (total[u] / reported[u] / 1000) / span for u in units], dtype=float,
                      index=pd.MultiIndex.from_tuples(units, names=UNIT_NAMES), name="outcome_rate")
 
 

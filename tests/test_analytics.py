@@ -80,6 +80,17 @@ def test_outcome_rate_uses_average_miles():
     assert rates[("hl", OPERATOR, "TX")] == pytest.approx(1 / (0.4 * (end - start).days / 365.25))
 
 
+def test_outcome_miles_average_only_the_years_a_unit_reported():
+    unit = ("hl", OPERATOR, "TX")
+    one = incident("1", date(2022, 6, 1))
+    rates = outcome_rates(facts_with([mileage(2022, 100)], [one]), {one.iri}, date(2022, 1, 1), date(2023, 12, 31))
+    assert rates[unit] == pytest.approx(5.0, abs=0.02)  # 1 / (0.1 thousand miles * 2 years): 2023 isn't counted as 0
+    late = incident("2", date(2025, 6, 1))
+    start, end = date(2024, 1, 1), date(2026, 8, 31)  # report years 2024 and 2025, 2025 once
+    rates = outcome_rates(facts_with([mileage(2024, 100), mileage(2025, 300)], [late]), {late.iri}, start, end)
+    assert rates[unit] == pytest.approx(1 / (0.2 * (end - start).days / 365.25))
+
+
 def test_small_units_arent_scored():
     def pair(system, n):  # n units in Texas; the last has 50 miles, the highest score and the highest rate
         index = pd.MultiIndex.from_tuples([(system, op, "TX") for op in range(1, n + 1)],
