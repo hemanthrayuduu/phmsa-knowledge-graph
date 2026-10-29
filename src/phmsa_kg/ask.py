@@ -8,6 +8,7 @@ from typing import Any
 from rdflib import Graph, URIRef
 
 from phmsa_kg import config
+from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR
 from phmsa_kg.ids import cause_iri, incident_iri
 
 
@@ -31,3 +32,13 @@ def ask_neo4j_cq3(driver) -> list[dict]:
     query = (config.QUERIES_DIR / "cq3.cypher").read_text()
     with driver.session() as session:
         return [record.data() for record in session.run(query, corrosion=cause_iri("CORROSION FAILURE"))]
+
+
+def ask_neo4j_cq4(driver, system: str, state: str | None = None, first_year: int = FIRST_YEAR,
+                  last_year: int = LATEST_YEAR) -> list[dict]:
+    """Incidents, mile-years and the rate per 1,000 mile-years by installation decade, for one system and, if given,
+    one state. The rows come in decade order."""
+    query = (config.QUERIES_DIR / "cq4.cypher").read_text()
+    with driver.session() as session:
+        return [record.data() for record in session.run(query, system=system, state=state, first_year=first_year,
+                                                         last_year=last_year)]

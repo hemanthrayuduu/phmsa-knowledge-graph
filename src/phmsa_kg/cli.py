@@ -1,5 +1,5 @@
 """Command line: `phmsa-kg build --all` builds every operator (`phmsa-kg slice` builds the first slice);
-`phmsa-kg ask cq1|cq2|cq3` answers a question.
+`phmsa-kg ask cq1|cq2|cq3|cq4` answers a question (cq4 always answers from Neo4j: `ask cq4 --system gt`).
 
 `phmsa-kg backtest` runs test 1 and writes its report; `phmsa-kg rank --state TX --system hl` ranks the units in a
 state and system, and `--save` keeps every ranking in Neo4j.
@@ -24,9 +24,10 @@ import neo4j
 from phmsa_kg import config
 from phmsa_kg.analytics.backtest import BACKTEST_FILE, REPORT_FILE, read_model, render_report, run_backtest
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
+from phmsa_kg.analytics.rates import decade_coverage
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
-from phmsa_kg.analytics.units import latest_dir, load_facts
-from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
+from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
+from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
 from phmsa_kg.load.neo4j_loader import save_assessments
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
@@ -55,6 +56,7 @@ QUESTIONS = {
     "cq1": "Which Part 195 sections govern corrosion control, and which sections do they cross-reference?",
     "cq2": "Is incident X significant? Classify it from PHMSA's definition and explain why.",
     "cq3": "Which rule sections are cited most often in enforcement cases linked to corrosion incidents?",
+    "cq4": "How do line-pipe incident rates per 1,000 mile-years vary with the decade the pipe was installed?",
 }
 
 
@@ -173,6 +175,29 @@ def rank_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def cq4_command(args: argparse.Namespace) -> int:
+    """Print incident rates by installation decade for a system and, if given, a state. The table is answered from
+    Neo4j with Cypher; the line below it says how many of the line-pipe incidents have an installation year."""
+    try:
+        facts = load_facts()
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
+        return 1
+    uri, user, password = config.neo4j_settings()
+    try:
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            rows = ask_neo4j_cq4(driver, args.system, args.state)
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
+              file=sys.stderr)
+        return 1
+    print_table([{"decade": row["decade"], "incidents": row["incidents"], "mile_years": f"{row['mile_years']:,.0f}",
+                  "rate": "n/a" if row["rate"] is None else f"{row['rate']:.3f}"} for row in rows])
+    known, total = decade_coverage(facts, args.system, args.state)
+    print(f"{known:,} of {total:,} line-pipe incidents have an installation year")
+    return 0
+
+
 def brief_command(args: argparse.Namespace) -> int:
     """Have the agent write a brief for a state and system, print it, and save it with its ledger."""
     try:
@@ -223,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--incident", type=incident_id, default="hl/20100181",
                           help="for cq2: system/report number")
     question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
+    question.add_argument("--system", choices=["hl", "gt"], help="for cq4 (required): hazardous liquid or gas transmission")
+    question.add_argument("--state", type=str.upper, help="for cq4: two-letter state, like TX (default: national)")
     commands.add_parser("backtest", help="run test 1, the risk-ranking backtest, and write its report")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
@@ -286,7 +313,12 @@ def main(argv: list[str] | None = None) -> int:
         # The load was asked for and didn't happen: the build is on disk, but Neo4j isn't current.
         return 1 if not args.no_neo4j and result.neo4j_message.startswith(("failed:", "skipped:")) else 0
 
-    print(f"{args.cq.upper()}: {QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else ""))
+    if args.cq == "cq4" and args.system is None:
+        parser.error("cq4 needs --system hl or --system gt")
+    print(f"{args.cq.upper()}: {QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else "")
+          + (f"  [{args.system}, {args.state or 'national'}, {FIRST_YEAR}-{LATEST_YEAR}]" if args.cq == "cq4" else ""))
+    if args.cq == "cq4":  # only Cypher answers it, whatever --store says
+        return cq4_command(args)
     if args.store == "neo4j":
         if args.cq != "cq3":
             parser.error("only cq3 has a Cypher version in this slice")
