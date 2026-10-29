@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from datetime import date
 
 from phmsa_kg.facts.models import FactSet
+from phmsa_kg.ids import community_iri, operator_iri
 from phmsa_kg.ingest.mileage import BUCKET_NAMES
 
 BATCH = 1000
 PROJECT = "phmsa-kg"
-EXTRA_LABELS = {"Build", "Investigation", "RiskAssessment"}  # the build marker, and what the agents save (later)
+EXTRA_LABELS = {"Build", "Investigation", "RiskAssessment", "Community"}  # the build marker, and what is saved later
 
 
 class ForeignDatabase(Exception):
@@ -165,3 +167,28 @@ def save_assessments(driver, rows: list[dict]) -> int:
                 "WITH a, row MATCH (o:Operator {iri: row.operator}) MERGE (a)-[:ASSESSES]->(o) "
                 "RETURN count(a) AS saved", rows=batch).single()["saved"]
     return saved
+
+
+def save_communities(driver, communities: list[dict], system: str, as_of: date) -> int:
+    """Replace the saved communities of `system` as of `as_of`: each one a (:Community) node, with its members linked
+    (:Operator)-[:IN_COMMUNITY]->(:Community). A community carries its size, and its top causes and their shares.
+    The delete and the writes are one transaction. Returns the number of operators linked."""
+    rows = [{"iri": community_iri(system, as_of, c["community"]), "size": c["size"],
+             "top_causes": [t["cause"] for t in c["top_causes"]], "top_shares": [t["share"] for t in c["top_causes"]],
+             "members": [operator_iri(member) for member in c["members"]]} for c in communities]
+
+    def replace(tx) -> int:
+        tx.run("MATCH (c:Community {system: $system, as_of: $as_of}) DETACH DELETE c",
+               system=system, as_of=as_of).consume()
+        return tx.run(
+            "UNWIND $rows AS row MERGE (c:Community {iri: row.iri}) "
+            "SET c.system = $system, c.as_of = $as_of, c.size = row.size, c.top_causes = row.top_causes, "
+            "c.top_shares = row.top_shares "
+            "WITH c, row UNWIND row.members AS member MATCH (o:Operator {iri: member}) "
+            "MERGE (o)-[:IN_COMMUNITY]->(c) RETURN count(*) AS links", rows=rows, system=system, as_of=as_of
+        ).single()["links"]
+
+    with driver.session() as session:
+        session.run("CREATE CONSTRAINT community_iri IF NOT EXISTS "
+                    "FOR (n:Community) REQUIRE n.iri IS UNIQUE").consume()
+        return session.execute_write(replace)

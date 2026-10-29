@@ -58,3 +58,7 @@ def scheme_iri(name: str) -> str:
 
 def risk_iri(model_version: str, as_of: date, system: str, operator_id: int, state: str) -> str:
     return f"{ID}risk/{model_version}/{as_of.isoformat()}/{system}/{operator_id}/{state}"
+
+
+def community_iri(system: str, as_of: date, number: int) -> str:
+    return f"{ID}community/{system}/{as_of.isoformat()}/{number}"

@@ -4,6 +4,10 @@
 `phmsa-kg backtest` runs test 1 and writes its report; `phmsa-kg rank --state TX --system hl` ranks the units in a
 state and system, and `--save` keeps every ranking in Neo4j.
 
+`phmsa-kg communities --system hl` groups the operators whose incidents have similar causes (CQ5; `--save` keeps the
+communities in Neo4j), and `phmsa-kg central-rules` ranks the rule sections by how central they are in the rules'
+cross-references.
+
 `phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
 the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
 
@@ -23,13 +27,14 @@ import neo4j
 
 from phmsa_kg import config
 from phmsa_kg.analytics.backtest import BACKTEST_FILE, REPORT_FILE, read_model, render_report, run_backtest
+from phmsa_kg.analytics.graph import AS_OF_LATEST, MIN_INCIDENTS, central_rules, operator_communities
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
 from phmsa_kg.analytics.rates import decade_coverage
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
 from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
-from phmsa_kg.load.neo4j_loader import save_assessments
+from phmsa_kg.load.neo4j_loader import save_assessments, save_communities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
@@ -198,6 +203,54 @@ def cq4_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def communities_command(args: argparse.Namespace) -> int:
+    """Print the communities of operators with similar failure causes, and with --save keep them in Neo4j."""
+    uri, user, password = config.neo4j_settings()
+    try:
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            communities = operator_communities(driver, args.system, args.as_of)
+            saved = save_communities(driver, communities, args.system, args.as_of) if args.save else None
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
+              file=sys.stderr)
+        return 1
+    print(f"CQ5: which companies share failure-cause patterns?  [{args.system}, incidents up to {args.as_of}, "
+          f"operators with at least {MIN_INCIDENTS} incidents]")
+    if not communities.profiled:
+        print(f"No operator has {MIN_INCIDENTS} incidents of this system up to {args.as_of}: is Neo4j loaded? "
+              "Run make build.")
+    for community in communities:
+        print(f"\nCommunity {community['community']}: {community['size']} operators")
+        print("  top causes: " + ", ".join(f"{t['cause']} {t['share']:.0%}" for t in community["top_causes"]))
+        print("  most incidents: " + "; ".join(f"{m['name']} ({m['incidents']})" for m in community["leaders"]))
+    print(f"\n{len(communities)} communities; {communities.unclustered} of {communities.profiled} profiled operators "
+          "are in no community")
+    if saved is not None:
+        print(f"Saved {len(communities)} communities and {saved:,} operator links to Neo4j (as of {args.as_of})")
+    return 0
+
+
+def central_rules_command(args: argparse.Namespace) -> int:
+    """Print the most central rule sections, and name the sections that were left out of the ranking."""
+    uri, user, password = config.neo4j_settings()
+    try:
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            result = central_rules(driver, args.part, args.k)
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
+              file=sys.stderr)
+        return 1
+    print(f"The {args.k} most central rule sections by PageRank over their cross-references"
+          + (f", in Part {args.part}" if args.part else ""))
+    print_table([{"rank": rank, "section": f"§{rule['number']}", "title": rule["title"], "score": f"{rule['score']:.3f}",
+                  "citations": rule["citations"]} for rank, rule in enumerate(result["rules"], start=1)])
+    if result["left_out"]:
+        print("Left out of the ranking, because they incorporate documents by reference and nearly every section "
+              "refers to them: " + ", ".join(f"§{s['number']} (referred to by {s['referenced_by']} sections)"
+                                             for s in result["left_out"]))
+    return 0
+
+
 def brief_command(args: argparse.Namespace) -> int:
     """Have the agent write a brief for a state and system, print it, and save it with its ledger."""
     try:
@@ -258,6 +311,13 @@ def main(argv: list[str] | None = None) -> int:
     ranking.add_argument("-k", type=int, default=10, help="how many units to print (default: 10)")
     ranking.add_argument("--save", action="store_true",
                          help="also save every scored state and system as of that date to Neo4j")
+    grouping = commands.add_parser("communities", help="group the operators whose incidents have similar causes (CQ5)")
+    grouping.add_argument("--system", choices=["hl", "gt"], required=True)
+    grouping.add_argument("--as-of", type=date.fromisoformat, default=AS_OF_LATEST, help="default: 2026-08-31")
+    grouping.add_argument("--save", action="store_true", help="also save the communities to Neo4j")
+    centrality = commands.add_parser("central-rules", help="rank the rule sections by how central they are")
+    centrality.add_argument("--part", type=int, choices=[192, 195], help="only this part (default: both)")
+    centrality.add_argument("-k", type=int, default=10, help="how many sections to print (default: 10)")
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -289,6 +349,10 @@ def main(argv: list[str] | None = None) -> int:
         return backtest_command()
     if args.command == "rank":
         return rank_command(args)
+    if args.command == "communities":
+        return communities_command(args)
+    if args.command == "central-rules":
+        return central_rules_command(args)
     if args.command == "brief":
         return brief_command(args)
 

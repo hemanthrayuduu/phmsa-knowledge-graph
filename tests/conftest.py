@@ -178,3 +178,45 @@ def make_incident(system: str, *, gathering_type: str | None = None, line_pipe: 
                     cause_iri=cause_iri("CORROSION FAILURE"), fatalities=0, injuries=0, cost_1984=0.0,
                     barrels=None, hvl=False, fire=False, explosion=False, phmsa_significant_flag=False,
                     gathering_type=gathering_type)
+
+
+ANALYTICS_CORROSION = ("CORROSION FAILURE", "EXTERNAL CORROSION")  # a cause: its category and its sub-cause
+ANALYTICS_EXCAVATION = ("EXCAVATION DAMAGE", "EXCAVATION DAMAGE BY THIRD PARTY")
+
+
+def analytics_incident(report: str, operator: int, cause: tuple[str, str], day, system: str = "hl"):
+    """An incident for the graph analytics tests: `cause` is a (category, sub-cause) pair and `day` a date."""
+    from phmsa_kg.facts.models import Incident
+    from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
+
+    return Incident(iri=incident_iri(system, report), file=system, system=system, report_number=report,
+                    operator_iri=operator_iri(operator), date=day, state="TX", line_pipe=True,
+                    cause_iri=cause_iri(*cause), fatalities=0, injuries=0, cost_1984=0.0, barrels=None, hvl=False,
+                    fire=False, explosion=False, phmsa_significant_flag=False)
+
+
+def analytics_facts(system: str = "hl"):
+    """Three operators whose six incidents are all external corrosion (101 to 103), three whose six are all excavation
+    damage (201 to 203), and one with three corrosion incidents (301). Every incident is dated 2016 to 2021.
+    The sections are all in Part 195: §195.3 is referred to by each of the other four, and §195.10 by two of them."""
+    from datetime import date
+
+    from phmsa_kg.facts.models import Cause, FactSet, Operator, Section
+    from phmsa_kg.ids import cause_iri, operator_iri, section_iri
+
+    causes = []
+    for category, detail in (ANALYTICS_CORROSION, ANALYTICS_EXCAVATION):
+        causes += [Cause(iri=cause_iri(category), label=category),
+                   Cause(iri=cause_iri(category, detail), label=detail, broader_iri=cause_iri(category))]
+    groups = {101: ANALYTICS_CORROSION, 102: ANALYTICS_CORROSION, 103: ANALYTICS_CORROSION,
+              201: ANALYTICS_EXCAVATION, 202: ANALYTICS_EXCAVATION, 203: ANALYTICS_EXCAVATION,
+              301: ANALYTICS_CORROSION}
+    incidents = [analytics_incident(f"{operator}{n}", operator, cause, date(2016 + n, 3, 1), system)
+                 for operator, cause in groups.items() for n in range(3 if operator == 301 else 6)]
+    refers = {"195.3": [], "195.10": ["195.3"], "195.20": ["195.3", "195.10"], "195.30": ["195.3", "195.10"],
+              "195.40": ["195.3"]}
+    return FactSet(
+        operators=[Operator(iri=operator_iri(o), operator_id=o, name=f"OPERATOR {o}") for o in groups],
+        causes=causes, incidents=incidents,
+        sections=[Section(iri=section_iri(number), number=number, part=195, title=f"Section {number}",
+                          refers_to=targets) for number, targets in refers.items()])
