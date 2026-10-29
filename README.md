@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: first slice working.** Four operators' incidents, enforcement cases, pipe mileage and the rules they were cited under are loaded under the ontology and its SHACL checks, and answer the first three competency questions (see [Try the slice](#try-the-slice)). The design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: the full graph is built and the risk ranking is backtested.** Every incident, enforcement case and mileage record is loaded into RDF and Neo4j, a risk ranking is scored against a backtest, and a first agent drafts cited inspection briefs (its first live run waits on an API key). The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -38,15 +38,79 @@ The [data profile](docs/data/data-profile.md) covers each source and the finding
 
 Details: the [architecture](docs/architecture/architecture.md) and a plain-English [business overview](docs/business-overview.md).
 
-## Try the slice
+## Results so far
 
-The first slice covers four hazardous liquid operators: Enbridge, Enterprise Crude, Buckeye and Mid-Valley. It needs Python 3.12, Docker, and the data snapshot unzipped into `data/raw/` (see [data/README.md](data/README.md)).
+### The full graph
+
+`make build` reads every incident, enforcement case and mileage record in the snapshot, checks the facts with SHACL and loads Neo4j.
+
+| What | Count |
+|---|---|
+| Incidents | 8,062 (6,009 hazardous liquid, 2,053 gas) |
+| Enforcement cases | 5,089 |
+| Alleged violations (rule citations in those cases) | 17,852 |
+| Pipe-mileage records, by installation decade | 50,937 |
+| RDF triples | 836,823 |
+| Neo4j | 85,480 nodes plus a build marker, 128,738 relationships |
+
+PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. The full build took 5 min 20 s and peaked at 1.78 GB of memory on an 8 GB laptop.
+
+### The risk ranking, backtested
+
+A unit is an operator, a system and a state, with at least 100 miles of onshore pipe. The risk model scores each unit from its history: its significant incidents per mile, its incidents per mile of any kind (both pulled toward the national rate, so a short pipeline with one incident doesn't top the list), and the share of its pipe laid before 1970. The weights were chosen by a search scored on 2018 to 2021 only, and that search gave enforcement history no weight.
+
+The backtest scores the model on what it didn't see. It ranks units using data up to the end of 2021, then checks the ranking against 2022-01-01 to 2026-08-31. A correct pick is a unit in the top 10% nationally for significant incidents per 1,000 miles per year in that window. "Significant" is the project's own rule, never PHMSA's flag. Each ranker orders the units within every state and system, and the scores average over 19 state and system pairs with at least 10 scored units (9 hazardous liquid, 10 gas transmission). P@10 is the share of a state's top 10 that are correct picks. nDCG@10 also rewards putting the units with the highest rates first.
+
+| Ranker | Liquid P@10 | Liquid nDCG@10 | Gas P@10 | Gas nDCG@10 | Both P@10 | Both nDCG@10 |
+|---|---|---|---|---|---|---|
+| Risk model | 0.122 | 0.358 | 0.160 | 0.560 | 0.142 | 0.464 |
+| Pipe miles | 0.044 | 0.270 | 0.130 | 0.568 | 0.089 | 0.427 |
+| Past significant count | 0.100 | 0.316 | 0.140 | 0.601 | 0.121 | 0.466 |
+| Past per-mile rate | 0.122 | 0.323 | 0.160 | 0.522 | 0.142 | 0.428 |
+
+The model leads on hazardous liquid and is mixed on gas. On hazardous liquid it beats all three baselines on nDCG@10 (0.358, against 0.323 for the past per-mile rate, the best of them). On gas transmission it beats the past per-mile rate (0.560 against 0.522) but not pipe miles (0.568) or the past significant count (0.601). Across both systems it beats pipe miles and the past per-mile rate but not the past significant count (0.464 against 0.466). Its P@10 ties the past per-mile rate and beats the other two baselines in both systems.
+
+On the easier question of whether a unit has any significant incident at all, larger units and units with more past incidents do better than the model (P@10 of 0.322 and 0.337 against 0.281 for both systems), because a large unit is usually right just by being large. This is one test window and no significance test was run, so small differences shouldn't be over-read. Nothing was tuned on the test window. The full method and every table are in [docs/evaluation/test-1-backtest.md](docs/evaluation/test-1-backtest.md).
+
+### One ranking: hazardous liquid units in Texas
+
+```bash
+.venv/bin/phmsa-kg rank --state TX --system hl -k 5
+```
+
+```text
+risk-v0.1 (prior 5), hl units in TX as of 2026-08-31
+rank  operator                         operator_id  miles  sig  sig/1000mi-yr  enforcement  score  top factors
+----  -------------------------------  -----------  -----  ---  -------------  -----------  -----  -------------------------------------
+1     WESTERN MIDSTREAM PARTNERS, LP   473          415    6    1.90           2.53         8.19   shrunk_incident_rate, shrunk_sig_rate
+2     MARATHON PIPE LINE LLC           32147        592    7    1.86           1.10         5.55   shrunk_sig_rate, shrunk_incident_rate
+3     SUNOCO PIPELINE L.P.             18718        935    35   0.82           1.61         5.51   shrunk_sig_rate, shrunk_incident_rate
+4     HARVEST MIDSTREAM COMPANY        30782        485    9    1.32           1.82         5.23   shrunk_sig_rate, shrunk_incident_rate
+5     KINDER MORGAN WINK PIPELINE LLC  31957        433    6    0.84           0.00         4.30   shrunk_sig_rate, shrunk_incident_rate
+```
+
+`miles` is the unit's onshore pipe in its 2025 annual report, and `sig` is its significant line-pipe incidents since 2010, with the same count per 1,000 miles per year beside it. `enforcement` is the operator's cases opened in the last five years per 1,000 miles, shown for context because the model gave it no weight. The top factors are the two features that add the most to the score. Here both are incident rates, shrunk toward the national rate.
+
+These rankings are inspection priorities, a place to look first. They are not findings that any operator did something wrong.
+
+### A first agent
+
+A first agent drafts a cited inspection brief for a state and system: Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, and every tool result gets an evidence ID before the model sees it. Code then checks that each claim cites evidence and that its numbers and rule sections appear in that evidence, removes the claims that fail, and logs every call's spend against a cap. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
+
+Still to come, as the [roadmap](ROADMAP.md) lists: rule paragraphs, defined terms and dated section versions, GraphDB, provenance, the narrative pilot, mileage by material, the manufacturer table, the MCP server, and a supervisor with specialist agents.
+
+## Run it
+
+You need Python 3.12, Docker, and the data snapshot unzipped into `data/raw/` (see [data/README.md](data/README.md)).
 
 ```bash
 cp .env.example .env                         # then set NEO4J_PASSWORD
-make setup                                   # virtual environment and dependencies
+make setup                                   # virtual environment and dependencies, including the agent's
 make up                                      # Neo4j in Docker
-make slice                                   # build, validate with SHACL, load Neo4j
+make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
+.venv/bin/phmsa-kg backtest                  # test 1: choose the weights, score the test window, write the report
+.venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
+.venv/bin/phmsa-kg brief --state TX --system hl         # the agent's brief; needs ANTHROPIC_API_KEY
 make ask CQ=cq1                              # corrosion-control rules and their cross-references
 make ask CQ="cq2 --incident hl/20100181"     # is the 2010 Marshall spill significant, and why?
 make ask CQ=cq3                              # rules most cited after corrosion incidents (SPARQL)
@@ -54,12 +118,16 @@ make ask CQ="cq3 --store neo4j"              # the same question in Neo4j (Cyphe
 make test                                    # tests; data and Neo4j tests skip when unavailable
 ```
 
-Each build is written to `data/build/<build-id>/`: the facts as Turtle, the SHACL report and the counts. Running the tests clears the local Neo4j database, so run `make slice` again afterwards.
+`rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
+
+Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make build`, `phmsa-kg backtest` and `phmsa-kg rank --state TX --system hl --save` again.
 
 ## Repository layout
 
 ```text
 src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader, build, questions, CLI
+  analytics/               unit features, risk score, backtest
+  agents/                  read-only tools, evidence ledger, brief, single agent
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
 queries/                   SPARQL and Cypher for the competency questions
 tests/                     unit tests, plus data and Neo4j tests that skip when unavailable
@@ -68,6 +136,7 @@ docs/
   architecture/            architecture document and its figures
   design/                  the approved design spec and the build plans
   data/                    data profile: sources, joins and findings
+  evaluation/              test reports
 data/
   README.md                every source, how to download the snapshot, what was removed
   SHA256SUMS               checksum of every snapshot file

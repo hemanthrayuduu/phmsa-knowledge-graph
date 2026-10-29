@@ -7,8 +7,8 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 | [1. Data foundation](#1-data-foundation) | Oct 8 | Done |
 | [2. Design](#2-design) | Oct 25 | Done |
 | [3. First build: the slice](#3-first-build-the-slice) | Oct 26 | Done |
-| [4. Core complete](#4-core-complete) | Nov 9 | Planned |
-| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Planned |
+| [4. Core complete](#4-core-complete) | Nov 9 | In progress |
+| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | In progress |
 | [6. Release 1.0](#6-release-10) | Dec 7 | Planned |
 
 ## 1. Data foundation
@@ -51,10 +51,13 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 - [ ] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums and its tag recorded in each build, and CI on small sample fixtures
 - [ ] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
-- [ ] All incidents (hazardous liquid and gas), all cases, and both mileage measures
+- [x] All incidents (hazardous liquid and gas), all cases and alleged violations, and mileage by installation decade: 8,062 incidents, 5,089 cases and 50,937 mileage records in RDF and Neo4j, and the project's significance rule agrees with PHMSA's flag on every incident
+- [ ] Mileage by material
 - [ ] Paragraphs, defined terms with their scope, and dated section versions
 - [ ] GraphDB Free as the rules store, and the link checks as a build gate
-- [ ] Per-mile rates, as-of features, graph analytics and the risk-ranking backtest (test 1)
+- [ ] Provenance on every fact, operator aliases and the reviewed manufacturer table
+- [x] Per-mile rates, as-of features, an interpretable risk score and the risk-ranking backtest (test 1, [report](docs/evaluation/test-1-backtest.md))
+- [ ] Graph analytics for patterns and similarity
 - [ ] The 200-narrative pilot (test 2) and the read-all decision
 
 **Done when** CQ1 to CQ7 are answered from the graphs, the gates pass, test 1 is run, and test 2 is measured.
@@ -63,8 +66,8 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 *Components ⑧ to ⑩. Target Nov 16.*
 
-- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only
-- [ ] A single agent with the evidence ledger and the citation check
+- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only (the read-only tools exist in code, behind the single agent)
+- [x] A single agent with the evidence ledger and the citation check (built; its first live run awaits an Anthropic API key)
 - [ ] The supervisor and four specialists, on the same tools
 - [ ] A first run of test 6, against plain vector search
 
@@ -89,4 +92,4 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## Budget
 
-LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls.
+LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls, and the agent is the only code that does. It hasn't run live yet, so nothing has been spent.
