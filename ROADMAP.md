@@ -53,12 +53,13 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [ ] CI on small sample fixtures
 - [x] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
 - [x] All incidents (hazardous liquid and gas), all cases and alleged violations, and mileage by installation decade: 8,062 incidents, 5,089 cases and 50,937 mileage records in RDF and Neo4j, and the project's significance rule agrees with PHMSA's flag on every incident
+- [x] CQ4 by installation decade: incidents per 1,000 mile-years, in Cypher and checked against the facts (the material and manufacturer parts wait for the two items below)
 - [ ] Mileage by material
 - [ ] Paragraphs, defined terms with their scope, and dated section versions
 - [ ] GraphDB Free as the rules store, and the link checks as a build gate
 - [ ] Provenance on every fact, operator aliases and the reviewed manufacturer table
 - [x] Per-mile rates, as-of features, an interpretable risk score and the risk-ranking backtest (test 1, [report](docs/evaluation/test-1-backtest.md))
-- [ ] Graph analytics for patterns and similarity
+- [x] Graph analytics in Neo4j Graph Data Science: communities of companies with similar failure causes (CQ5), look-alike companies and the large-penalty check (CQ6), and the most central rule sections
 - [ ] The 200-narrative pilot (test 2) and the read-all decision
 
 **Done when** CQ1 to CQ7 are answered from the graphs, the gates pass, test 1 is run, and test 2 is measured.
@@ -67,7 +68,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 *Components ⑧ to ⑩. Target Nov 16.*
 
-- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only (the read-only tools exist in code, behind the single agent)
+- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only (the read-only tools exist in code, behind the single agent, including two that read the saved communities and look-alikes)
 - [x] A single agent with the evidence ledger and the citation check (built and tested)
 - [ ] The first live brief (it needs an Anthropic API key)
 - [ ] The supervisor and four specialists, on the same tools

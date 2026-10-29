@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: the full incident network is built and the risk ranking is backtested.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules graph (GraphDB, paragraphs, dated versions and provenance) is still to come. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: the full incident network is built, the risk ranking is backtested, and the first graph analytics are done.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules graph (GraphDB, paragraphs, dated versions and provenance) is still to come. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -95,9 +95,88 @@ rank  operator                         operator_id  miles  sig  sig/1000mi-yr  e
 
 These rankings are inspection priorities, a place to look first. They are not findings that any operator did something wrong.
 
+### Incident rates by installation decade (CQ4)
+
+`phmsa-kg ask cq4 --system gt` (or `hl`) answers the decade part of CQ4 in Cypher: line-pipe incidents per 1,000 mile-years, by the decade the pipe was installed, nationally for 2010 to 2025. A mile-year is one onshore mile in one report year. The same table is computed separately in Python, and a test checks that the two agree.
+
+Gas transmission:
+
+| Installed | Incidents | Mile-years | Rate |
+|---|---|---|---|
+| pre-1940 | 57 | 122,049 | 0.467 |
+| 1940s | 92 | 333,690 | 0.276 |
+| 1950s | 195 | 1,053,428 | 0.185 |
+| 1960s | 205 | 1,102,905 | 0.186 |
+| 1970s | 75 | 471,848 | 0.159 |
+| 1980s | 44 | 398,363 | 0.110 |
+| 1990s | 38 | 477,255 | 0.080 |
+| 2000s | 36 | 457,600 | 0.079 |
+| 2010s | 54 | 253,419 | 0.213 |
+| 2020s | 12 | 35,512 | 0.338 |
+
+808 of 862 line-pipe incidents have an installation year.
+
+Hazardous liquid:
+
+| Installed | Incidents | Mile-years | Rate |
+|---|---|---|---|
+| pre-1940 | 65 | 120,697 | 0.539 |
+| 1940s | 111 | 243,702 | 0.455 |
+| 1950s | 234 | 539,045 | 0.434 |
+| 1960s | 228 | 536,543 | 0.425 |
+| 1970s | 149 | 469,621 | 0.317 |
+| 1980s | 97 | 274,688 | 0.353 |
+| 1990s | 94 | 287,480 | 0.327 |
+| 2000s | 75 | 243,341 | 0.308 |
+| 2010s | 300 | 482,485 | 0.622 |
+| 2020s | 45 | 48,712 | 0.924 |
+
+1,398 of 1,793 line-pipe incidents have an installation year.
+
+In both systems the rate is high for the oldest pipe, lowest for pipe laid from the 1970s to the 2000s, and high again for the newest, a U shape. The 2020s have the fewest mile-years and rest on few incidents (12 gas, 45 liquid). Incidents with no installation year are left out of the tables, and the line under each says how many have one. The material and manufacturer parts of CQ4 are still to come, as the [roadmap](ROADMAP.md) lists.
+
+### Communities of companies with similar failure causes (CQ5)
+
+`phmsa-kg communities --system hl` (or `gt`) profiles each operator with at least 5 incidents of that system by the share of its incidents in each cause category, joins operators whose profiles are alike, and finds the communities with Louvain. `--save` keeps them in Neo4j. Hazardous liquid has 5 communities among 138 profiled operators, and none is left out. Gas transmission has 5 among 58, and 3 operators are in none. These are the two largest communities of each system:
+
+| System | Community | Operators | Top causes (share of the community's incidents) |
+|---|---|---|---|
+| Hazardous liquid | 1 | 45 | CORROSION FAILURE 38%, EQUIPMENT FAILURE 36%, INCORRECT OPERATION 13% |
+| Hazardous liquid | 2 | 41 | EQUIPMENT FAILURE 58%, INCORRECT OPERATION 13%, MATERIAL FAILURE OF PIPE OR WELD 10% |
+| Gas transmission | 1 | 17 | EQUIPMENT FAILURE 39%, MATERIAL FAILURE OF PIPE OR WELD 14%, EXCAVATION DAMAGE 13% |
+| Gas transmission | 2 | 14 | EQUIPMENT FAILURE 63%, INCORRECT OPERATION 10%, CORROSION FAILURE 8% |
+
+Equipment failure is the first or second cause in all four, so the communities differ mostly in what comes with it. A community groups operators by the causes of their incidents. It says nothing about whether any of them did something wrong.
+
+### The most central rule sections
+
+`phmsa-kg central-rules` ranks the sections of 49 CFR Parts 192 and 195 by PageRank over their cross-references: a section is central when central sections refer to it. The top 5 are below, and `-k 10` and `--part` give more. Citations are the alleged violations in enforcement cases that cite the section.
+
+| Rank | Section | Title | Score | Citations |
+|---|---|---|---|---|
+| 1 | §192.105 | Design formula for steel pipe. | 4.787 | 0 |
+| 2 | §195.50 | Reporting accidents. | 3.893 | 14 |
+| 3 | §192.18 | How to notify PHMSA. | 3.801 | 0 |
+| 4 | §195.52 | Immediate notice of certain accidents. | 3.616 | 82 |
+| 5 | §195.402 | Procedural manual for operations, maintenance, and emergencies. | 2.219 | 1,423 |
+
+§192.7 (referred to by 56 sections) and §195.3 (referred to by 32) are left out of the ranking: they incorporate documents by reference, and nearly every section refers to them. Being central in the rule text is not the same as being cited often: no case cites §192.105 or §192.18, and §195.452, the most cited of the top 10, ranks tenth.
+
+### Look-alike companies (CQ6)
+
+`phmsa-kg lookalikes --operator 11169` lists the companies most like one company, and `lookalikes --save` keeps every company's 5 most similar in Neo4j. A company with at least 5 incidents or 3 enforcement cases is profiled by the causes of its incidents and the violation categories of its alleged violations, and embedded with FastRP; the look-alikes are the companies whose embeddings have the highest cosine similarity, computed exactly.
+
+`lookalikes --penalized --seeds 10` checks whether that similarity means anything. It profiles every company using only what is dated up to 2021-12-31. A large penalty is an assessed penalty of at least $200,000, the 90th percentile of those assessed in cases opened up to then. Of 439 profiled companies, 22 were assessed one in a case opened later. For each of the 22, it takes the 5 most similar companies that weren't (80 companies in all), and asks how many of those were assessed any penalty above 0 in a case opened after 2021. With the default random start (seed 42), 17 of the 80 (21%) were, against 57 of the other 417 profiled companies (14%).
+
+The exact rate depends on FastRP's random start. Over seeds 1 to 10, the share of look-alikes later penalized was 21% at the lowest, 24% on average and 27% at the highest, against 14% for the other companies every time, because the 22 companies and that base rate don't depend on the seed. So the look-alikes were penalized more often than other companies under every seed tried, but the size of the gap varies. The 417 include every profiled company, including those with only incidents and no enforcement cases, so it is a rough comparison. This is one cutoff date and 22 companies, and no significance test was run.
+
+Results repeat exactly on one loaded database, but FastRP's random vectors also depend on Neo4j's internal node IDs, so after a rebuild the scores, and the order of near-ties, can shift slightly.
+
+Three queries in [queries/browser/](queries/browser/) draw the results as graphs in Neo4j Browser (http://localhost:7474): `communities.cypher` (one community, its members and their causes), `lookalikes.cypher` (a company and its look-alikes) and `central-rules.cypher` (the top sections and their cross-references). Paste one into the query bar. The first two read what `make demo-db` saves.
+
 ### A first agent
 
-A first agent is built to draft a cited inspection brief for a state and system, and it is tested with a stand-in client but has not run live yet. Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, and every tool result gets an evidence ID before the model sees it. Code then checks each unit's header against the saved ranking, that each reason and rule cites evidence, and that the numbers and rule sections in them appear in that evidence. It removes whatever fails (a unit whose header fails goes whole) and logs every call's spend against a cap. The caveats are not checked. The agent works from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
+A first agent is built to draft a cited inspection brief for a state and system, and it is tested with a stand-in client but has not run live yet. Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, including two that read the saved communities and look-alikes, and every tool result gets an evidence ID before the model sees it. Code then checks each unit's header against the saved ranking, that each reason and rule cites evidence, and that the numbers and rule sections in them appear in that evidence. It removes whatever fails (a unit whose header fails goes whole) and logs every call's spend against a cap. The caveats are not checked. The agent works from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
 
 Still to come, as the [roadmap](ROADMAP.md) lists: rule paragraphs, defined terms and dated section versions, GraphDB, provenance, the narrative pilot, mileage by material, the manufacturer table, the MCP server, and a supervisor with specialist agents.
 
@@ -117,6 +196,12 @@ make ask CQ=cq1                              # corrosion-control rules and their
 make ask CQ="cq2 --incident hl/20100181"     # is the 2010 Marshall spill significant, and why?
 make ask CQ=cq3                              # rules most cited after corrosion incidents (SPARQL)
 make ask CQ="cq3 --store neo4j"              # the same question in Neo4j (Cypher)
+make ask CQ="cq4 --system gt"                # incident rates by installation decade (hl for hazardous liquid)
+.venv/bin/phmsa-kg communities --system hl --save       # companies with similar failure causes (gt for gas); --save keeps them in Neo4j
+.venv/bin/phmsa-kg central-rules -k 10                  # the most central rule sections
+.venv/bin/phmsa-kg lookalikes --penalized --seeds 10    # the look-alike check, over ten random starts
+.venv/bin/phmsa-kg lookalikes --operator 11169          # the companies most like one company (--save keeps everyone's)
+make demo-db                                 # restore the database after the Neo4j tests clear it (build, backtest, rank, analytics)
 make test                                    # tests; data and Neo4j tests skip when unavailable
 ```
 
@@ -124,16 +209,16 @@ The one test that calls the Anthropic API (it spends under $0.10 of the LLM budg
 
 `rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
 
-Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest` and `phmsa-kg rank --state TX --system hl --save` in turn. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree.
+Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest`, `phmsa-kg rank --state TX --system hl --save`, `phmsa-kg communities --save` for each system and `phmsa-kg lookalikes --save` in turn. The agent's community and look-alike tools read what those last commands save. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree.
 
 ## Repository layout
 
 ```text
 src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader, build, questions, CLI
-  analytics/               unit features, risk score, backtest
+  analytics/               unit features, risk score, backtest, incident rates, graph analytics
   agents/                  read-only tools, evidence ledger, brief, single agent
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
-queries/                   SPARQL and Cypher for the competency questions
+queries/                   SPARQL and Cypher for the competency questions; browser/ has Neo4j Browser queries
 tests/                     unit tests, plus data and Neo4j tests that skip when unavailable
 docs/
   business-overview.md     the problem and the proposed solution in plain English

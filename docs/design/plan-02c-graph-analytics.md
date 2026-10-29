@@ -189,18 +189,20 @@ It also adds the most central rule sections, and gives the agent tools for commu
   - **Violation links:** operator to violation category, weighted by the share of its alleged violations in cases opened up to `as_of`.
   - **Embedding:** `gds.fastRP.mutate` with `embeddingDimension: 64`, `iterationWeights: [0.0, 1.0, 1.0]`, `relationshipWeightProperty: 'weight'` and `randomSeed: 42`.
 - **`similar_operators(driver, operator_id: int, k: int = 5, as_of: date = AS_OF_LATEST) -> list[dict]`:**
-  - It runs `gds.knn.stream` over the embeddings (cosine, `topK: k`, `randomSeed: 42`, `sampleRate: 1.0`, `deltaThreshold: 0.0`).
+  - It ranks the other embedded operators by their exact cosine similarity to this one over the FastRP embeddings, computed in Python, not estimated.
   - It returns `[{"operator_id", "name", "similarity"}]` for that operator, sorted by similarity (descending) and then by ID.
   - It returns `[]` for an operator that wasn't embedded.
+  - Scores repeat exactly on one loaded database, but FastRP draws each node's random vector from its Neo4j ID as well as the seed, so after a rebuild the scores, and the order of near-ties, can shift slightly.
 - **`penalty_lookalikes(driver, as_of: date = date(2021, 12, 31), k: int = 5) -> dict`:**
   - **Threshold:** the `PENALTY_PERCENTILE` of `assessed_penalty > 0` over cases opened up to `as_of`.
   - **Targets:** embedded operators with a case opened after `as_of` whose assessed penalty meets the threshold.
   - **Look-alikes:** for each target, its k most similar embedded operators that are not targets.
   - **Check:** `hit_rate` is the share of distinct listed look-alikes with any assessed penalty in a case opened after `as_of`. `base_rate` is the same share over all embedded non-target operators.
   - **Returns:** `{"as_of", "threshold", "targets": [{"operator_id", "name", "lookalikes": [...]}], "hit_rate", "base_rate", "embedded": n}`.
-- **`save_similarities(driver, as_of, k=5) -> int`:**
+- **`save_similarities(driver, links, as_of) -> int`:**
+  - `links` gives, for each operator ID, its most similar operators, most similar first, as `{operator_id, similarity}`.
   - It deletes the `SIMILAR_TO` relationships for that `as_of` first.
-  - For every embedded operator, it writes `(:Operator)-[:SIMILAR_TO {score, as_of, rank}]->(:Operator)` to its top k, and returns the count.
+  - For every operator in `links`, it writes `(:Operator)-[:SIMILAR_TO {score, as_of, rank}]->(:Operator)` to each of its neighbours, and returns the count.
 - **CLI:**
   - `phmsa-kg lookalikes --operator N [-k 5] [--as-of …]`
   - `phmsa-kg lookalikes --penalized [--as-of 2021-12-31] [-k 5]`, which prints the threshold, the targets with their look-alikes, and "look-alikes later penalized: X% against Y% of all companies"
@@ -212,7 +214,7 @@ It also adds the most central rule sections, and gives the agent tools for commu
   - `test_penalty_lookalikes_exclude_targets`, with hit and base rates computed by hand on the builder's data
   - `test_save_similarities_replaces`
 - [ ] **Step 2: Run** them. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Check the FastRP and kNN configuration keys against `gds.list()`, including how a Cypher projection declares undirected relationships in GDS 2.13.
+- [ ] **Step 3: Implement.** Check the FastRP configuration keys against `gds.list()`, including how a Cypher projection declares undirected relationships in GDS 2.13.
 - [ ] **Step 4: Run** the full suite once (`-m "not llm"`), then `make demo-db`, then `.venv/bin/phmsa-kg lookalikes --penalized` and `.venv/bin/phmsa-kg lookalikes --operator 11169`. Report the threshold, the number of targets, and the hit rate against the base rate, as it comes out.
 - [ ] **Step 5: Commit:** "Answer CQ6: look-alike companies, and how often look-alikes of later-penalized companies were penalized too".
 
