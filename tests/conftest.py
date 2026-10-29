@@ -89,3 +89,23 @@ def hl_row(report: str, **cells) -> dict:
 def gas_row(report: str, **cells) -> dict:
     return _incident_row("gt", report, {"SYSTEM_TYPE": "GT (Gas Transmission)", "PIPELINE_FUNCTION": "TRANSMISSION SYSTEM",
                                         "COMMODITY_RELEASED_TYPE": "NATURAL GAS"}, cells)
+
+
+CASE_COLUMNS = ["CPF_Number", "Operator_ID", "Operator_Name", "Region", "Case_Type", "Cited_Regulations",
+                "Violation_Category", "Proposed_Penalties", "Assessed_Penalties", "Case_Status", "Opened_Date",
+                "Closed_Date", "Final_Order_Date", "Report_Number"]  # the enforcement columns the reader uses
+
+
+def case_row(cpf: str, **cells) -> dict:
+    """One enforcement case with every column the reader needs. Blank cells stay blank unless set."""
+    return {column: "" for column in CASE_COLUMNS} | {
+        "Operator_ID": "1", "Operator_Name": "A CO", "Case_Type": "Warning Letter", "Opened_Date": "1/2/20",
+        "Violation_Category": "Reporting", "Cited_Regulations": "195.52(a)"} | {"CPF_Number": cpf} | cells
+
+
+def write_cases(directory: Path, rows: list[dict]) -> Path:
+    """A tab-separated enforcement export, as PHMSA writes it."""
+    path = Path(directory) / "enforcement.txt"
+    lines = ["\t".join(CASE_COLUMNS)] + ["\t".join(row[column] for column in CASE_COLUMNS) for row in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="latin-1")
+    return path

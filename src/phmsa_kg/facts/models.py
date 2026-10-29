@@ -70,6 +70,12 @@ class Case(BaseModel):
     operator_name: str | None = None
     case_type: str
     opened: date
+    region: str | None = None
+    status: Literal["open", "closed"] | None = None
+    closed: date | None = None
+    proposed_penalty: float | None = None
+    assessed_penalty: float | None = None
+    final_order: date | None = None
     names: list[str] = []
     violations: list[AllegedViolation] = []
 

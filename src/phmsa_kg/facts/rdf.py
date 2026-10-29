@@ -109,6 +109,18 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.againstOperator, URIRef(case.operator_iri)))
         g.add((s, KG.caseType, Literal(case.case_type)))
         g.add((s, KG.opened, Literal(case.opened, datatype=XSD.date)))
+        if case.region:
+            g.add((s, KG.region, Literal(case.region)))
+        if case.status:
+            g.add((s, KG.caseStatus, Literal(case.status)))
+        if case.closed:
+            g.add((s, KG.closed, Literal(case.closed, datatype=XSD.date)))
+        if case.proposed_penalty is not None:
+            g.add((s, KG.proposedPenalty, _decimal(case.proposed_penalty)))
+        if case.assessed_penalty is not None:
+            g.add((s, KG.assessedPenalty, _decimal(case.assessed_penalty)))
+        if case.final_order:
+            g.add((s, KG.finalOrderDate, Literal(case.final_order, datatype=XSD.date)))
         for incident in case.names:
             g.add((s, KG.names, URIRef(incident)))
         for v in case.violations:

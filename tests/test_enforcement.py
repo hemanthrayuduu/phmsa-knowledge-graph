@@ -1,6 +1,8 @@
+from collections import Counter
 from datetime import date
 
 import pytest
+from conftest import case_row, write_cases
 
 from phmsa_kg import config
 from phmsa_kg.ids import category_iri, incident_iri
@@ -35,14 +37,35 @@ def test_read_slice_cases(raw_dir):
 
 
 def test_case_reader_skips_blank_cells(tmp_path):
-    header = ["CPF_Number", "Operator_ID", "Operator_Name", "Case_Type", "Opened_Date", "Report_Number",
-              "Violation_Category", "Cited_Regulations"]
-    rows = [["1001", "1", "A CO", "Warning Letter", "1/2/20", "", "Reporting", "195.52(a)"],
-            ["1002", "", "B CO", "Warning Letter", "1/2/20", "", "Reporting", "195.52(a)"],  # blank operator
-            ["1003", "1", "A CO", "Warning Letter", "", "", "Reporting", "195.52(a)"]]  # blank opened date
-    path = tmp_path / "enforcement.txt"
-    path.write_text("\n".join("\t".join(r) for r in [header, *rows]) + "\n", encoding="latin-1")
+    path = write_cases(tmp_path, [case_row("1001"),
+                                  case_row("1002", Operator_ID=""),  # blank operator
+                                  case_row("1003", Opened_Date="")])  # blank opened date
     quarantine: list[str] = []
     cases, _ = read_cases(path, [1], set(), quarantine=quarantine)
     assert [c.cpf for c in cases] == ["1001"]
     assert len(quarantine) == 1 and "1003" in quarantine[0]
+
+
+def test_case_fields(tmp_path):
+    path = write_cases(tmp_path, [case_row("12345", Operator_ID="15007",
+                                           Report_Number="Gas Transmission and Gathering - 20100070, LNG - 20200001",
+                                           Case_Status="CLOSED", Closed_Date="3/2/12", Proposed_Penalties="1,234.50",
+                                           Final_Order_Date="1/5/12", Region="Western")])
+    (case,), _ = read_cases(path, None, {incident_iri("gt", "20100070")})
+    assert case.names == [incident_iri("gt", "20100070")]
+    assert (case.status, case.closed, case.proposed_penalty, case.final_order, case.region) == \
+        ("closed", date(2012, 3, 2), 1234.5, date(2012, 1, 5), "Western")
+
+
+@pytest.mark.data
+def test_read_every_case(raw_dir):
+    iris = {i.iri for f in ("hl", "gt") for i in read_incidents(config.INCIDENT_FILES[f][0], f)[0]}
+    cases, _ = read_cases(config.ENFORCEMENT_FILE, None, iris)
+    assert len(cases) == 5089 and sum(len(c.violations) for c in cases) == 17852
+    links = [(c.iri, i) for c in cases for i in c.names]
+    assert (len(links), len({i for _, i in links})) == (290, 257)
+    assert Counter(c.region for c in cases) == {"Western": 1319, "Southwest": 1171, "Eastern": 1055, "Central": 965,
+                                                "Southern": 527, "Headquarters": 52}
+    assert Counter(c.status for c in cases) == {"closed": 4964, "open": 125}
+    assert round(sum(c.proposed_penalty or 0 for c in cases)) == 151502570
+    assert round(sum(c.assessed_penalty or 0 for c in cases)) == 102416074

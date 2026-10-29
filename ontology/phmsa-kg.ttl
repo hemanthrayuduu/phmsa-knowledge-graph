@@ -90,6 +90,12 @@ kg:forOperator a owl:ObjectProperty ;
 
 kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
 kg:opened a owl:DatatypeProperty ; rdfs:label "opened"@en ; rdfs:comment "The date the case was opened."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:date .
+kg:region a owl:DatatypeProperty ; rdfs:label "region"@en ; rdfs:comment "The PHMSA region that handled the case, for example Western."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .
+kg:caseStatus a owl:DatatypeProperty ; rdfs:label "case status"@en ; rdfs:comment "open or closed."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .
+kg:closed a owl:DatatypeProperty ; rdfs:label "closed"@en ; rdfs:comment "The date the case was closed."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:date .
+kg:proposedPenalty a owl:DatatypeProperty ; rdfs:label "proposed penalty"@en ; rdfs:comment "The civil penalty PHMSA proposed, in dollars."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:decimal .
+kg:assessedPenalty a owl:DatatypeProperty ; rdfs:label "assessed penalty"@en ; rdfs:comment "The civil penalty PHMSA assessed, in dollars."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:decimal .
+kg:finalOrderDate a owl:DatatypeProperty ; rdfs:label "final order date"@en ; rdfs:comment "The date of the case's final order."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:date .
 kg:state a owl:DatatypeProperty ; rdfs:label "state"@en ; rdfs:comment "Two-letter state code (OCS for federal offshore waters)."@en ; rdfs:range xsd:string .
 kg:system a owl:DatatypeProperty ; rdfs:label "system"@en ; rdfs:comment "For an incident: hl (hazardous liquid), gt (gas transmission), gg (gas gathering) or ungs (underground natural gas storage). For mileage: the system and, for gathering, its type."@en ; rdfs:range xsd:string .
 kg:caseType a owl:DatatypeProperty ; rdfs:label "case type"@en ; rdfs:comment "PHMSA's case type, for example Notice of Probable Violation."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .

@@ -75,7 +75,9 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
                 link("refersTo", s.iri, section_iri[number])
     for case in facts.cases:
         nodes[label["case"]].append({"iri": case.iri, "cpf": case.cpf, "case_type": case.case_type,
-                                     "opened": case.opened})
+                                     "opened": case.opened, "region": case.region, "status": case.status,
+                                     "closed": case.closed, "proposed_penalty": case.proposed_penalty,
+                                     "assessed_penalty": case.assessed_penalty, "final_order": case.final_order})
         link("againstOperator", case.iri, case.operator_iri)
         for incident in case.names:
             link("names", case.iri, incident)
