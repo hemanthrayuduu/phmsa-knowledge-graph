@@ -1,8 +1,11 @@
+from datetime import date
+
 import pandas as pd
 import pytest
 
-from phmsa_kg.analytics.score import FEATURES, fit, score_units
-from phmsa_kg.analytics.units import UNIT_NAMES, load_facts
+from phmsa_kg.analytics.metrics import MIN_MILES, SCORED_SYSTEMS
+from phmsa_kg.analytics.score import FEATURES, fit, score_as_of, score_units
+from phmsa_kg.analytics.units import UNIT_NAMES, load_facts, load_significance, unit_features
 
 NO_WEIGHTS = {feature: 0.0 for feature in FEATURES}
 
@@ -54,3 +57,20 @@ def test_backtest_runs_on_the_build():
     for system in ("hl", "gt"):
         assert all(row["pairs"] > 0 for row in result["results"][system].values())
     assert run_backtest(facts) == result
+
+
+@pytest.mark.data
+def test_ranking_scores_equal_the_evaluated_models_scores():
+    """Ranking shrinks toward the system's national rate, over every unit, as the backtest's model does."""
+    try:
+        facts = load_facts()
+    except FileNotFoundError:
+        pytest.skip("no build in data/build (run make build)")
+    weights = {"shrunk_sig_rate": 1.0, "shrunk_incident_rate": 0.5, "enforcement_rate": 0.0, "old_pipe_share": 0.5}
+    as_of = date(2026, 8, 31)
+    features = unit_features(facts, set(load_significance()), as_of)
+    keep = features.index.get_level_values(0).isin(SCORED_SYSTEMS) & (features["miles"] >= MIN_MILES).to_numpy()
+    expected = score_units(features, weights, 5)["score"][keep]
+    scored = score_as_of(facts, as_of, weights, 5)
+    assert set(scored.index) == set(expected.index)
+    assert scored["score"].sort_index().to_numpy() == pytest.approx(expected.sort_index().to_numpy())

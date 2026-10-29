@@ -91,7 +91,9 @@ def score_as_of(facts: FactSet, as_of: date, weights: dict[str, float], prior: f
     state and system (`rank`, from 1), ties by unit."""
     features = unit_features(facts, set(load_significance()), as_of)
     keep = features.index.get_level_values(0).isin(SCORED_SYSTEMS) & (features["miles"] >= MIN_MILES).to_numpy()
-    scored = score_units(features[keep], weights, prior).sort_index()  # ties by unit
+    # Every unit is scored, then the scored ones are kept: the shrinkage's national rate m comes from all units,
+    # as it does for the model the backtest evaluates.
+    scored = score_units(features, weights, prior)[keep].sort_index()  # ties by unit
     scored = scored.sort_values("score", ascending=False, kind="stable")
     scored["rank"] = scored.groupby(level=[0, 2]).cumcount() + 1
     return scored
