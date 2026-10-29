@@ -195,14 +195,49 @@ def analytics_incident(report: str, operator: int, cause: tuple[str, str], day, 
                     fire=False, explosion=False, phmsa_significant_flag=False)
 
 
-def analytics_facts(system: str = "hl"):
+ANALYTICS_CORROSION_CONTROL, ANALYTICS_DAMAGE_PREVENTION, ANALYTICS_REPORTING = (
+    "Corrosion Control", "Damage Prevention", "Reporting")  # violation categories
+# Each operator's cases opened 2019 to 2021, as (violation category, assessed penalty): 0 is an assessed penalty of
+# nothing, and None is no assessment. 19 of the penalties are above 0, from 1,000 to 19,000.
+ANALYTICS_EARLIER_CASES = {
+    101: [(ANALYTICS_CORROSION_CONTROL, penalty) for penalty in (1000, 2000, 3000)],
+    102: [(ANALYTICS_CORROSION_CONTROL, penalty) for penalty in (4000, 5000, 6000)],
+    103: [(ANALYTICS_CORROSION_CONTROL, penalty) for penalty in (7000, 8000, 0)],
+    201: [(ANALYTICS_DAMAGE_PREVENTION, penalty) for penalty in (9000, 10000, 11000)],
+    202: [(ANALYTICS_DAMAGE_PREVENTION, penalty) for penalty in (12000, 13000, 14000)],
+    203: [(ANALYTICS_DAMAGE_PREVENTION, penalty) for penalty in (15000, 16000)],
+    301: [(ANALYTICS_CORROSION_CONTROL, 17000), (ANALYTICS_CORROSION_CONTROL, 18000), (ANALYTICS_REPORTING, 19000)],
+    302: [(ANALYTICS_REPORTING, None)] * 3}
+# One later case each, opened in 2022, for six of the operators: the assessed penalty. Each alleges a Reporting
+# violation, which would change a profile if it were counted.
+ANALYTICS_LATER_CASES = {101: 50000, 102: 18000, 201: 250000, 202: 17999, 301: 0, 302: 5000}
+
+
+def analytics_case(cpf: str, operator: int, opened, category: str, penalty: float | None):
+    """An enforcement case with one alleged violation, in `category`. `penalty` is the assessed penalty."""
+    from phmsa_kg.facts.models import AllegedViolation, Case
+    from phmsa_kg.ids import case_iri, category_iri, operator_iri, violation_iri
+
+    return Case(iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(operator),
+                case_type="Notice of Probable Violation", opened=opened, assessed_penalty=penalty,
+                violations=[AllegedViolation(iri=violation_iri(cpf, "195.402"), case_iri=case_iri(cpf),
+                                             citation="195.402", section_number=None, paragraph=None,
+                                             category_iri=category_iri(category))])
+
+
+def analytics_facts(system: str = "hl", enforcement: bool = False):
     """Three operators whose six incidents are all external corrosion (101 to 103), three whose six are all excavation
     damage (201 to 203), and one with three corrosion incidents (301). Every incident is dated 2016 to 2021.
-    The sections are all in Part 195: §195.3 is referred to by each of the other four, and §195.10 by two of them."""
+    The sections are all in Part 195: §195.3 is referred to by each of the other four, and §195.10 by two of them.
+
+    With `enforcement`, the operators have cases (`ANALYTICS_EARLIER_CASES`, then `ANALYTICS_LATER_CASES`), each with
+    one alleged violation, and a new operator, 302, has three cases and no incidents. Operators 101 to 103 have
+    the same profile (corrosion; Corrosion Control), as do 201 to 203 (excavation damage; Damage Prevention), and
+    301 is near the first three."""
     from datetime import date
 
-    from phmsa_kg.facts.models import Cause, FactSet, Operator, Section
-    from phmsa_kg.ids import cause_iri, operator_iri, section_iri
+    from phmsa_kg.facts.models import Category, Cause, FactSet, Operator, Section
+    from phmsa_kg.ids import category_iri, cause_iri, operator_iri, section_iri
 
     causes = []
     for category, detail in (ANALYTICS_CORROSION, ANALYTICS_EXCAVATION):
@@ -215,8 +250,19 @@ def analytics_facts(system: str = "hl"):
                  for operator, cause in groups.items() for n in range(3 if operator == 301 else 6)]
     refers = {"195.3": [], "195.10": ["195.3"], "195.20": ["195.3", "195.10"], "195.30": ["195.3", "195.10"],
               "195.40": ["195.3"]}
+    cases = []
+    if enforcement:
+        cases = [analytics_case(f"{operator}-{n}", operator, date(2018 + n, 5, 1), category, penalty)
+                 for operator, earlier in ANALYTICS_EARLIER_CASES.items()
+                 for n, (category, penalty) in enumerate(earlier, start=1)]
+        cases += [analytics_case(f"{operator}-later", operator, date(2022, 3, 1), ANALYTICS_REPORTING, penalty)
+                  for operator, penalty in ANALYTICS_LATER_CASES.items()]
     return FactSet(
-        operators=[Operator(iri=operator_iri(o), operator_id=o, name=f"OPERATOR {o}") for o in groups],
-        causes=causes, incidents=incidents,
+        operators=[Operator(iri=operator_iri(o), operator_id=o, name=f"OPERATOR {o}")
+                   for o in [*groups, *([302] if enforcement else [])]],
+        causes=causes, incidents=incidents, cases=cases,
+        categories=[Category(iri=category_iri(name), label=name) for name in
+                    (ANALYTICS_CORROSION_CONTROL, ANALYTICS_DAMAGE_PREVENTION, ANALYTICS_REPORTING)
+                    if enforcement],
         sections=[Section(iri=section_iri(number), number=number, part=195, title=f"Section {number}",
                           refers_to=targets) for number, targets in refers.items()])

@@ -28,12 +28,13 @@ down:
 build:
 	.venv/bin/phmsa-kg build --all
 
-demo-db:  # restore the demo database after the Neo4j tests clear it: the build, the backtest, the saved ranking and communities
+demo-db:  # restore the demo database after the Neo4j tests clear it: the build, the backtest, the saved ranking, communities and look-alikes
 	.venv/bin/phmsa-kg build --all
 	.venv/bin/phmsa-kg backtest
 	.venv/bin/phmsa-kg rank --state TX --system hl --save
 	.venv/bin/phmsa-kg communities --system hl --save
 	.venv/bin/phmsa-kg communities --system gt --save
+	.venv/bin/phmsa-kg lookalikes --save
 
 slice:
 	.venv/bin/phmsa-kg slice

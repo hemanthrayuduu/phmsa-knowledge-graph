@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from datetime import date
 
+from phmsa_kg.analytics.graph import similarities
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.ids import community_iri, operator_iri
 from phmsa_kg.ingest.mileage import BUCKET_NAMES
@@ -191,4 +192,25 @@ def save_communities(driver, communities: list[dict], system: str, as_of: date) 
     with driver.session() as session:
         session.run("CREATE CONSTRAINT community_iri IF NOT EXISTS "
                     "FOR (n:Community) REQUIRE n.iri IS UNIQUE").consume()
+        return session.execute_write(replace)
+
+
+def save_similarities(driver, as_of: date, k: int = 5) -> int:
+    """Replace the saved look-alikes as of `as_of`: from each operator with a profile, a (:Operator)-[:SIMILAR_TO]->
+    (:Operator) link to each of its `k` most similar operators, carrying the `score` (cosine similarity, 0 to 1), the
+    `as_of` date and the `rank` (1 is the most similar). The delete and the writes are one transaction. Returns the
+    number of links written."""
+    rows = [{"from": operator_iri(operator_id), "to": operator_iri(neighbour["operator_id"]),
+             "score": neighbour["similarity"], "rank": rank}
+            for operator_id, neighbours in similarities(driver, as_of, k).items()
+            for rank, neighbour in enumerate(neighbours, start=1)]
+
+    def replace(tx) -> int:
+        tx.run("MATCH (:Operator)-[r:SIMILAR_TO {as_of: $as_of}]->(:Operator) DELETE r", as_of=as_of).consume()
+        return tx.run(
+            "UNWIND $rows AS row MATCH (a:Operator {iri: row.`from`}) MATCH (b:Operator {iri: row.to}) "
+            "CREATE (a)-[:SIMILAR_TO {score: row.score, as_of: $as_of, rank: row.rank}]->(b) RETURN count(*) AS links",
+            rows=rows, as_of=as_of).single()["links"]
+
+    with driver.session() as session:
         return session.execute_write(replace)

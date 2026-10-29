@@ -8,6 +8,10 @@ state and system, and `--save` keeps every ranking in Neo4j.
 communities in Neo4j), and `phmsa-kg central-rules` ranks the rule sections by how central they are in the rules'
 cross-references.
 
+`phmsa-kg lookalikes --operator 11169` finds the companies most like one company, and `lookalikes --penalized` the
+companies that look like those that later received large penalties, and how often they were penalized too (CQ6;
+`lookalikes --save` keeps every company's look-alikes in Neo4j).
+
 `phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
 the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
 
@@ -27,14 +31,24 @@ import neo4j
 
 from phmsa_kg import config
 from phmsa_kg.analytics.backtest import BACKTEST_FILE, REPORT_FILE, read_model, render_report, run_backtest
-from phmsa_kg.analytics.graph import AS_OF_LATEST, MIN_INCIDENTS, central_rules, operator_communities
+from phmsa_kg.analytics.graph import (
+    AS_OF_LATEST,
+    AS_OF_PENALTIES,
+    MIN_CASES,
+    MIN_INCIDENTS,
+    PENALTY_PERCENTILE,
+    central_rules,
+    operator_communities,
+    penalty_lookalikes,
+    similar_operators,
+)
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
 from phmsa_kg.analytics.rates import decade_coverage
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
 from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
-from phmsa_kg.load.neo4j_loader import save_assessments, save_communities
+from phmsa_kg.load.neo4j_loader import save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
@@ -251,6 +265,57 @@ def central_rules_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def lookalike_names(lookalikes: list[dict]) -> str:
+    return "; ".join(f"{row['name']} ({row['operator_id']}) {row['similarity']:.3f}" for row in lookalikes)
+
+
+def lookalikes_command(args: argparse.Namespace) -> int:
+    """Print the companies most like one company, or the check on the look-alikes of companies that later received
+    large penalties; with --save, keep every company's look-alikes in Neo4j."""
+    as_of = args.as_of or (AS_OF_PENALTIES if args.penalized else AS_OF_LATEST)
+    uri, user, password = config.neo4j_settings()
+    try:
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if args.save:
+                saved = save_similarities(driver, as_of, args.k)
+            elif args.penalized:
+                result = penalty_lookalikes(driver, as_of, args.k)
+            else:
+                found = similar_operators(driver, args.operator, args.k, as_of)
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
+              file=sys.stderr)
+        return 1
+    basis = f"incidents and cases up to {as_of}, companies with at least {MIN_INCIDENTS} incidents or {MIN_CASES} cases"
+    if args.save:
+        print(f"Saved {saved:,} look-alike links, each company's {args.k} most similar, to Neo4j (as of {as_of})")
+        return 0
+    if args.operator is not None:
+        print(f"CQ6: which companies look most like operator {args.operator}?  [{basis}]")
+        if not found:
+            print(f"Operator {args.operator} has no profile up to {as_of}: it has fewer than {MIN_INCIDENTS} incidents "
+                  f"and {MIN_CASES} cases, or is not in the graph. Is Neo4j loaded? Run make build.")
+            return 0
+        print_table([{"rank": rank, "operator_id": row["operator_id"], "name": row["name"],
+                      "similarity": f"{row['similarity']:.3f}"} for rank, row in enumerate(found, start=1)])
+        return 0
+    print(f"CQ6: which companies look like those that later received large penalties?  [{basis}]")
+    if result["threshold"] is None or not result["embedded"]:
+        print(f"No penalty was assessed up to {as_of}, or no company has a profile: is Neo4j loaded? Run make build.")
+        return 0
+    print(f"A large penalty is an assessed penalty of at least ${result['threshold']:,.0f}, the "
+          f"{round(PENALTY_PERCENTILE * 100)}th percentile of those assessed in cases opened up to {as_of}.")
+    print(f"{len(result['targets'])} of {result['embedded']} companies were assessed one in a case opened later. "
+          f"Their {args.k} most similar companies that weren't:")
+    for target in result["targets"]:
+        print(f"\n{target['name']} ({target['operator_id']})\n  " + lookalike_names(target["lookalikes"]))
+    if result["hit_rate"] is None:
+        print(f"\nNo company was assessed a large penalty after {as_of}, so there are no look-alikes to check.")
+        return 0
+    print(f"\nlook-alikes later penalized: {result['hit_rate']:.0%} against {result['base_rate']:.0%} of all companies")
+    return 0
+
+
 def brief_command(args: argparse.Namespace) -> int:
     """Have the agent write a brief for a state and system, print it, and save it with its ledger."""
     try:
@@ -318,6 +383,17 @@ def main(argv: list[str] | None = None) -> int:
     centrality = commands.add_parser("central-rules", help="rank the rule sections by how central they are")
     centrality.add_argument("--part", type=int, choices=[192, 195], help="only this part (default: both)")
     centrality.add_argument("-k", type=int, default=10, help="how many sections to print (default: 10)")
+    similar = commands.add_parser("lookalikes", help="find the companies most like one another, or like those that "
+                                                     "later received large penalties (CQ6)")
+    what = similar.add_mutually_exclusive_group(required=True)
+    what.add_argument("--operator", type=int, help="the operator ID to find the most similar companies to")
+    what.add_argument("--penalized", action="store_true",
+                      help="the check: how often the look-alikes of companies that later received large penalties "
+                           "were penalized too")
+    what.add_argument("--save", action="store_true", help="save every company's look-alikes to Neo4j (SIMILAR_TO)")
+    similar.add_argument("--as-of", type=date.fromisoformat,
+                         help="use what was dated up to this day (default: 2026-08-31, or 2021-12-31 for --penalized)")
+    similar.add_argument("-k", type=int, default=5, help="look-alikes for each company (default: 5)")
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -353,6 +429,8 @@ def main(argv: list[str] | None = None) -> int:
         return communities_command(args)
     if args.command == "central-rules":
         return central_rules_command(args)
+    if args.command == "lookalikes":
+        return lookalikes_command(args)
     if args.command == "brief":
         return brief_command(args)
 

@@ -2,16 +2,17 @@ from datetime import date
 
 import pytest
 import yaml
-from conftest import ANALYTICS_EXCAVATION, analytics_facts, analytics_incident
+from conftest import ANALYTICS_EXCAVATION, analytics_case, analytics_facts, analytics_incident
 
 from phmsa_kg import config
-from phmsa_kg.analytics.graph import central_rules, operator_communities
-from phmsa_kg.facts.models import AllegedViolation, Case
-from phmsa_kg.ids import case_iri, operator_iri, violation_iri
-from phmsa_kg.load.neo4j_loader import load, save_communities, to_rows
+from phmsa_kg.analytics.graph import central_rules, operator_communities, penalty_lookalikes, similar_operators
+from phmsa_kg.facts.models import AllegedViolation, Case, Category, Operator
+from phmsa_kg.ids import case_iri, category_iri, operator_iri, violation_iri
+from phmsa_kg.load.neo4j_loader import load, save_communities, save_similarities, to_rows
 
 MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
 AS_OF = date(2022, 12, 31)  # after every incident in the builder's data
+LOOKALIKE_AS_OF = date(2021, 12, 31)  # after every incident and earlier case in the builder's data, before the later
 
 
 def load_facts_into(driver, facts) -> None:
@@ -90,3 +91,108 @@ def test_save_communities_replaces(neo4j_driver):
     assert (first["system"], first["size"], first["top_causes"], first["top_shares"]) == (
         "hl", 3, ["CORROSION FAILURE"], [1.0])
     assert first["as_of"].to_native() == AS_OF
+
+    # A different set for the same system and date replaces the first: one community fewer, 201 moved into the first.
+    other_date = date(2021, 12, 31)
+    assert save_communities(neo4j_driver, communities, "gt", AS_OF) == 6
+    assert save_communities(neo4j_driver, communities, "hl", other_date) == 6
+    merged = [{"community": 1, "size": 4, "members": [101, 102, 103, 201],
+               "top_causes": [{"cause": "CORROSION FAILURE", "share": 0.75}]}]
+    assert save_communities(neo4j_driver, merged, "hl", AS_OF) == 4
+    with neo4j_driver.session() as session:
+        def communities_of(system: str, as_of: date) -> list[str]:
+            return [row["iri"] for row in session.run(
+                "MATCH (c:Community {system: $system, as_of: $as_of}) RETURN c.iri AS iri ORDER BY iri",
+                system=system, as_of=as_of)]
+
+        def links_of(system: str, as_of: date) -> int:
+            return session.run("MATCH (:Operator)-[r:IN_COMMUNITY]->(:Community {system: $system, as_of: $as_of}) "
+                               "RETURN count(r) AS c", system=system, as_of=as_of).single()["c"]
+
+        moved = [row["iri"] for row in session.run(
+            "MATCH (:Operator {operator_id: 201})-[:IN_COMMUNITY]->(c:Community {system: 'hl', as_of: $as_of}) "
+            "RETURN c.iri AS iri", as_of=AS_OF)]
+        assert communities_of("hl", AS_OF) == [f"{config.ID}community/hl/{AS_OF}/1"]  # the second one is gone
+        assert links_of("hl", AS_OF) == 4 and moved == [f"{config.ID}community/hl/{AS_OF}/1"]
+        for system, as_of in (("gt", AS_OF), ("hl", other_date)):  # the other system and the other date are untouched
+            assert len(communities_of(system, as_of)) == 2 and links_of(system, as_of) == 6
+
+
+@pytest.mark.neo4j
+def test_identical_profiles_are_each_others_top_lookalike(neo4j_driver):
+    load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
+    for group in ([101, 102, 103], [201, 202, 203]):
+        for operator in group:
+            found = similar_operators(neo4j_driver, operator, k=2, as_of=LOOKALIKE_AS_OF)
+            assert {row["operator_id"] for row in found} == set(group) - {operator}
+            assert [row["similarity"] for row in found] == pytest.approx([1.0, 1.0])
+            assert found == sorted(found, key=lambda row: (-row["similarity"], row["operator_id"]))
+            assert all(row["name"] == f"OPERATOR {row['operator_id']}" for row in found)
+    assert similar_operators(neo4j_driver, 999, as_of=LOOKALIKE_AS_OF) == []  # an operator that isn't there
+
+
+@pytest.mark.neo4j
+def test_lookalikes_ignore_the_future(neo4j_driver):
+    facts = analytics_facts(enforcement=True)
+    load_facts_into(neo4j_driver, facts)
+
+    def profiles() -> tuple:
+        result = penalty_lookalikes(neo4j_driver, LOOKALIKE_AS_OF, k=2)
+        return result["threshold"], result["embedded"], {
+            operator: similar_operators(neo4j_driver, operator, k=3, as_of=LOOKALIKE_AS_OF)
+            for operator in (101, 103, 201, 301, 302, 401)}
+
+    before = profiles()
+    assert before[2][401] == []
+    facts.operators.append(Operator(iri=operator_iri(401), operator_id=401, name="OPERATOR 401"))
+    facts.categories.append(Category(iri=category_iri("Welding"), label="Welding"))
+    facts.cases += [analytics_case(f"{operator}-future-{n}", operator, date(2023, n, 1), "Welding", penalty)
+                    for operator, penalty in ((103, 5_000_000.0), (401, 100.0)) for n in (1, 2, 3)]
+    facts.incidents += [analytics_incident(f"F{n}", 101, ANALYTICS_EXCAVATION, date(2023, 6, 1 + n)) for n in range(6)]
+    load_facts_into(neo4j_driver, facts)
+    assert profiles() == before  # 401 has three cases but all later; 103's later cases are far above the threshold
+
+
+@pytest.mark.neo4j
+def test_penalty_lookalikes_exclude_targets(neo4j_driver):
+    load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
+    result = penalty_lookalikes(neo4j_driver, LOOKALIKE_AS_OF, k=2)
+    # 19 penalties above 0 were assessed up to then (1,000 to 19,000; a 0 and three blanks don't count): the 90th
+    # percentile is the 18th, 18,000. Of the cases opened later, 101 (50,000), 102 (exactly 18,000) and 201 (250,000)
+    # meet it; 202 (17,999) does not. Eight operators are profiled: 101 to 103, 201 to 203, and 301 and 302 (three
+    # cases each, and 301 has three incidents).
+    assert (result["as_of"], result["threshold"], result["embedded"]) == (LOOKALIKE_AS_OF, 18000, 8)
+    targets = {target["operator_id"]: target for target in result["targets"]}
+    assert list(targets) == [101, 102, 201] and targets[101]["name"] == "OPERATOR 101"
+    ids = {operator: [row["operator_id"] for row in target["lookalikes"]] for operator, target in targets.items()}
+    # 101 and 102 are each other's twin, but both are targets: they go on to 103 and the near 301
+    assert ids[101] == [103, 301] and ids[102] == [103, 301] and set(ids[201]) == {202, 203}
+    # Four distinct look-alikes (103, 301, 202, 203): only 202 was assessed a penalty later (17,999). Of the five
+    # operators that aren't targets (those and 302), 202 and 302 (5,000) were; 301's later case assessed nothing.
+    assert result["hit_rate"] == 1 / 4 and result["base_rate"] == 2 / 5
+
+
+@pytest.mark.neo4j
+def test_save_similarities_replaces(neo4j_driver):
+    load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
+    assert save_similarities(neo4j_driver, LOOKALIKE_AS_OF, k=2) == 16  # eight operators, two look-alikes each
+    assert save_similarities(neo4j_driver, AS_OF, k=2) == 16
+    with neo4j_driver.session() as session:  # 302 loses its cases, so it has no profile at either date
+        session.run("MATCH (c:EnforcementCase)-[:AGAINST]->(:Operator {operator_id: 302}) DETACH DELETE c").consume()
+    assert save_similarities(neo4j_driver, LOOKALIKE_AS_OF, k=2) == 14
+
+    def saved(as_of: date) -> list[dict]:
+        with neo4j_driver.session() as session:
+            return session.run("MATCH (a:Operator)-[r:SIMILAR_TO {as_of: $as_of}]->(b:Operator) RETURN "
+                               "a.operator_id AS operator_id, b.operator_id AS neighbour, r.rank AS rank, "
+                               "r.score AS score ORDER BY operator_id, rank", as_of=as_of).data()
+
+    replaced = saved(LOOKALIKE_AS_OF)
+    assert len(replaced) == 14 and 302 not in {link[end] for link in replaced for end in ("operator_id", "neighbour")}
+    for operator in {link["operator_id"] for link in replaced}:  # what is saved is what the function finds
+        assert [(link["neighbour"], link["score"]) for link in replaced if link["operator_id"] == operator] == [
+            (row["operator_id"], row["similarity"])
+            for row in similar_operators(neo4j_driver, operator, k=2, as_of=LOOKALIKE_AS_OF)]
+    assert {link["rank"] for link in replaced} == {1, 2}
+    untouched = saved(AS_OF)  # the other date still has its 16 links, 302's among them
+    assert len(untouched) == 16 and 302 in {link["operator_id"] for link in untouched}
