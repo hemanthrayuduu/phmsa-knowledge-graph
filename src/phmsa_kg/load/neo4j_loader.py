@@ -62,7 +62,8 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
             "line_pipe": i.line_pipe, "fatalities": i.fatalities, "injuries": i.injuries, "cost_1984": i.cost_1984,
             "barrels": i.barrels, "hvl": i.hvl, "fire": i.fire, "explosion": i.explosion,
             "phmsa_significant_flag": i.phmsa_significant_flag, "significant": bool(reasons),
-            "significance_reasons": reasons,
+            "significance_reasons": reasons, "gathering_type": i.gathering_type, "offshore": i.offshore,
+            "installation_year": i.installation_year, "material": i.material,
         })
         link("reportedBy", i.iri, i.operator_iri)
         link("hasCause", i.iri, i.cause_iri)

@@ -24,8 +24,11 @@ SLICE_OPERATORS: tuple[int, ...] = (11169, 30829, 1845, 12470)
 BUILD_SOURCES: tuple[str, ...] = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr",
                                  "ecfr-versions")
 
-INCIDENT_FILE = RAW_DIR / "PHMSA_Pipeline_Safety_Flagged_Incidents" / "hl2010toPresent.xlsx"
-INCIDENT_SHEET = "hl2010toPresent"
+_INCIDENT_DIR = RAW_DIR / "PHMSA_Pipeline_Safety_Flagged_Incidents"
+INCIDENT_FILES: dict[str, tuple[Path, str]] = {  # file key: (workbook, sheet). The key is the `hl` or `gt` in incident IRIs.
+    "hl": (_INCIDENT_DIR / "hl2010toPresent.xlsx", "hl2010toPresent"),
+    "gt": (_INCIDENT_DIR / "gtggungs2010toPresent.xlsx", "gtggungs2010toPresent"),
+}
 ENFORCEMENT_FILE = RAW_DIR / "PHMSA Pipeline Enforcement Raw Data.txt"
 ANNUAL_HL_DIR = RAW_DIR / "annual_hazardous_liquid_2010_present"
 ECFR_DIR = RAW_DIR / "ecfr_title49_parts_192_195_2026-10-01"

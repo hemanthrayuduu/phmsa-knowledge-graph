@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import pandas as pd
 import pytest
 
 from phmsa_kg import config
@@ -44,7 +47,7 @@ def tiny_facts():
     detail = cause_iri("MATERIAL FAILURE OF PIPE OR WELD", "ENVIRONMENTAL CRACKING-RELATED")
 
     def incident(report: str, day: date, state: str, cost: float, barrels: float, flag: bool) -> Incident:
-        return Incident(iri=incident_iri("hl", report), system="hl", report_number=report,
+        return Incident(iri=incident_iri("hl", report), file="hl", system="hl", report_number=report,
                         operator_iri=operator_iri(11169), date=day, state=state, line_pipe=True, cause_iri=detail,
                         fatalities=0, injuries=0, cost_1984=cost, barrels=barrels, hvl=False, fire=False,
                         explosion=False, phmsa_significant_flag=flag)
@@ -56,3 +59,33 @@ def tiny_facts():
         incidents=[incident("20100181", date(2010, 7, 25), "MI", 459905574.85, 20082.0, True),
                    incident("20990001", date(2020, 1, 1), "TX", 1000.0, 1.0, False)],
     )
+
+
+def write_incident_sheet(directory: Path, sheet: str, rows: list[dict]) -> Path:
+    """An incident workbook with one sheet. Every row must carry the same columns (use `hl_row` or `gas_row`)."""
+    path = Path(directory) / f"{sheet}.xlsx"
+    pd.DataFrame(rows, columns=list(rows[0])).to_excel(path, sheet_name=sheet, index=False)
+    return path
+
+
+def _incident_row(file: str, report: str, defaults: dict, cells: dict) -> dict:
+    """Every column the reader needs plus the 12 contact columns, blank unless set."""
+    from phmsa_kg.ingest.incidents import CONTACT_COLUMNS, incident_columns
+
+    base = {column: "" for column in [*incident_columns(file), *CONTACT_COLUMNS]}
+    return base | {
+        "OPERATOR_ID": "1", "NAME": "A CO", "LOCAL_DATETIME": "2020-01-02 03:04:05", "ONSHORE_STATE_ABBREVIATION": "TX",
+        "SYSTEM_PART_INVOLVED": "ONSHORE PIPELINE, INCLUDING VALVE SITES", "CAUSE": "CORROSION FAILURE",
+        "CAUSE_DETAILS": "INTERNAL CORROSION", "FATAL": "0", "INJURE": "0", "IGNITE_IND": "NO", "EXPLODE_IND": "NO",
+        "SIGNIFICANT": "NO", "ON_OFF_SHORE": "ONSHORE", "INSTALLATION_YEAR": "1990", "MATERIAL_INVOLVED": "CARBON STEEL",
+    } | defaults | {"REPORT_NUMBER": report} | cells
+
+
+def hl_row(report: str, **cells) -> dict:
+    return _incident_row("hl", report, {"UNINTENTIONAL_RELEASE_BBLS": "10", "COMMODITY_RELEASED_TYPE": "CRUDE OIL"},
+                         cells)
+
+
+def gas_row(report: str, **cells) -> dict:
+    return _incident_row("gt", report, {"SYSTEM_TYPE": "GT (Gas Transmission)", "PIPELINE_FUNCTION": "TRANSMISSION SYSTEM",
+                                        "COMMODITY_RELEASED_TYPE": "NATURAL GAS"}, cells)

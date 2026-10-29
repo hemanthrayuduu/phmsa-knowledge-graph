@@ -13,7 +13,7 @@ import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
-from phmsa_kg.facts.models import FactSet, Operator
+from phmsa_kg.facts.models import Cause, FactSet, Incident, Operator
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
@@ -39,7 +39,19 @@ def _input(raw_dir: Path, default: Path) -> Path:
 def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] | None = None) -> FactSet:
     """Read every source for the operators. Rows a reader can't use are listed in `quarantine`."""
     operators = list(operators)
-    incidents, ops, causes = read_incidents(_input(raw_dir, config.INCIDENT_FILE), operators, quarantine)
+    incidents: list[Incident] = []
+    by_iri: dict[str, Operator] = {}
+    cause_by_iri: dict[str, Cause] = {}
+    for file in ("hl", "gt"):
+        found, found_ops, found_causes = read_incidents(_input(raw_dir, config.INCIDENT_FILES[file][0]), file,
+                                                        operators, quarantine)
+        incidents += found
+        for op in found_ops:  # an operator in both files keeps the first name found
+            by_iri.setdefault(op.iri, op)
+        for cause in found_causes:
+            cause_by_iri.setdefault(cause.iri, cause)
+    ops = sorted(by_iri.values(), key=lambda o: o.operator_id)
+    causes = list(cause_by_iri.values())
     cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents},
                                    quarantine)
     mileage = read_decade_mileage(_input(raw_dir, config.ANNUAL_HL_DIR), operators, quarantine=quarantine)

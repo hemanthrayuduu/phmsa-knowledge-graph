@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -30,7 +31,8 @@ class Category(BaseModel):
 
 class Incident(BaseModel):
     iri: str
-    system: str
+    file: Literal["hl", "gt"]  # the PHMSA file it came from: the `hl` or `gt` in its IRI
+    system: Literal["hl", "gt", "gg", "ungs"]
     report_number: str
     operator_iri: str
     date: date
@@ -40,11 +42,16 @@ class Incident(BaseModel):
     fatalities: int
     injuries: int
     cost_1984: float
-    barrels: float
+    barrels: float | None  # None for gas: the gas file has no barrels
     hvl: bool
     fire: bool
     explosion: bool
     phmsa_significant_flag: bool  # PHMSA's own label: an answer key, never an input
+    gathering_type: Literal["a", "b", "c", "offshore"] | None = None
+    offshore: bool = False
+    material: str | None = None
+    installation_year: int | None = None
+    mileage_unit_iri: str | None = None
 
 
 class AllegedViolation(BaseModel):

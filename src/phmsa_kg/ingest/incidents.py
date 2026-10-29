@@ -1,22 +1,47 @@
-"""Hazardous liquid incidents from PHMSA's flagged incident file."""
+"""Hazardous liquid and gas incidents from PHMSA's flagged incident files."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 
-from phmsa_kg.config import INCIDENT_SHEET
+from phmsa_kg import config
 from phmsa_kg.facts.models import Cause, Incident, Operator
 from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
 
 COLUMNS = [
     "REPORT_NUMBER", "OPERATOR_ID", "NAME", "LOCAL_DATETIME", "ONSHORE_STATE_ABBREVIATION", "SYSTEM_PART_INVOLVED",
-    "CAUSE", "CAUSE_DETAILS", "FATAL", "INJURE", "TOTAL_COST_IN84", "UNINTENTIONAL_RELEASE_BBLS",
-    "INTENTIONAL_RELEASE_BBLS", "IGNITE_IND", "EXPLODE_IND", "COMMODITY_RELEASED_TYPE", "SIGNIFICANT",
-]  # the NARRATIVE column is deliberately never read in this slice
+    "CAUSE", "CAUSE_DETAILS", "FATAL", "INJURE", "TOTAL_COST_IN84", "IGNITE_IND", "EXPLODE_IND",
+    "COMMODITY_RELEASED_TYPE", "SIGNIFICANT", "ON_OFF_SHORE", "INSTALLATION_YEAR", "MATERIAL_INVOLVED",
+]  # in both files; the NARRATIVE column is deliberately never read
+LIQUID_COLUMNS = ["UNINTENTIONAL_RELEASE_BBLS", "INTENTIONAL_RELEASE_BBLS"]  # the gas file has no barrels
+GAS_COLUMNS = ["SYSTEM_TYPE", "PIPELINE_FUNCTION"]
+CONTACT_COLUMNS = [
+    "PREPARER_EMAIL", "PREPARER_FAX", "PREPARER_NAME", "PREPARER_TELEPHONE", "PREPARER_TITLE", "LOCAL_CONTACT_EMAIL",
+    "LOCAL_CONTACT_NAME", "LOCAL_CONTACT_TELEPHONE", "AUTHORIZER_EMAIL", "AUTHORIZER_NAME", "AUTHORIZER_TELEPHONE",
+    "AUTHORIZER_TITLE",
+]  # people's details: never copied into the facts, and a value in any of them stops the build
+_GAS_SYSTEMS: tuple[tuple[str, Literal["gt", "gg", "ungs"]], ...] = (("GT", "gt"), ("GG", "gg"), ("UNGS", "ungs"))
+_GATHERING_TYPES: dict[str, Literal["a", "b", "c", "offshore"]] = {  # PIPELINE_FUNCTION values
+    "TYPE A GATHERING": "a", "TYPE B GATHERING": "b", "TYPE C GATHERING": "c", "OFFSHORE GATHERING": "offshore"}
+
+
+class ContactDetailsPresent(Exception):
+    """A contact column holds a value, so the build stops until that data is dealt with."""
+
+    def __init__(self, columns: list[str]):
+        super().__init__(f"contact details found in {', '.join(columns)}")
+        self.columns = columns
+
+
+def incident_columns(file: Literal["hl", "gt"]) -> list[str]:
+    """The columns the reader uses from a file, the contact columns aside."""
+    return COLUMNS + (LIQUID_COLUMNS if file == "hl" else GAS_COLUMNS)
 
 
 def _text(value) -> str | None:
@@ -43,13 +68,33 @@ def total_barrels(unintentional: str | None, intentional: str | None) -> float:
     return _number(unintentional) + _number(intentional)
 
 
-def read_incidents(path: Path, operator_ids: Iterable[int],
+def _gas_system(value: str | None) -> Literal["gt", "gg", "ungs"]:
+    """`GT (Gas Transmission)` gives gt, `GG (Gas Gathering)` gg and `UNGS (Underground ...)` ungs."""
+    text = (_text(value) or "").upper()
+    for prefix, system in _GAS_SYSTEMS:
+        if text.startswith(prefix):
+            return system
+    raise ValueError(f"unknown SYSTEM_TYPE {value!r}")
+
+
+def _installation_year(value: str | None) -> int | None:
+    text = _text(value)
+    return int(text) if text is not None and re.fullmatch(r"\d{4}", text) else None
+
+
+def read_incidents(path: Path, file: Literal["hl", "gt"], operator_ids: Iterable[int] | None = None,
                    quarantine: list[str] | None = None) -> tuple[list[Incident], list[Operator], list[Cause]]:
-    """Read the operators' incidents. A row missing its date or cause, or with an unreadable number, is set
-    aside with a reason in `quarantine` instead of stopping the build."""
-    wanted = {int(o) for o in operator_ids}
-    df = pd.read_excel(path, sheet_name=INCIDENT_SHEET, dtype=str, usecols=COLUMNS)
-    df = df[pd.to_numeric(df.OPERATOR_ID, errors="coerce").isin(wanted)]
+    """Read a file's incidents for the operators (`None` means every operator). A row missing its date or cause,
+    or with an unreadable number, is set aside with a reason in `quarantine` instead of stopping the build.
+    Raises `ContactDetailsPresent`, before any row is read, when a contact column holds a value."""
+    df = pd.read_excel(path, sheet_name=config.INCIDENT_FILES[file][1], dtype=str,
+                       usecols=incident_columns(file) + CONTACT_COLUMNS)
+    filled = [column for column in CONTACT_COLUMNS if df[column].map(_text).notna().any()]
+    if filled:
+        raise ContactDetailsPresent(filled)
+    if operator_ids is not None:
+        wanted = {int(o) for o in operator_ids}
+        df = df[pd.to_numeric(df.OPERATOR_ID, errors="coerce").isin(wanted)]
 
     incidents: list[Incident] = []
     causes: dict[str, Cause] = {}
@@ -61,11 +106,15 @@ def read_incidents(path: Path, operator_ids: Iterable[int],
                 raise ValueError("blank LOCAL_DATETIME")
             if category is None:
                 raise ValueError("blank CAUSE")
+            if _text(row.OPERATOR_ID) is None:
+                raise ValueError("blank OPERATOR_ID")
             when = datetime.strptime(when_text, "%Y-%m-%d %H:%M:%S")
             op = int(float(row.OPERATOR_ID))
+            liquid = file == "hl"
             incident = Incident(
-                iri=incident_iri("hl", row.REPORT_NUMBER),
-                system="hl",
+                iri=incident_iri(file, row.REPORT_NUMBER),
+                file=file,
+                system="hl" if liquid else _gas_system(row.SYSTEM_TYPE),
                 report_number=row.REPORT_NUMBER,
                 operator_iri=operator_iri(op),
                 date=when.date(),
@@ -75,15 +124,19 @@ def read_incidents(path: Path, operator_ids: Iterable[int],
                 fatalities=int(_number(row.FATAL)),
                 injuries=int(_number(row.INJURE)),
                 cost_1984=_number(row.TOTAL_COST_IN84),
-                barrels=total_barrels(row.UNINTENTIONAL_RELEASE_BBLS, row.INTENTIONAL_RELEASE_BBLS),
+                barrels=total_barrels(row.UNINTENTIONAL_RELEASE_BBLS, row.INTENTIONAL_RELEASE_BBLS) if liquid else None,
                 hvl=is_hvl(row.COMMODITY_RELEASED_TYPE),
                 fire=_yes(row.IGNITE_IND),
                 explosion=_yes(row.EXPLODE_IND),
                 phmsa_significant_flag=_yes(row.SIGNIFICANT),
+                gathering_type=None if liquid else _GATHERING_TYPES.get((_text(row.PIPELINE_FUNCTION) or "").upper()),
+                offshore=(_text(row.ON_OFF_SHORE) or "").upper() == "OFFSHORE",
+                material=_text(row.MATERIAL_INVOLVED),
+                installation_year=_installation_year(row.INSTALLATION_YEAR),
             )
         except ValueError as problem:
             if quarantine is not None:
-                quarantine.append(f"incident hl/{row.REPORT_NUMBER}: {problem}")
+                quarantine.append(f"incident {file}/{row.REPORT_NUMBER}: {problem}")
             continue
         causes.setdefault(cause_iri(category), Cause(iri=cause_iri(category), label=category))
         if detail:

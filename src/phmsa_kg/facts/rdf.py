@@ -60,9 +60,16 @@ def to_graph(facts: FactSet) -> Graph:
     for i in facts.incidents:
         s = URIRef(i.iri)
         g.add((s, RDF.type, KG.Incident))
-        g.add((s, RDF.type, KG.HazardousLiquidIncident))
-        g.add((s, RDFS.label, Literal(f"Incident {i.system}/{i.report_number}")))
+        g.add((s, RDF.type, KG.HazardousLiquidIncident if i.file == "hl" else KG.GasIncident))
+        g.add((s, RDFS.label, Literal(f"Incident {i.file}/{i.report_number}")))
         g.add((s, KG.system, Literal(i.system)))
+        if i.gathering_type:
+            g.add((s, KG.gatheringType, Literal(i.gathering_type)))
+        g.add((s, KG.offshore, Literal(i.offshore)))
+        if i.installation_year is not None:
+            g.add((s, KG.installationYear, Literal(i.installation_year, datatype=XSD.integer)))
+        if i.material:
+            g.add((s, KG.pipeMaterial, Literal(i.material)))
         g.add((s, KG.reportedBy, URIRef(i.operator_iri)))
         g.add((s, KG.date, Literal(i.date, datatype=XSD.date)))
         if i.state:
@@ -72,7 +79,8 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.fatalities, Literal(i.fatalities, datatype=XSD.integer)))
         g.add((s, KG.injuries, Literal(i.injuries, datatype=XSD.integer)))
         g.add((s, KG.costIn1984Dollars, _decimal(i.cost_1984)))
-        g.add((s, KG.barrelsReleased, _decimal(i.barrels)))
+        if i.barrels is not None:
+            g.add((s, KG.barrelsReleased, _decimal(i.barrels)))
         g.add((s, KG.highlyVolatileLiquid, Literal(i.hvl)))
         g.add((s, KG.fire, Literal(i.fire)))
         g.add((s, KG.explosion, Literal(i.explosion)))

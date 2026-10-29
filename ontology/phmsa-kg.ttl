@@ -27,6 +27,11 @@ kg:HazardousLiquidIncident a owl:Class ;
     rdfs:label "Hazardous liquid incident"@en ;
     rdfs:comment "An incident on a hazardous liquid pipeline, reported on PHMSA form F7000-1."@en .
 
+kg:GasIncident a owl:Class ;
+    rdfs:subClassOf kg:Incident ;
+    rdfs:label "Gas incident"@en ;
+    rdfs:comment "An incident on a gas transmission, gas gathering or underground natural gas storage system."@en .
+
 kg:EnforcementCase a owl:Class ;
     rdfs:label "Enforcement case"@en ;
     rdfs:comment "A PHMSA enforcement action against an operator, identified by its CPF number."@en .
@@ -86,7 +91,7 @@ kg:forOperator a owl:ObjectProperty ;
 kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
 kg:opened a owl:DatatypeProperty ; rdfs:label "opened"@en ; rdfs:comment "The date the case was opened."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:date .
 kg:state a owl:DatatypeProperty ; rdfs:label "state"@en ; rdfs:comment "Two-letter state code (OCS for federal offshore waters)."@en ; rdfs:range xsd:string .
-kg:system a owl:DatatypeProperty ; rdfs:label "system"@en ; rdfs:comment "hl (hazardous liquid), gt (gas transmission) or gg-* (gas gathering by type)."@en ; rdfs:range xsd:string .
+kg:system a owl:DatatypeProperty ; rdfs:label "system"@en ; rdfs:comment "For an incident: hl (hazardous liquid), gt (gas transmission), gg (gas gathering) or ungs (underground natural gas storage). For mileage: the system and, for gathering, its type."@en ; rdfs:range xsd:string .
 kg:caseType a owl:DatatypeProperty ; rdfs:label "case type"@en ; rdfs:comment "PHMSA's case type, for example Notice of Probable Violation."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .
 kg:citationAsWritten a owl:DatatypeProperty ; rdfs:label "citation as written"@en ; rdfs:comment "The cited rule exactly as PHMSA's data writes it."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
 kg:paragraph a owl:DatatypeProperty ; rdfs:label "paragraph"@en ; rdfs:comment "The paragraph of the cited section, for example (h)(2)."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
@@ -97,6 +102,10 @@ kg:subpartTitle a owl:DatatypeProperty ; rdfs:label "subpart title"@en ; rdfs:co
 kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a section the graph knows only by number and title."@en ; rdfs:domain kg:Section ; rdfs:range xsd:boolean .
 kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:integer .
 kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:gatheringType a owl:DatatypeProperty ; rdfs:label "gathering type"@en ; rdfs:comment "For a gas gathering incident: a, b, c or offshore."@en ; rdfs:domain kg:GasIncident ; rdfs:range xsd:string .
+kg:offshore a owl:DatatypeProperty ; rdfs:label "offshore"@en ; rdfs:comment "True when PHMSA's file puts the incident offshore."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:installationYear a owl:DatatypeProperty ; rdfs:label "installation year"@en ; rdfs:comment "The year the pipe was installed, when PHMSA's file gives one."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .
+kg:pipeMaterial a owl:DatatypeProperty ; rdfs:label "pipe material"@en ; rdfs:comment "The material involved, as PHMSA's file writes it."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:string .
 kg:onLinePipe a owl:DatatypeProperty ; rdfs:label "on line pipe"@en ; rdfs:comment "True when the incident was on onshore line pipe, not at a station or tank."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
 kg:fatalities a owl:DatatypeProperty ; rdfs:label "fatalities"@en ; rdfs:comment "Number of deaths."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .
 kg:injuries a owl:DatatypeProperty ; rdfs:label "injuries"@en ; rdfs:comment "Number of injuries needing in-patient hospital care."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .

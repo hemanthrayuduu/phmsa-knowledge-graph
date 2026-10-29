@@ -12,7 +12,11 @@ kg:IncidentShape a sh:NodeShape ;
     sh:property [ sh:path kg:date ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ;
                   sh:message "Every incident must have exactly one date." ] ;
     sh:property [ sh:path kg:hasCause ; sh:minCount 1 ; sh:maxCount 1 ;
-                  sh:message "Every incident must have exactly one coded cause." ] .
+                  sh:message "Every incident must have exactly one coded cause." ] ;
+    sh:property [ sh:path kg:system ; sh:in ( "hl" "gt" "gg" "ungs" ) ;
+                  sh:message "An incident's system must be hl, gt, gg or ungs." ] ;
+    sh:property [ sh:path kg:gatheringType ; sh:in ( "a" "b" "c" "offshore" ) ;
+                  sh:message "A gathering type must be a, b, c or offshore." ] .
 
 kg:EnforcementCaseShape a sh:NodeShape ;
     sh:targetClass kg:EnforcementCase ;

@@ -21,7 +21,7 @@ def test_unparseable_citation_kept():
 
 @pytest.mark.data
 def test_read_slice_cases(raw_dir):
-    incidents, _, _ = read_incidents(config.INCIDENT_FILE, config.SLICE_OPERATORS)
+    incidents, _, _ = read_incidents(config.INCIDENT_FILES["hl"][0], "hl", config.SLICE_OPERATORS)
     cases, categories = read_cases(config.ENFORCEMENT_FILE, config.SLICE_OPERATORS, {i.iri for i in incidents})
     assert len(cases) == 146 and sum(len(c.violations) for c in cases) == 452
     assert category_iri("Integrity Management") in {cat.iri for cat in categories}
