@@ -34,7 +34,7 @@ def _standardized(features: pd.DataFrame, prior: float) -> tuple[pd.Series, pd.S
 
     The scale (mean and standard deviation) comes from the system's units with `miles >= MIN_MILES` only: smaller
     units get scores too, but don't shape the scale. `enforcement_rate` goes through `log1p` first, because a
-    0.002-mile operator with one case would otherwise have 400,000 cases per 1,000 miles and dominate the scale. A
+    0.002-mile operator with one case would otherwise have 500,000 cases per 1,000 miles and dominate the scale. A
     feature that doesn't vary within a system is 0 for every unit in it.
     """
     sig = _shrunk(features, "sig_count", prior)

@@ -68,9 +68,9 @@ def evaluate(scores: pd.Series, features: pd.DataFrame, rates: pd.Series, min_mi
 
 def any_incident_precision(scores: pd.Series, features: pd.DataFrame, rates: pd.Series, min_miles: float = MIN_MILES,
                            min_units: int = 10) -> float:
-    """The sanity check: precision at 10 when a hit is any unit with a significant incident in the window, averaged
-    over the pairs that keep at least `min_units` scored units and one such unit. Big units are right by being big,
-    which is why this isn't the target."""
-    found = [precision_at_k(ranked, relevant) for ranked, relevant, _gains in _rankings(
-        scores, features, rates, lambda outcome, _systems: set(outcome.index[outcome > 0]), min_miles, min_units)]
+    """The sanity check: precision at 10 when a hit is any unit with a significant incident in the window. It is
+    averaged over the same (state, system) pairs as `evaluate`'s, so a report's pair count holds for every column.
+    Big units are right by being big, which is why this isn't the target."""
+    found = [precision_at_k(ranked, {unit for unit, rate in gains.items() if rate > 0})
+             for ranked, _relevant, gains in _rankings(scores, features, rates, positives, min_miles, min_units)]
     return fmean(found) if found else 0.0

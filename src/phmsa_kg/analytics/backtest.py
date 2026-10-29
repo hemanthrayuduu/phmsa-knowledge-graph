@@ -61,7 +61,7 @@ their size explains?
   operator ID. Precision@10 is the share of the top 10 that are correct picks. Precision and nDCG are averaged over
   every state and system with at least 10 scored units and at least one correct pick.
 - **Why not "had any significant incident":** under that target, big units are almost always right just because they
-  are big. The last column of each table reports it anyway, as a sanity check.
+  are big. The last column of each table reports it anyway, as a sanity check, over the same state and system pairs.
 - **Enforcement isn't part of the target.** Enforcement cases carry a PHMSA region, not a state, so they can't be tied
   to a state unit. Enforcement history is a feature of the model instead.
 
@@ -85,7 +85,7 @@ How the score is built:
   toward the national rate, so one incident on a short pipeline doesn't top the ranking.
 - **Standardizing.** Each feature becomes a z-score within its system. The mean and standard deviation come from the
   units with at least {min_miles} miles only: smaller units get scores too, but don't shape the scale. The enforcement
-  rate goes through `log1p` first, because an operator with 0.002 miles and one case has 400,000 cases per 1,000
+  rate goes through `log1p` first, because an operator with 0.002 miles and one case has 500,000 cases per 1,000
   miles, which would otherwise dominate the scale.
 - **Top factors.** A unit's top factors are the two features with the largest positive contributions (weight times
   z-score) to its score.

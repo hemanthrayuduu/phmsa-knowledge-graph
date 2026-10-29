@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: the full graph is built and the risk ranking is backtested.** Every incident, enforcement case and mileage record is loaded into RDF and Neo4j, a risk ranking is scored against a backtest, and a first agent drafts cited inspection briefs (its first live run waits on an API key). The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: the full incident network is built and the risk ranking is backtested.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules graph (GraphDB, paragraphs, dated versions and provenance) is still to come. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -59,20 +59,22 @@ PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its
 
 A unit is an operator, a system and a state, with at least 100 miles of onshore pipe. The risk model scores each unit from its history: its significant incidents per mile, its incidents per mile of any kind (both pulled toward the national rate, so a short pipeline with one incident doesn't top the list), and the share of its pipe laid before 1970. The weights were chosen by a search scored on 2018 to 2021 only, and that search gave enforcement history no weight.
 
-The backtest scores the model on what it didn't see. It ranks units using data up to the end of 2021, then checks the ranking against 2022-01-01 to 2026-08-31. A correct pick is a unit in the top 10% nationally for significant incidents per 1,000 miles per year in that window. "Significant" is the project's own rule, never PHMSA's flag. Each ranker orders the units within every state and system, and the scores average over 19 state and system pairs with at least 10 scored units (9 hazardous liquid, 10 gas transmission). P@10 is the share of a state's top 10 that are correct picks. nDCG@10 also rewards putting the units with the highest rates first.
+The backtest scores the model on what it didn't see. It ranks units using data up to the end of 2021, then checks the ranking against 2022-01-01 to 2026-08-31. A correct pick is a unit in the top 10% nationally for significant incidents per 1,000 miles per year in that window. "Significant" is the project's own rule, never PHMSA's flag. Each ranker orders the units within every state and system, and the scores average over 19 state and system pairs with at least 10 scored units and at least one correct pick (9 hazardous liquid, 10 gas transmission). P@10 is the share of a state's top 10 that are correct picks. nDCG@10 also rewards putting the units with the highest rates first.
 
-| Ranker | Liquid P@10 | Liquid nDCG@10 | Gas P@10 | Gas nDCG@10 | Both P@10 | Both nDCG@10 |
+| Ranker | Liquid P@10 | Liquid nDCG@10 | Gas transmission P@10 | Gas transmission nDCG@10 | Both P@10 | Both nDCG@10 |
 |---|---|---|---|---|---|---|
 | Risk model | 0.122 | 0.358 | 0.160 | 0.560 | 0.142 | 0.464 |
 | Pipe miles | 0.044 | 0.270 | 0.130 | 0.568 | 0.089 | 0.427 |
 | Past significant count | 0.100 | 0.316 | 0.140 | 0.601 | 0.121 | 0.466 |
 | Past per-mile rate | 0.122 | 0.323 | 0.160 | 0.522 | 0.142 | 0.428 |
 
-The model leads on hazardous liquid and is mixed on gas. On hazardous liquid it beats all three baselines on nDCG@10 (0.358, against 0.323 for the past per-mile rate, the best of them). On gas transmission it beats the past per-mile rate (0.560 against 0.522) but not pipe miles (0.568) or the past significant count (0.601). Across both systems it beats pipe miles and the past per-mile rate but not the past significant count (0.464 against 0.466). Its P@10 ties the past per-mile rate and beats the other two baselines in both systems.
+The model leads on hazardous liquid and is mixed on gas transmission. On hazardous liquid it beats all three baselines on nDCG@10 (0.358, against 0.323 for the past per-mile rate, the best of them). On gas transmission it beats the past per-mile rate (0.560 against 0.522) but not pipe miles (0.568) or the past significant count (0.601). Across both systems it beats pipe miles and the past per-mile rate but not the past significant count (0.464 against 0.466). Its P@10 ties the past per-mile rate and beats the other two baselines in both systems.
 
-On the easier question of whether a unit has any significant incident at all, larger units and units with more past incidents do better than the model (P@10 of 0.322 and 0.337 against 0.281 for both systems), because a large unit is usually right just by being large. This is one test window and no significance test was run, so small differences shouldn't be over-read. Nothing was tuned on the test window. The full method and every table are in [docs/evaluation/test-1-backtest.md](docs/evaluation/test-1-backtest.md).
+On the easier question of whether a unit has any significant incident at all, every baseline, including the past per-mile rate, does better than the model (for both systems, P@10 of 0.374 for pipe miles, 0.405 for the past significant count and 0.347 for the past per-mile rate, against 0.326 for the model; on hazardous liquid alone the past per-mile rate only ties the model, at 0.300). A large unit is usually right just by being large, which is why this is not the main target. This is one test window and no significance test was run, so small differences shouldn't be over-read. Nothing was tuned on the test window. The full method and every table are in [docs/evaluation/test-1-backtest.md](docs/evaluation/test-1-backtest.md).
 
 ### One ranking: hazardous liquid units in Texas
+
+`--system` takes `hl` (hazardous liquid) or `gt` (gas transmission).
 
 ```bash
 .venv/bin/phmsa-kg rank --state TX --system hl -k 5
@@ -95,7 +97,7 @@ These rankings are inspection priorities, a place to look first. They are not fi
 
 ### A first agent
 
-A first agent drafts a cited inspection brief for a state and system: Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, and every tool result gets an evidence ID before the model sees it. Code then checks that each claim cites evidence and that its numbers and rule sections appear in that evidence, removes the claims that fail, and logs every call's spend against a cap. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
+A first agent is built to draft a cited inspection brief for a state and system, and it is tested with a stand-in client but has not run live yet. Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, and every tool result gets an evidence ID before the model sees it. Code then checks each unit's header against the saved ranking, that each reason and rule cites evidence, and that the numbers and rule sections in them appear in that evidence. It removes whatever fails (a unit whose header fails goes whole) and logs every call's spend against a cap. The caveats are not checked. The agent works from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
 
 Still to come, as the [roadmap](ROADMAP.md) lists: rule paragraphs, defined terms and dated section versions, GraphDB, provenance, the narrative pilot, mileage by material, the manufacturer table, the MCP server, and a supervisor with specialist agents.
 
@@ -117,6 +119,8 @@ make ask CQ=cq3                              # rules most cited after corrosion 
 make ask CQ="cq3 --store neo4j"              # the same question in Neo4j (Cypher)
 make test                                    # tests; data and Neo4j tests skip when unavailable
 ```
+
+The one test that calls the Anthropic API (it spends under $0.10 of the LLM budget) is left out of `make test` and CI. Run it on purpose with `.venv/bin/pytest -m llm`.
 
 `rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
 

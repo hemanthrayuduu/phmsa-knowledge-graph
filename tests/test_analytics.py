@@ -4,7 +4,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from phmsa_kg.analytics.metrics import evaluate, ndcg_at_k, precision_at_k
+from phmsa_kg.analytics.metrics import any_incident_precision, evaluate, ndcg_at_k, precision_at_k
 from phmsa_kg.analytics.units import outcome_rates, unit_features
 from phmsa_kg.facts.models import Case, Cause, DecadeMileage, FactSet, Incident, Operator
 from phmsa_kg.ids import case_iri, cause_iri, incident_iri, mileage_iri, operator_iri
@@ -111,6 +111,21 @@ def test_small_units_arent_scored():
     ideal = 5 / 1 + 4 / math.log2(3)
     assert result == {"pairs": 1, "precision_at_10": 0.2,
                       "ndcg_at_10": pytest.approx((5 / math.log2(10) + 4 / math.log2(11)) / ideal)}
+
+
+def test_any_incident_precision_averages_over_the_pairs_evaluate_ranks():
+    index = pd.MultiIndex.from_tuples([("hl", op, state) for state in ("TX", "OK") for op in range(1, 13)],
+                                      names=["system", "operator_id", "state"])
+    rates = pd.Series(0.0, index=index)
+    for operator, rate in {12: 9.0, 11: 8.0, 10: 7.0}.items():  # the 3 correct picks nationally are all in Texas
+        rates[("hl", operator, "TX")] = rate
+    for operator in (12, 11):
+        rates[("hl", operator, "OK")] = 1.0  # Oklahoma has incidents, but no correct pick
+    scores = pd.Series([float(unit[1]) for unit in index], index=index)
+    features = pd.DataFrame({"miles": 500.0}, index=index)
+    assert evaluate(scores, features, rates)["pairs"] == 1
+    # Texas only: 3 of its top 10 had an incident. Averaging Oklahoma's 2 in 10 as well would give 0.25.
+    assert any_incident_precision(scores, features, rates) == pytest.approx(0.3)
 
 
 def test_every_ranker_faces_the_same_positives():

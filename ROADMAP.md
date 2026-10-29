@@ -49,8 +49,9 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 *Components ② to ⑦ for all the data. Target Nov 9.*
 
-- [ ] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums and its tag recorded in each build, and CI on small sample fixtures
-- [ ] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
+- [x] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums, and the snapshot tag and code commit recorded in each build
+- [ ] CI on small sample fixtures
+- [x] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
 - [x] All incidents (hazardous liquid and gas), all cases and alleged violations, and mileage by installation decade: 8,062 incidents, 5,089 cases and 50,937 mileage records in RDF and Neo4j, and the project's significance rule agrees with PHMSA's flag on every incident
 - [ ] Mileage by material
 - [ ] Paragraphs, defined terms with their scope, and dated section versions
@@ -67,7 +68,8 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 *Components ⑧ to ⑩. Target Nov 16.*
 
 - [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only (the read-only tools exist in code, behind the single agent)
-- [x] A single agent with the evidence ledger and the citation check (built; its first live run awaits an Anthropic API key)
+- [x] A single agent with the evidence ledger and the citation check (built and tested)
+- [ ] The first live brief (it needs an Anthropic API key)
 - [ ] The supervisor and four specialists, on the same tools
 - [ ] A first run of test 6, against plain vector search
 
