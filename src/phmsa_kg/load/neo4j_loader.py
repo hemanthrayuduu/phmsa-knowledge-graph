@@ -10,7 +10,7 @@ from phmsa_kg.ingest.mileage import BUCKET_NAMES
 
 BATCH = 1000
 PROJECT = "phmsa-kg"
-EXTRA_LABELS = {"Build", "Investigation"}  # the build marker, and the agents' saved investigations (later)
+EXTRA_LABELS = {"Build", "Investigation", "RiskAssessment"}  # the build marker, and what the agents save (later)
 
 
 class ForeignDatabase(Exception):
@@ -27,7 +27,8 @@ def clear_database(driver, mapping: dict) -> None:
         if foreign or unlabelled:
             what = ", ".join(foreign) if foreign else "nodes without labels"
             raise ForeignDatabase(f"Neo4j holds data this project didn't create ({what}), so it wasn't cleared")
-        session.run("MATCH (n) DETACH DELETE n").consume()
+        # In batches, so a full graph goes in many small transactions, not one that has to fit in memory.
+        session.run("MATCH (n) CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS").consume()
 
 
 def mark_build(driver, build_id: str) -> None:
@@ -78,7 +79,8 @@ def to_rows(facts: FactSet,significance: dict[str, list[str]],
             link("inMileageUnit", i.iri, i.mileage_unit_iri)
     for s in facts.sections:
         nodes[label["section"]].append({"iri": s.iri, "number": s.number, "part": s.part, "title": s.title,
-                                        "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub})
+                                        "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub,
+                                        "text": s.text})
         for number in s.refers_to:
             if number in section_iri:
                 link("refersTo", s.iri, section_iri[number])
@@ -106,6 +108,13 @@ def to_rows(facts: FactSet,significance: dict[str, list[str]],
                                            for decade, miles in m.by_decade.items()}})
         link("forOperator", m.iri, m.operator_iri)
     return nodes, rels
+
+
+def reconcile(expected: dict[str, int], actual: dict[str, int], store: str) -> list[str]:
+    """One line for each label whose count in the build differs from the count read back from the store."""
+    return [f"{label}: {expected.get(label, 0)} in the build, {actual.get(label, 0)} in {store}"
+            for label in [*expected, *(label for label in actual if label not in expected)]
+            if expected.get(label, 0) != actual.get(label, 0)]
 
 
 def _chunks(rows: list[dict]) -> Iterator[list[dict]]:

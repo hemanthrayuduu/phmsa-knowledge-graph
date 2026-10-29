@@ -1,4 +1,4 @@
-.PHONY: setup lock typecheck test test-fast up down slice ask
+.PHONY: setup lock typecheck test test-fast up down build slice ask
 
 setup:
 	python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e .
@@ -24,6 +24,9 @@ up:
 
 down:
 	docker compose down
+
+build:
+	.venv/bin/phmsa-kg build --all
 
 slice:
 	.venv/bin/phmsa-kg slice

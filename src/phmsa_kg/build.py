@@ -1,4 +1,5 @@
-"""Build the first slice: check the snapshot, build facts, apply the significance rules, pass the gate, write, load."""
+"""Build the slice or every operator: check the snapshot, build facts, apply the significance rules, check they agree
+with PHMSA's flag, pass the gate, write, load."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage
-from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, to_rows
+from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
 from phmsa_kg.validate.gate import apply_rules, run_gate, significance
 
@@ -27,18 +28,27 @@ from phmsa_kg.validate.gate import apply_rules, run_gate, significance
 class BuildResult:
     build_id: str
     out_dir: Path
-    counts: dict[str, int]
+    counts: dict[str, int | str]
     neo4j_loaded: bool
     neo4j_message: str = ""
+
+
+class SignificanceMismatch(Exception):
+    """The significance rule and PHMSA's own flag disagree about some incidents, so the build isn't written."""
+
+    def __init__(self, iris: list[str]):
+        super().__init__(f"The significance rule disagrees with PHMSA's flag on {len(iris)} incidents.")
+        self.iris = iris
 
 
 def _input(raw_dir: Path, default: Path) -> Path:
     return Path(raw_dir) / default.relative_to(config.RAW_DIR)
 
 
-def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] | None = None) -> FactSet:
-    """Read every source for the operators. Rows a reader can't use are listed in `quarantine`."""
-    operators = list(operators)
+def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list[str] | None = None) -> FactSet:
+    """Read every source for the operators, or for every operator when `operators` is None. Rows a reader can't use
+    are listed in `quarantine`."""
+    operators = None if operators is None else list(operators)
     incidents: list[Incident] = []
     by_iri: dict[str, Operator] = {}
     cause_by_iri: dict[str, Cause] = {}
@@ -75,6 +85,12 @@ def build_facts(raw_dir: Path, operators: Iterable[int], quarantine: list[str] |
                    sections=sections + stubs, mileage=mileage)
 
 
+def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[int, list[str]]:
+    """How many incidents were checked, and the IRIs where the rule (any reason) and PHMSA's flag disagree."""
+    disagree = [i.iri for i in facts.incidents if bool(reasons.get(i.iri)) != i.phmsa_significant_flag]
+    return len(facts.incidents), sorted(disagree)
+
+
 def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) -> tuple[bool, str]:
     """A full rebuild of the local Neo4j: clear it (only if it holds nothing but this project's data), then load."""
     uri, user, password = config.neo4j_settings()
@@ -90,32 +106,44 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
             clear_database(driver, mapping)
         except ForeignDatabase as exc:
             return False, f"skipped: {exc}"
+        except errors as exc:
+            return False, f"failed: Neo4j couldn't be cleared ({exc}); run the build again"
         try:
             nodes, rels = to_rows(facts, reasons, mapping)
             counts = load(nodes, rels, driver, mapping)
+            mismatches = reconcile({label: len(rows) for label, rows in nodes.items()}, counts, "Neo4j")
+            if mismatches:
+                return False, "failed: Neo4j doesn't hold what was built (" + "; ".join(mismatches) + ")"
             mark_build(driver, build_id)
         except errors as exc:
-            return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run make slice again"
+            return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run the build again"
     return True, f"loaded {sum(counts.values())} nodes"
 
 
 def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD_DIR,
-                operators: Iterable[int] = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
+                operators: Iterable[int] | None = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
+    """Build the slice, or every operator when `operators` is None (the build ID then starts `all-`, not `slice-`)."""
     started = datetime.now(UTC)
     snapshot = verify_snapshot(data_dir, config.BUILD_SOURCES)  # raises SnapshotMismatch: nothing is read unchecked
     commit = code_commit()
-    operators = list(operators)  # build_facts and build.json both need them: an iterator would be used up by the first
+    # build_facts and build.json both need them: an iterator would be used up by the first
+    operators = None if operators is None else list(operators)
     quarantine: list[str] = []
     facts = build_facts(Path(data_dir) / "raw", operators, quarantine)
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
+    reasons = significance(graph)
+    checked, disagree = significance_agreement(facts, reasons)
+    if disagree:  # raised before anything is written, so latest.txt keeps the last good build
+        raise SignificanceMismatch(disagree)
     report = run_gate(graph, config.SHAPES_FILE)  # raises GateFailed: nothing unvalidated is written or loaded
 
-    build_id = "slice-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    build_id = ("slice-" if operators is not None else "all-") + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(build_dir) / build_id
     out_dir.mkdir(parents=True, exist_ok=True)
     graph.serialize(out_dir / "facts.ttl", format="turtle")
+    (out_dir / "facts.json").write_text(facts.model_dump_json())
     (out_dir / "gate-report.txt").write_text(report)
-    counts = {
+    counts: dict[str, int | str] = {
         "operators": len(facts.operators),
         "incidents": len(facts.incidents),
         "cases": len(facts.cases),
@@ -125,6 +153,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "mileage": len(facts.mileage),
         "triples": len(graph),
         "quarantined": len(quarantine),
+        "significance_agreement": f"{checked - len(disagree)}/{checked}",
     }
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
     (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
@@ -134,6 +163,6 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     (out_dir / "build.json").write_text(json.dumps(record, indent=2))
     (Path(build_dir) / "latest.txt").write_text(build_id)
 
-    loaded, message = (_load_neo4j(facts, significance(graph), build_id) if load_neo4j
+    loaded, message = (_load_neo4j(facts, reasons, build_id) if load_neo4j
                        else (False, "skipped (--no-neo4j)"))
     return BuildResult(build_id, out_dir, counts, loaded, message)

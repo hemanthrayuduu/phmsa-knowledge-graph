@@ -1,4 +1,5 @@
-"""Command line: `phmsa-kg slice` builds the first slice; `phmsa-kg ask cq1|cq2|cq3` answers a question.
+"""Command line: `phmsa-kg build --all` builds every operator (`phmsa-kg slice` builds the first slice);
+`phmsa-kg ask cq1|cq2|cq3` answers a question.
 
 `phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot.
 """
@@ -14,7 +15,7 @@ import neo4j
 
 from phmsa_kg import config
 from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
-from phmsa_kg.build import build_slice
+from phmsa_kg.build import SignificanceMismatch, build_slice
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
@@ -116,8 +117,11 @@ def run_snapshot(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
-    build = commands.add_parser("slice", help="build the first slice and load it into Neo4j")
-    build.add_argument("--no-neo4j", action="store_true", help="build the RDF graph only")
+    builds = argparse.ArgumentParser(add_help=False)
+    builds.add_argument("--no-neo4j", action="store_true", help="build the RDF graph only")
+    build = commands.add_parser("build", parents=[builds], help="build the slice, or every operator, and load Neo4j")
+    build.add_argument("--all", action="store_true", help="build every operator, not just the slice's four")
+    commands.add_parser("slice", parents=[builds], help="build the first slice and load it (build without --all)")
     question = commands.add_parser("ask", help="answer a competency question")
     question.add_argument("cq", choices=sorted(QUESTIONS))
     question.add_argument("--incident", type=incident_id, default="hl/20100181",
@@ -148,17 +152,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "snapshot":
         return run_snapshot(args)
 
-    if args.command == "slice":
+    if args.command in ("build", "slice"):
         try:
-            result = build_slice(load_neo4j=not args.no_neo4j)
+            result = build_slice(operators=None if getattr(args, "all", False) else config.SLICE_OPERATORS,
+                                 load_neo4j=not args.no_neo4j)
         except SnapshotMismatch as failure:
             print(failure, file=sys.stderr)
+            return 1
+        except SignificanceMismatch as failure:
+            print(f"{failure} Nothing was written. The incidents:", file=sys.stderr)
+            print("\n".join(failure.iris), file=sys.stderr)
             return 1
         except GateFailed as failure:
             print(failure.report)
             return 1
         print(f"Build {result.build_id} → {result.out_dir}")
-        print("  " + ", ".join(f"{k} {v:,}" for k, v in result.counts.items()))
+        print("  " + ", ".join(f"{k} {v:,}" if isinstance(v, int) else f"{k} {v}" for k, v in result.counts.items()))
         print("  SHACL gate: conforms")
         print(f"  Neo4j: {result.neo4j_message}")
         return 0
