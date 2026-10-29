@@ -200,7 +200,8 @@ def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
     assert "rank 1 reason 2" in retry and "2.5 significant incidents" in retry
     assert "rank 1 reason" not in json.dumps(client.create_calls[0]["messages"])
     assert [tool.name for tool in client.runner_calls[0]["tools"]] == [
-        "rank_operators", "operator_profile", "enforcement_history", "cited_sections", "section_text"]
+        "rank_operators", "operator_profile", "enforcement_history", "cited_sections", "section_text",
+        "operator_community", "similar_operators"]
     assert [reason.text for reason in brief.ranking[0].reasons] == [good.text]
     assert len(brief.removed_claims) == 1 and "3.7 significant incidents" in brief.removed_claims[0]
     assert brief.build_id == "test-build"

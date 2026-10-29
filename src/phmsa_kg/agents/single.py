@@ -39,6 +39,8 @@ Work in this order:
 2. For each of the 5 units it returns, call operator_profile and enforcement_history.
 3. Call section_text for the rules worth checking: the sections an operator's enforcement history cites most, and \
 the sections cited for the causes behind its incidents (cited_sections lists them for a cause category).
+4. Where it helps, call operator_community to see the community of companies with similar failure causes that an \
+operator belongs to. Call similar_operators to see the companies most like an operator.
 
 Use only what the tools returned. Every number, name and rule in your notes must come from a tool result, and you \
 name the tool it came from. Add nothing from memory.
@@ -189,9 +191,32 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
         """
         return json.dumps(tools.section_text(section))
 
+    @beta_tool
+    def operator_community(operator_id: int, system: str) -> str:
+        """The saved community of companies with similar failure causes that an operator is in: its number and
+        size, its top causes with their shares, and up to 10 of its members' names.
+
+        Args:
+            operator_id: The operator id from rank_operators.
+            system: hl (hazardous liquid) or gt (gas transmission).
+        """
+        return json.dumps(tools.operator_community(operator_id, system))
+
+    @beta_tool
+    def similar_operators(operator_id: int, k: int = 5) -> str:
+        """The k companies most like an operator by the causes of their incidents and the violation categories of
+        their enforcement cases, most similar first, each with its similarity (cosine, from -1 to 1).
+
+        Args:
+            operator_id: The operator id from rank_operators.
+            k: How many companies to return, from 1 to 50.
+        """
+        return json.dumps(tools.similar_operators(operator_id, k))
+
     runner = client.beta.messages.tool_runner(
         model=MODEL, max_tokens=16000, output_config={"effort": "medium"}, system=INVESTIGATOR_PROMPT,
-        tools=[rank_operators, operator_profile, enforcement_history, cited_sections, section_text],
+        tools=[rank_operators, operator_profile, enforcement_history, cited_sections, section_text,
+               operator_community, similar_operators],
         messages=[{"role": "user", "content": f"{question}\n\nState: {state}. System: {system} "
                                               f"({SYSTEM_NAMES[system]})."}],
         max_iterations=max_iterations)

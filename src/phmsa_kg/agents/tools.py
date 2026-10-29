@@ -22,6 +22,7 @@ MAX_ROWS = 50
 MAX_SOURCES = 20
 TEXT_CHARS = 2000
 CITED_SECTIONS = 20  # as many sections as an item can name in its sources
+COMMUNITY_MEMBERS_SHOWN = 10  # as many of a community's members as an item names
 ALLEGED = "alleged"  # a citation in an enforcement case is an allegation, never a finding
 
 RANK = """
@@ -105,6 +106,31 @@ SECTION = """
 MATCH (s:Section {iri: $iri})
 RETURN s.iri AS iri, s.number AS number, s.title AS title, s.subpart_title AS subpart_title,
        substring(s.text, 0, $chars) AS text
+"""
+
+# The communities and look-alikes that `communities --save` and `lookalikes --save` keep in Neo4j, as of the latest date
+# saved. A community has no number of its own: it is the last part of its IRI.
+COMMUNITY = """
+MATCH (c:Community {system: $system})
+WITH max(c.as_of) AS as_of
+MATCH (:Operator {iri: $operator})-[:IN_COMMUNITY]->(c:Community {system: $system, as_of: as_of})
+RETURN c.iri AS iri, toString(c.as_of) AS as_of, c.size AS size, c.top_causes AS top_causes,
+       c.top_shares AS top_shares
+ORDER BY c.iri LIMIT 1
+"""
+
+COMMUNITY_MEMBERS = """
+MATCH (m:Operator)-[:IN_COMMUNITY]->(:Community {iri: $community})
+RETURN m.iri AS iri, m.name AS name
+ORDER BY name, iri LIMIT $rows
+"""
+
+LOOKALIKES = """
+MATCH (:Operator)-[saved:SIMILAR_TO]->(:Operator)
+WITH max(saved.as_of) AS as_of
+MATCH (:Operator {iri: $operator})-[r:SIMILAR_TO {as_of: as_of}]->(b:Operator)
+RETURN b.iri AS iri, toString(r.as_of) AS as_of, b.operator_id AS operator_id, b.name AS name, r.score AS similarity
+ORDER BY r.rank, b.operator_id LIMIT $k
 """
 
 
@@ -235,3 +261,44 @@ class DomainTools:
         values = {"found": True, "number": found["number"], "title": found["title"],
                   "subpart_title": found["subpart_title"], "text": found["text"]}
         return self._record("section_text", {"section": number}, values, [found["iri"]])
+
+    def operator_community(self, operator_id: int, system: str) -> dict:
+        """The saved community an operator is in for a system (hl or gt), as of the latest date saved: its number and
+        size, its top causes with their shares of its members' incidents, and up to 10 of its members' names."""
+        system, operator = system.lower(), operator_iri(operator_id)
+        arguments = {"operator_id": operator_id, "system": system}
+
+        def work(tx):
+            found = tx.run(COMMUNITY, operator=operator, system=system).data()
+            members = (tx.run(COMMUNITY_MEMBERS, community=found[0]["iri"], rows=COMMUNITY_MEMBERS_SHOWN).data()
+                       if found else [])
+            return found, members
+
+        found, members = self._read(work)
+        if not found:
+            return self._record("operator_community", arguments, {"found": False}, [])
+        community = found[0]
+        values = {"found": True, "operator_id": operator_id, "system": system, "as_of": community["as_of"],
+                  "community": int(community["iri"].rsplit("/", 1)[1]), "size": community["size"],
+                  "top_causes": [{"cause": cause, "share": share}
+                                 for cause, share in zip(community["top_causes"], community["top_shares"])],
+                  "members": [row["name"] for row in members]}
+        return self._record("operator_community", arguments, values,
+                            [community["iri"]] + [row["iri"] for row in members])
+
+    def similar_operators(self, operator_id: int, k: int = 5) -> dict:
+        """The k operators most like this one by their saved look-alikes, as of the latest date saved: the most similar
+        first, each with its operator id, name and similarity (cosine, from -1 to 1)."""
+        operator, k = operator_iri(operator_id), max(1, min(k, MAX_ROWS))
+        arguments = {"operator_id": operator_id, "k": k}
+
+        def work(tx):
+            return tx.run(LOOKALIKES, operator=operator, k=k).data()
+
+        rows = self._read(work)
+        if not rows:
+            return self._record("similar_operators", arguments, {"found": False}, [])
+        values = {"found": True, "operator_id": operator_id, "as_of": rows[0]["as_of"],
+                  "similar": [{"rank": rank, "operator_id": row["operator_id"], "name": row["name"],
+                               "similarity": row["similarity"]} for rank, row in enumerate(rows, start=1)]}
+        return self._record("similar_operators", arguments, values, [operator] + [row["iri"] for row in rows])
