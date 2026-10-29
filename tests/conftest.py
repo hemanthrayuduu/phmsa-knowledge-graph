@@ -14,7 +14,8 @@ def raw_dir():
 
 
 @pytest.fixture
-def neo4j_driver():
+def neo4j_reader():
+    """A driver for the local Neo4j that leaves the database as it is. Skips when Neo4j is down."""
     neo4j = pytest.importorskip("neo4j")
     uri, user, password = config.neo4j_settings()
     try:
@@ -22,17 +23,21 @@ def neo4j_driver():
         driver.verify_connectivity()
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         pytest.skip(f"Neo4j is not reachable: {exc}")
+    yield driver
+    driver.close()
+
+
+@pytest.fixture
+def neo4j_driver(neo4j_reader):
     import yaml
 
     from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database
 
     try:  # clears the project's own data only; refuses a database holding anything else
-        clear_database(driver, yaml.safe_load(config.MAPPING_FILE.read_text()))
+        clear_database(neo4j_reader, yaml.safe_load(config.MAPPING_FILE.read_text()))
     except ForeignDatabase as exc:
-        driver.close()
         pytest.skip(str(exc))
-    yield driver
-    driver.close()
+    return neo4j_reader
 
 
 @pytest.fixture

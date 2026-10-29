@@ -108,7 +108,7 @@ You need Python 3.12, Docker, and the data snapshot unzipped into `data/raw/` (s
 ```bash
 cp .env.example .env                         # then set NEO4J_PASSWORD
 make setup                                   # virtual environment and dependencies, including the agent's
-make up                                      # Neo4j in Docker
+make up                                      # Neo4j in Docker, with Graph Data Science (the first start downloads the plugin)
 make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
 .venv/bin/phmsa-kg backtest                  # test 1: choose the weights, score the test window, write the report
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
@@ -124,7 +124,7 @@ The one test that calls the Anthropic API (it spends under $0.10 of the LLM budg
 
 `rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
 
-Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make build`, `phmsa-kg backtest` and `phmsa-kg rank --state TX --system hl --save` again.
+Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest` and `phmsa-kg rank --state TX --system hl --save` in turn. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree.
 
 ## Repository layout
 
