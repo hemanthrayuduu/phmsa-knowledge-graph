@@ -240,12 +240,17 @@ def run_brief(question: str, state: str, system: str, client: anthropic.Anthropi
     """Investigate, write the brief, check its citations, and when claims fail, write it once more with the failures.
 
     What still fails then is stripped into `removed_claims`. Pass `tools` to keep its ledger afterwards: without it,
-    the brief opens the project's Neo4j for the run and the ledger goes with it.
+    the brief opens the project's Neo4j for the run and the ledger goes with it. With no saved ranking for the state
+    and system, it raises AgentFailed before it makes a client or any model call.
     """
     check_budget()
     if tools is None:
         with open_tools() as opened:
             return run_brief(question, state, system, client, opened)
+    state, system = state.upper(), system.lower()
+    if not tools.assessment_count(state, system):
+        raise AgentFailed(f"No saved ranking for {state} {system}: run phmsa-kg backtest, then "
+                          f"phmsa-kg rank --state {state} --system {system} --save")
     if client is None:
         client = make_client()
     ledger = tools.ledger

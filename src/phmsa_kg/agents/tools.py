@@ -97,6 +97,10 @@ RETURN s.iri AS iri, s.number AS number, s.title AS title, count(DISTINCT v) AS 
 ORDER BY citations DESC, number LIMIT $rows
 """
 
+ASSESSMENTS = """
+MATCH (a:RiskAssessment {state: $state, system: $system}) RETURN count(a) AS assessments
+"""
+
 SECTION = """
 MATCH (s:Section {iri: $iri})
 RETURN s.iri AS iri, s.number AS number, s.title AS title, s.subpart_title AS subpart_title,
@@ -117,6 +121,15 @@ class DomainTools:
     def _record(self, tool: str, arguments: dict[str, Any], values: dict[str, Any], sources: list[str]) -> dict:
         unique = list(dict.fromkeys(sources))[:MAX_SOURCES]
         return self.ledger.record(tool, arguments, values, unique).model_dump()
+
+    def assessment_count(self, state: str, system: str) -> int:
+        """How many risk assessments are saved for a state and system. Not a tool: it leaves nothing in the ledger."""
+        state, system = state.upper(), system.lower()
+
+        def work(tx):
+            return tx.run(ASSESSMENTS, state=state, system=system).single()["assessments"]
+
+        return int(self._read(work))
 
     def rank_operators(self, state: str, system: str, k: int = 10) -> dict:
         """The top k operators in a state and system by the latest saved risk assessments (hl or gt)."""
@@ -216,7 +229,9 @@ class DomainTools:
             return tx.run(SECTION, iri=section_iri(number), chars=TEXT_CHARS).data()
 
         rows = self._read(work)
-        found = rows[0] if rows else None
-        values = {"number": found["number"] if found else number, "title": found and found["title"],
-                  "subpart_title": found and found["subpart_title"], "text": found and found["text"]}
-        return self._record("section_text", {"section": number}, values, [found["iri"]] if found else [])
+        if not rows:  # the number asked for stays in the arguments: the values must not name a section that isn't there
+            return self._record("section_text", {"section": number}, {"found": False}, [])
+        found = rows[0]
+        values = {"found": True, "number": found["number"], "title": found["title"],
+                  "subpart_title": found["subpart_title"], "text": found["text"]}
+        return self._record("section_text", {"section": number}, values, [found["iri"]])

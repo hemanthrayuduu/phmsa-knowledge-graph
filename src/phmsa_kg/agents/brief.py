@@ -1,7 +1,8 @@
 """The inspection brief, and the check that every claim in it is backed by the evidence ledger.
 
-A model writes a `BriefDraft`; `check_citations` tests each reason and each rule against the evidence it cites, and
-`strip_failing` moves what fails into `removed_claims`, so nobody reads a claim the ledger doesn't support.
+A model writes a `BriefDraft`; `check_citations` tests each unit's header against the ranking in the ledger and each
+reason and rule against the evidence it cites, and `strip_failing` moves what fails into `removed_claims` (a unit whose
+header fails goes whole), so nobody reads a claim the ledger doesn't support. Caveats are not checked.
 """
 
 from __future__ import annotations
@@ -9,8 +10,9 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections import Counter
 from collections.abc import Iterator
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -60,7 +62,7 @@ SECTION_NUMBER = re.compile(r"\d+\.\d+")
 SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])(?P<number>19\d\.\d+)(?:\([A-Za-z0-9]+\))*")
 # "per 1,000 mile-years" is the unit of the project's rates, so the 1,000 isn't a figure either.
 RATE_UNIT = re.compile(r"\bper\s+1,?000\b", re.IGNORECASE)
-CLAIM_KEY = re.compile(r"rank \d+ (?:reason|rule) \d+")  # how a failure line begins
+CLAIM_KEY = re.compile(r"rank -?\d+ (?:reason|rule) \d+")  # how a reason's or a rule's failure line begins
 
 
 def _leaves(value: Any) -> Iterator[int | float | str]:
@@ -96,9 +98,14 @@ def evidence_numbers(items: list[EvidenceItem]) -> list[Decimal]:
 
 
 def _matches(claimed: str, value: Decimal) -> bool:
-    """True when the evidence value, rounded to as many decimal places as the claim states, is the claimed number."""
+    """True when the evidence value, rounded to as many decimal places as the claim states, is the claimed number.
+
+    A value too large to carry that many places (more than Decimal's 28 digits) is no match, not an error."""
     places = len(claimed.split(".")[1]) if "." in claimed else 0
-    return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == Decimal(claimed)
+    try:
+        return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == Decimal(claimed)
+    except InvalidOperation:
+        return False
 
 
 def _section_found(section: str, items: list[EvidenceItem]) -> bool:
@@ -132,10 +139,55 @@ def _problems(text: str, evidence: list[str], section: str | None, ledger: Evide
     return problems
 
 
+def _unit_label(unit: RankedUnit) -> str:
+    """How a failure line names a unit, so `strip_failing` can find the unit's line again."""
+    return f'rank {unit.rank} unit "{unit.operator_name} (operator {unit.operator})"'
+
+
+def _same_name(left: object, right: str) -> bool:
+    """Operator names compare without regard to case or the spacing between words."""
+    return " ".join(str(left or "").split()).casefold() == " ".join(right.split()).casefold()
+
+
+def _ranked_units(ledger: EvidenceLedger) -> list[dict]:
+    """Every unit row of every rank_operators result in the ledger."""
+    return [row for item in ledger.items if item.tool == "rank_operators" and isinstance(item.values, dict)
+            for row in item.values.get("units", []) if isinstance(row, dict)]
+
+
+def _header_problems(unit: RankedUnit, rows: list[dict], ranks: Counter[int]) -> list[str]:
+    """What is wrong with a unit's header: an operator, a name or a rank that no unit row of the ranking has, or a rank
+    another unit has too. The operator is its id or its IRI."""
+    problems = []
+    operator = unit.operator.strip()
+    if ranks[unit.rank] > 1:
+        problems.append(f"rank {unit.rank} is used by {ranks[unit.rank]} units")
+    if not rows:
+        return problems + ["the ledger holds no rank_operators result to check the unit against"]
+    ours = [row for row in rows if operator in (str(row.get("operator_id")), row.get("operator_iri"))]
+    named = [row for row in ours if _same_name(row.get("operator"), unit.operator_name)]
+    if not ours:
+        problems.append(f"operator {operator} is in no rank_operators result")
+    elif not named:
+        names = " or ".join(sorted({f'"{row.get("operator")}"' for row in ours}))
+        problems.append(f'the ranking names operator {operator} {names}, not "{unit.operator_name}"')
+    elif not any(row.get("rank") == unit.rank for row in named):
+        found = " or ".join(sorted({str(row.get("rank")) for row in named}))
+        problems.append(f"the ranking puts operator {operator} at rank {found}, not {unit.rank}")
+    return problems
+
+
 def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
-    """One line for each reason or rule the ledger doesn't back, naming its rank and its place in the unit."""
+    """One line for each unit header, reason or rule the ledger doesn't back, naming its rank and its place in the
+    unit. A unit's header must match a unit row of a rank_operators result in the ledger, and no two units may share a
+    rank. The caveats aren't checked."""
     failures = []
+    rows = _ranked_units(ledger)
+    ranks = Counter(unit.rank for unit in brief.ranking)
     for unit in brief.ranking:
+        problems = _header_problems(unit, rows, ranks)
+        if problems:
+            failures.append(f'{_unit_label(unit)}: {"; ".join(problems)}')
         for number, reason in enumerate(unit.reasons, 1):
             problems = _problems(reason.text, reason.evidence, None, ledger)
             if problems:
@@ -148,11 +200,16 @@ def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
 
 
 def strip_failing(draft: BriefDraft, failures: list[str], **meta: str) -> Brief:
-    """The draft without the reasons and rules named in `failures`, which move to `removed_claims`."""
+    """The draft without the reasons and rules named in `failures`, and without any unit whose header they name. What
+    is removed moves to `removed_claims`: one line for a whole unit, and one for each reason or rule."""
     failed = {key.group(0): line for line in failures if (key := CLAIM_KEY.match(line))}
     removed: list[str] = []
     ranking = []
     for unit in draft.ranking:
+        header = next((line for line in failures if line.startswith(f"{_unit_label(unit)}:")), None)
+        if header is not None:
+            removed.append(header)
+            continue
         reasons, rules = [], []
         for number, reason in enumerate(unit.reasons, 1):
             line = failed.get(f"rank {unit.rank} reason {number}")
