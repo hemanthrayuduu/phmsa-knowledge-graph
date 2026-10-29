@@ -1,0 +1,108 @@
+import math
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from phmsa_kg.analytics.metrics import evaluate, ndcg_at_k, precision_at_k
+from phmsa_kg.analytics.units import outcome_rates, unit_features
+from phmsa_kg.facts.models import Case, Cause, DecadeMileage, FactSet, Incident, Operator
+from phmsa_kg.ids import case_iri, cause_iri, incident_iri, mileage_iri, operator_iri
+
+OPERATOR = 11169
+CORROSION = cause_iri("CORROSION FAILURE")
+EXTERNAL = cause_iri("CORROSION FAILURE", "EXTERNAL CORROSION")
+OTHER = cause_iri("EXCAVATION DAMAGE")
+
+
+def mileage(year, onshore, state="TX", system="hl", by_decade=None):
+    return DecadeMileage(iri=mileage_iri(system, OPERATOR, year, state), system=system,
+                         operator_iri=operator_iri(OPERATOR), year=year, state=state, miles=onshore,
+                         onshore_miles=onshore, by_decade=by_decade or {})
+
+
+def incident(report, day, line_pipe=True, cause=OTHER, state="TX", system="hl"):
+    """A line-pipe incident belongs to its system's mileage record for that year (2025 for later years)."""
+    unit = mileage_iri(system, OPERATOR, min(day.year, 2025), state) if line_pipe else None
+    return Incident(iri=incident_iri(system, report), file=system, system=system, report_number=report,
+                    operator_iri=operator_iri(OPERATOR), date=day, state=state, line_pipe=line_pipe, cause_iri=cause,
+                    fatalities=0, injuries=0, cost_1984=0.0, barrels=None, hvl=False, fire=False, explosion=False,
+                    phmsa_significant_flag=False, mileage_unit_iri=unit)
+
+
+def case(cpf, opened):
+    return Case(iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(OPERATOR), case_type="Compliance Order",
+                opened=opened)
+
+
+def facts_with(records, incidents=(), cases=()):
+    """One operator, its mileage records, incidents and cases."""
+    return FactSet(operators=[Operator(iri=operator_iri(OPERATOR), operator_id=OPERATOR)],
+                   causes=[Cause(iri=CORROSION, label="CORROSION FAILURE"),
+                           Cause(iri=EXTERNAL, label="EXTERNAL CORROSION", broader_iri=CORROSION),
+                           Cause(iri=OTHER, label="EXCAVATION DAMAGE")],
+                   incidents=list(incidents), cases=list(cases), mileage=list(records))
+
+
+def test_features_count_only_line_pipe_before_as_of():
+    records = [mileage(2019, 100), mileage(2020, 200), mileage(2021, 300, by_decade={"1950s": 90, "1980s": 150,
+                                                                                    "unknown": 60}),
+               mileage(2021, 100, state="LA"), mileage(2021, 0, state="OK")]
+    corroded = incident("1", date(2020, 3, 1), cause=EXTERNAL)
+    plain = incident("2", date(2021, 2, 1))
+    later = incident("3", date(2021, 9, 1))
+    not_line_pipe = incident("4", date(2020, 5, 1), line_pipe=False)
+    cases = [case("old", date(2016, 6, 30)), case("in", date(2018, 1, 15)), case("edge", date(2021, 6, 30)),
+             case("after", date(2021, 9, 1))]
+    facts = facts_with(records, [corroded, plain, later, not_line_pipe], cases)
+    features = unit_features(facts, {corroded.iri, later.iri, not_line_pipe.iri}, date(2021, 6, 30))
+    assert list(features.index) == [("hl", OPERATOR, "LA"), ("hl", OPERATOR, "TX")]  # no mileage in 2021: no unit
+    tx = features.loc[("hl", OPERATOR, "TX")]
+    assert (tx.incident_count, tx.sig_count, tx.corrosion_count) == (2, 1, 1)
+    assert tx.miles == 300 and tx.exposure == pytest.approx(0.6)  # 2019 to 2021, in 1,000 mile-years
+    assert tx.sig_rate == pytest.approx(1 / 0.6) and tx.incident_rate == pytest.approx(2 / 0.6)
+    assert tx.enforcement_rate == pytest.approx(2 / 0.4)  # two cases in (2016-06-30, 2021-06-30], 400 miles across states
+    assert tx.old_pipe_share == pytest.approx(90 / 240)  # the unknown decade is left out
+    la = features.loc[("hl", OPERATOR, "LA")]
+    assert (la.incident_count, la.old_pipe_share, la.enforcement_rate) == (0, 0, pytest.approx(2 / 0.4))
+
+
+def test_outcome_rate_uses_average_miles():
+    records = [mileage(2022, 100), mileage(2023, 300), mileage(2025, 400)]
+    inside = incident("1", date(2022, 6, 1))
+    outside = incident("2", date(2024, 1, 1))
+    rates = outcome_rates(facts_with(records, [inside, outside]), {inside.iri, outside.iri}, date(2022, 1, 1),
+                          date(2023, 12, 31))
+    assert rates[("hl", OPERATOR, "TX")] == pytest.approx(2.5, abs=0.01)  # 1 / (0.2 thousand miles * 2 years)
+    late = incident("3", date(2026, 3, 1))  # 2026 has no annual report: its miles are 2025's
+    start, end = date(2026, 1, 1), date(2026, 8, 31)
+    rates = outcome_rates(facts_with(records, [late]), {late.iri}, start, end)
+    assert rates[("hl", OPERATOR, "TX")] == pytest.approx(1 / (0.4 * (end - start).days / 365.25))
+
+
+def test_small_units_arent_scored():
+    def pair(system, n):  # n units in Texas; the last has 50 miles, the highest score and the highest rate
+        index = pd.MultiIndex.from_tuples([(system, op, "TX") for op in range(1, n + 1)],
+                                          names=["system", "operator_id", "state"])
+        miles = pd.Series([500.0] * (n - 1) + [50.0], index=index)
+        scores = pd.Series([float(n - i) for i in range(n - 1)] + [100.0], index=index)
+        return index, miles, scores
+
+    hl, hl_miles, hl_scores = pair("hl", 12)
+    gt, gt_miles, gt_scores = pair("gt", 10)
+    rates = pd.Series(0.0, index=hl.append(gt))
+    for unit, rate in {("hl", 9, "TX"): 5.0, ("hl", 10, "TX"): 4.0, ("hl", 12, "TX"): 9.0,
+                       ("gt", 1, "TX"): 3.0, ("gt", 10, "TX"): 8.0}.items():
+        rates[unit] = rate
+    features = pd.DataFrame({"miles": pd.concat([hl_miles, gt_miles])})
+    result = evaluate(pd.concat([hl_scores, gt_scores]), features, rates)
+    # hl: 11 scored units, so 2 positives (units 9 and 10); gt keeps 9 scored units and is dropped
+    ideal = 5 / 1 + 4 / math.log2(3)
+    assert result == {"pairs": 1, "precision_at_10": 0.2,
+                      "ndcg_at_10": pytest.approx((5 / math.log2(10) + 4 / math.log2(11)) / ideal)}
+
+
+def test_metrics_by_hand():
+    assert precision_at_k(["a", "b", "c"], {"a", "c"}, k=2) == 0.5
+    assert ndcg_at_k(["b", "a"], {"a": 3, "b": 1}, k=2) == pytest.approx((1 + 3 / math.log2(3))
+                                                                      / (3 + 1 / math.log2(3)))

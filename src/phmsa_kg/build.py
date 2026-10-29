@@ -142,6 +142,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     out_dir.mkdir(parents=True, exist_ok=True)
     graph.serialize(out_dir / "facts.ttl", format="turtle")
     (out_dir / "facts.json").write_text(facts.model_dump_json())
+    (out_dir / "significance.json").write_text(json.dumps(reasons))  # incident IRI -> the rule's reasons
     (out_dir / "gate-report.txt").write_text(report)
     counts: dict[str, int | str] = {
         "operators": len(facts.operators),

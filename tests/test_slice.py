@@ -1,10 +1,12 @@
+import json
+
 import pytest
 
 from phmsa_kg import config
 from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import build_facts, build_slice
 from phmsa_kg.facts.rdf import to_graph
-from phmsa_kg.ids import operator_iri
+from phmsa_kg.ids import incident_iri, operator_iri
 from phmsa_kg.validate.gate import apply_rules, run_gate
 
 
@@ -24,6 +26,8 @@ def test_slice_answers(raw_dir, tmp_path):
     assert cq2[0]["significant"] is True and cq2[0]["phmsa_flag"] is True
     assert {row["reason"] for row in cq2} == {"at least 50 barrels of another liquid",
                                               "cost of at least $50,000 in 1984 dollars"}
+    rule = json.loads((r.out_dir / "significance.json").read_text())  # the analytics read the rule, not PHMSA's flag
+    assert rule[incident_iri("hl", "20100181")] == sorted(row["reason"] for row in cq2)
     cq3 = ask("cq3", g)
     assert (cq3[0]["number"], cq3[0]["count"]) == ("195.446", 4)
 
