@@ -26,15 +26,21 @@ def test_check_citations():
         [Reason(text="2.41 significant incidents per 1,000 mile-years", evidence=["E1"]),
          Reason(text="2.5 significant incidents per 1,000 mile-years", evidence=["E1"]),
          Reason(text="31 incidents", evidence=["E9"]),
-         Reason(text="31 incidents", evidence=[])],
+         Reason(text="31 incidents", evidence=[]),
+         Reason(text="The operator runs 193.7 miles of pipe", evidence=["E1"]),
+         Reason(text="Alleged violation of 195.404 in 31 cases", evidence=["E1"]),
+         Reason(text="Alleged violation of 195.573 in 31 cases", evidence=["E1"]),
+         Reason(text="Alleged violation of 49 CFR 195.573(b)(1) in 31 cases", evidence=["E1"])],
         [RuleToCheck(section="195.452", why="alleged in past cases", evidence=["E1"]),
          RuleToCheck(section="195.573", why="alleged in past cases", evidence=["E1"])])
     failures = check_citations(brief, ledger_with_e1())
-    assert len(failures) == 4
+    assert len(failures) == 6
     assert "rank 1 reason 2" in failures[0] and "2.5" in failures[0]
     assert "rank 1 reason 3" in failures[1] and "E9" in failures[1]
     assert "rank 1 reason 4" in failures[2]
-    assert "rank 1 rule 1" in failures[3] and "195.452" in failures[3]
+    assert "rank 1 reason 5" in failures[3] and "193.7" in failures[3]  # a section-looking figure stays a figure
+    assert "rank 1 reason 6" in failures[4] and "195.404" in failures[4]  # a section the evidence doesn't name
+    assert "rank 1 rule 1" in failures[5] and "195.452" in failures[5]
 
 
 def test_strip_failing_moves_claims():
@@ -63,14 +69,16 @@ def test_budget_guard(tmp_path, monkeypatch):
 
 
 class FakeClient:
-    """Stands in for anthropic.Anthropic: one investigator message, then the writer's drafts in turn."""
+    """Stands in for anthropic.Anthropic: one investigator message, then the writer's replies in turn.
 
-    def __init__(self, drafts: list[BriefDraft]):
-        self.drafts = iter(drafts)
-        self.parse_calls: list[dict] = []
+    A reply is the writer's stop_reason and its text, which is a draft as JSON when all goes well."""
+
+    def __init__(self, replies: list[tuple[str, str]]):
+        self.replies = iter(replies)
+        self.create_calls: list[dict] = []
         self.runner_calls: list[dict] = []
         self.beta = SimpleNamespace(messages=SimpleNamespace(tool_runner=self.tool_runner))
-        self.messages = SimpleNamespace(parse=self.parse)
+        self.messages = SimpleNamespace(create=self.create)
 
     def tool_runner(self, **kwargs):
         self.runner_calls.append(kwargs)
@@ -78,10 +86,29 @@ class FakeClient:
         return iter([SimpleNamespace(usage=usage, stop_reason="end_turn",
                                      content=[SimpleNamespace(type="text", text="Notes on unit 1.")])])
 
-    def parse(self, **kwargs):
-        self.parse_calls.append(kwargs)
+    def create(self, **kwargs):
+        self.create_calls.append(kwargs)
+        stop_reason, text = next(self.replies)
         usage = SimpleNamespace(input_tokens=2000, output_tokens=500)
-        return SimpleNamespace(usage=usage, stop_reason="end_turn", parsed_output=next(self.drafts))
+        return SimpleNamespace(usage=usage, stop_reason=stop_reason,
+                               content=[SimpleNamespace(type="text", text=text)])
+
+
+def drafted(brief: BriefDraft) -> tuple[str, str]:
+    return "end_turn", brief.model_dump_json()
+
+
+@pytest.mark.parametrize("reply", [("max_tokens", '{"question": "Which units first?", "ranking": [{"rank": 1'),
+                                   ("refusal", "I can't help with that."),
+                                   ("end_turn", '{"question": "Which units first?"}')])
+def test_a_writer_reply_that_fails_is_still_logged(tmp_path, monkeypatch, reply):
+    log = tmp_path / "llm-usage.jsonl"
+    monkeypatch.setattr(single, "USAGE_LOG", log)
+    with pytest.raises(single.AgentFailed):
+        single.write_brief("Which units first?", ledger_with_e1(), "notes", FakeClient([reply]))
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [entry["purpose"] for entry in entries] == ["brief"]  # the spend guard sees what the failed call cost
+    assert entries[0]["cost"] == pytest.approx(2000 * 0.10 / 1e6 + 500 * 0.50 / 1e6)
 
 
 def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
@@ -90,15 +117,16 @@ def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
     good = Reason(text="2.41 significant incidents per 1,000 mile-years", evidence=["E1"])
     first = draft([good, Reason(text="2.5 significant incidents", evidence=["E1"])])
     second = draft([good, Reason(text="3.7 significant incidents", evidence=["E1"])])
-    client = FakeClient([first, second])
+    client = FakeClient([drafted(first), drafted(second)])
     tools = SimpleNamespace(ledger=ledger_with_e1())
 
     brief = single.run_brief("Which units first?", "TX", "hl", client=client, tools=tools)
 
-    assert len(client.parse_calls) == 2
-    retry = json.dumps(client.parse_calls[1]["messages"])
+    assert len(client.create_calls) == 2
+    assert client.create_calls[0]["output_config"]["format"]["type"] == "json_schema"
+    retry = json.dumps(client.create_calls[1]["messages"])
     assert "rank 1 reason 2" in retry and "2.5 significant incidents" in retry
-    assert "rank 1 reason" not in json.dumps(client.parse_calls[0]["messages"])
+    assert "rank 1 reason" not in json.dumps(client.create_calls[0]["messages"])
     assert [tool.name for tool in client.runner_calls[0]["tools"]] == [
         "rank_operators", "operator_profile", "enforcement_history", "cited_sections", "section_text"]
     assert [reason.text for reason in brief.ranking[0].reasons] == [good.text]

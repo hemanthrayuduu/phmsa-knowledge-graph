@@ -16,6 +16,7 @@ from typing import Any
 import anthropic
 import neo4j
 from anthropic import beta_tool
+from pydantic import ValidationError
 
 from phmsa_kg import config
 from phmsa_kg.agents.brief import Brief, BriefDraft, check_citations, strip_failing
@@ -34,8 +35,8 @@ INVESTIGATOR_PROMPT = """You investigate pipeline-safety risk for an inspector. 
 PHMSA incident, enforcement, mileage and federal rule data, and they are your only source.
 
 Work in this order:
-1. Call rank_operators first, for the state and system you are asked about.
-2. For each of the top 5 units it returns, call operator_profile and enforcement_history.
+1. Call rank_operators first, with k=5, for the state and system you are asked about.
+2. For each of the 5 units it returns, call operator_profile and enforcement_history.
 3. Call section_text for the rules worth checking: the sections an operator's enforcement history cites most, and \
 the sections cited for the causes behind its incidents (cited_sections lists them for a cause category).
 
@@ -56,8 +57,9 @@ the evidence are per 1,000 mile-years.
 write a rule's section as its number, like 195.452.
 - Put mileage and data gaps under caveats.
 - An empty or missing tool result means no data was found. It is never evidence that something did not happen.
-- Write one ranked unit for each unit in the ledger's ranking, in rank order. `operator` is the operator id and \
-`operator_name` its name. Give each unit its reasons and the rules to check, or none when the ledger supports none.
+- Write one ranked unit for each of the 5 units in the ledger's ranking, in rank order, and no others. `operator` is \
+the operator id and `operator_name` its name. Give each unit its reasons and the rules to check, or none when the \
+ledger supports none.
 
 When you are told that claims failed the citation check, fix each one so that it states only what its cited \
 evidence shows, or drop it."""
@@ -211,13 +213,18 @@ def write_brief(question: str, ledger: EvidenceLedger, notes: str, client: anthr
     if failures:
         content += ("\n\nThese claims failed the citation check. Fix each so that it states only what its cited "
                     "evidence shows, or drop it:\n" + "\n".join(f"- {failure}" for failure in failures))
-    response = client.messages.parse(model=MODEL, max_tokens=16000, system=WRITER_PROMPT,
-                                     messages=[{"role": "user", "content": content}], output_format=BriefDraft)
+    # `messages.create` and not `messages.parse`: parse raises on a truncated or refused reply before its usage can be
+    # logged, and the usage log is all the spend guard reads.
+    response = client.messages.create(
+        model=MODEL, max_tokens=16000, system=WRITER_PROMPT, messages=[{"role": "user", "content": content}],
+        output_config={"format": {"type": "json_schema", "schema": anthropic.transform_schema(BriefDraft)}})
     log_usage(response.usage, "brief")
     _check_stop(response.stop_reason, "brief")
-    if response.parsed_output is None:
-        raise AgentFailed("The brief came back without a draft that fits the schema.")
-    return response.parsed_output
+    text = "".join(block.text for block in response.content if block.type == "text")
+    try:
+        return BriefDraft.model_validate_json(text)
+    except ValidationError as invalid:
+        raise AgentFailed(f"The brief doesn't fit its schema: {invalid}") from invalid
 
 
 def ranking_date(ledger: EvidenceLedger) -> str:

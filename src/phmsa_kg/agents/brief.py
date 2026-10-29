@@ -55,8 +55,9 @@ class Brief(BriefDraft):
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 SECTION_NUMBER = re.compile(r"\d+\.\d+")
-# 195.452, 195.452(b)(1) and 49 CFR 195.452 are rule references, not figures: their digits aren't checked as numbers.
-SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])19\d\.\d+(?:\([A-Za-z0-9]+\))*")
+# 195.452, 195.452(b)(1) and 49 CFR 195.452 look like rule references. One that the cited evidence names is a reference,
+# not a figure; one that it doesn't stays a figure (193.7 miles), which must match a cited value like any other.
+SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])(?P<number>19\d\.\d+)(?:\([A-Za-z0-9]+\))*")
 # "per 1,000 mile-years" is the unit of the project's rates, so the 1,000 isn't a figure either.
 RATE_UNIT = re.compile(r"\bper\s+1,?000\b", re.IGNORECASE)
 CLAIM_KEY = re.compile(r"rank \d+ (?:reason|rule) \d+")  # how a failure line begins
@@ -73,9 +74,13 @@ def _leaves(value: Any) -> Iterator[int | float | str]:
         yield value
 
 
-def claim_numbers(text: str) -> list[str]:
-    """The figures in a claim, commas removed, without rule references and the rate unit's 1,000."""
-    text = SECTION_REFERENCE.sub(" ", RATE_UNIT.sub(" ", text))
+def claim_numbers(text: str, items: list[EvidenceItem]) -> list[str]:
+    """The figures in a claim, commas removed, without the rate unit's 1,000 and the rule references `items` name."""
+
+    def reference(found: re.Match[str]) -> str:
+        return " " if _section_found(found.group("number"), items) else found.group("number")
+
+    text = SECTION_REFERENCE.sub(reference, RATE_UNIT.sub(" ", text))
     return [found.replace(",", "") for found in NUMBER.findall(text)]
 
 
@@ -119,7 +124,7 @@ def _problems(text: str, evidence: list[str], section: str | None, ledger: Evide
     cited = ", ".join(evidence)
     problems = []
     values = evidence_numbers(held)
-    for claimed in claim_numbers(text):
+    for claimed in claim_numbers(text, held):
         if not any(_matches(claimed, value) for value in values):
             problems.append(f"the number {claimed} is in none of the values of {cited}")
     if section is not None and not _section_found(section, held):
