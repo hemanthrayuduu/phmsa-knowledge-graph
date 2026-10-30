@@ -1,6 +1,8 @@
-// CQ4 in the incident network: line-pipe incidents per 1,000 mile-years, by the decade the pipe was installed.
-// $state null means national. A mile-year is an onshore mile in one report year, in the decade its pipe was installed;
-// the miles with no known decade are left out. The same rules as decade_rates in analytics/rates.py.
+// CQ4 in the incident network: line-pipe incidents per 1,000 mile-years, by the decade the item involved was installed.
+// That item is often a valve, pig trap, flange or fitting, not the pipe, but the miles are pipe only, in the decade
+// the pipe was installed, so the rate for a newer decade is not the rate of the pipe laid then. $state null means
+// national. A mile-year is an onshore mile in one report year; the miles with no known decade are left out. The same
+// rules as decade_rates in analytics/rates.py.
 WITH ['pre-1940', '1940s', '1950s', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'] AS decades
 UNWIND range(0, size(decades) - 1) AS position
 WITH position, decades[position] AS decade, 'onshore_miles_' + replace(decades[position], '-', '_') AS property

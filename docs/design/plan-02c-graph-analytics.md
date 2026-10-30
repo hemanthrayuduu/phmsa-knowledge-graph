@@ -47,7 +47,7 @@ It also adds the most central rule sections, and gives the agent tools for commu
 1. **A company with a few incidents gets a one-cause profile and looks like everyone with that cause.** Profiles need at least `MIN_INCIDENTS = 5` incidents up to `as_of`, and look-alikes need 5 incidents or `MIN_CASES = 3` cases. Pinned in Task 3 by `test_small_operators_are_left_out`.
 2. **Future facts leaking into a profile.** An incident or case dated after `as_of` must change nothing. Pinned in Task 3 by `test_communities_ignore_the_future` and in Task 4 by `test_lookalikes_ignore_the_future`.
 3. **A projection left behind after an error,** or a second run clashing with it. Each projection has a unique name and is dropped in `finally`. Pinned in Task 3 by `test_communities_repeat_exactly`, which also covers determinism.
-4. **The two incorporation-by-reference sections (§192.7, §195.3) dominate rule centrality.** Nearly every section refers to them, so they are left out of the ranking and named in the output. Pinned in Task 3 by `test_central_rules_leave_out_incorporation_sections`.
+4. **The two incorporation-by-reference sections (§192.7, §195.3) dominate rule centrality.** Many sections refer to them, so they are left out of the ranking and named in the output. Pinned in Task 3 by `test_central_rules_leave_out_incorporation_sections`.
 5. **CQ4 at the edges:** incidents with no installation year are left out and counted in a coverage line. Incidents after 2025 are left out, because mileage ends in 2025. Gathering is never mixed into gas transmission. Pinned in Task 2 by `test_decade_rates_at_the_edges`.
 
 ---

@@ -1,8 +1,10 @@
-"""CQ4 in Python: line-pipe incident rates per 1,000 mile-years by the decade the pipe was installed.
+"""CQ4 in Python: line-pipe incident rates per 1,000 mile-years by the decade the item involved was installed.
 
 The Cypher in queries/cq4.cypher answers the same question from Neo4j, and the tests check the two against each other.
-An incident belongs to a decade by its own installation year; a mile-year is one onshore mile reported in one report
-year, in the decade its pipe was installed (the annual reports' Part I and Part J).
+An incident belongs to a decade by its own installation year, which is when the item involved was installed: often a
+valve, pig trap, flange or fitting rather than the pipe. A mile-year is one onshore mile of pipe reported in one report
+year, in the decade that pipe was installed (the annual reports' Part I and Part J). So the newer decades set equipment
+installed then against pipe installed then, and their rates are not the pipe's own.
 """
 
 from __future__ import annotations

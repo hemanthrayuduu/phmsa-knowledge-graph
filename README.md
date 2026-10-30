@@ -97,7 +97,7 @@ These rankings are inspection priorities, a place to look first. They are not fi
 
 ### Incident rates by installation decade (CQ4)
 
-`phmsa-kg ask cq4 --system gt` (or `hl`) answers the decade part of CQ4 in Cypher: line-pipe incidents per 1,000 mile-years, by the decade the pipe was installed, nationally for 2010 to 2025. A mile-year is one onshore mile in one report year. The same table is computed separately in Python, and a test checks that the two agree.
+`phmsa-kg ask cq4 --system gt` (or `hl`) answers the decade part of CQ4 in Cypher: line-pipe incidents per 1,000 mile-years, by the decade the item involved was installed, nationally for 2010 to 2025. A mile-year is one onshore mile of pipe in one report year, in the decade that pipe was installed. The same table is computed separately in Python, and a test checks that the two agree.
 
 Gas transmission:
 
@@ -133,7 +133,7 @@ Hazardous liquid:
 
 1,398 of 1,793 line-pipe incidents have an installation year.
 
-In both systems the rate is high for the oldest pipe, lowest for pipe laid from the 1970s to the 2000s, and high again for the newest, a U shape. The 2020s have the fewest mile-years and rest on few incidents (12 gas, 45 liquid). Incidents with no installation year are left out of the tables, and the line under each says how many have one. The material and manufacturer parts of CQ4 are still to come, as the [roadmap](ROADMAP.md) lists.
+In both systems the rate is high for the oldest installation years, lowest from the 1970s to the 2000s, and high again for the 2010s and 2020s, a U shape. The newer end of that shape is mostly newer equipment, not newer pipe, and the table doesn't show that newer pipe fails more. PHMSA's installation year is the year the item involved in the incident was installed, and that item can be a valve, pig trap, flange or fitting, while the mileage it is divided by counts pipe only, by the decade the pipe was installed. A check on the raw files found that for hazardous liquid, 89 to 95% of the incidents in the decades before 1970 involve pipe or a weld, against 41% for the 2000s, 34% for the 2010s and 13% for the 2020s, and that counting only pipe and welds, the liquid rates fall steadily, from 0.51 for pre-1940 to about 0.12 to 0.21 for the newest decades. The newer equipment is probably on older lines. Gas transmission uses the same field, so read its newer decades the same way. The 2020s have the fewest mile-years and rest on few incidents (12 gas, 45 liquid). Incidents with no installation year are left out of the tables, and the line under each says how many have one. The material and manufacturer parts of CQ4 are still to come, as the [roadmap](ROADMAP.md) lists.
 
 ### Communities of companies with similar failure causes (CQ5)
 
@@ -160,15 +160,17 @@ Equipment failure is the first or second cause in all four, so the communities d
 | 4 | §195.52 | Immediate notice of certain accidents. | 3.616 | 82 |
 | 5 | §195.402 | Procedural manual for operations, maintenance, and emergencies. | 2.219 | 1,423 |
 
-§192.7 (referred to by 56 sections) and §195.3 (referred to by 32) are left out of the ranking: they incorporate documents by reference, and nearly every section refers to them. Being central in the rule text is not the same as being cited often: no case cites §192.105 or §192.18, and §195.452, the most cited of the top 10, ranks tenth.
+§192.7 (referred to by 56 sections) and §195.3 (referred to by 32) are left out of the ranking: they incorporate documents by reference, and many sections refer to them. Being central in the rule text is not the same as being cited often: no case cites §192.105 or §192.18, and §195.452, the most cited of the top 10, ranks tenth.
 
 ### Look-alike companies (CQ6)
 
-`phmsa-kg lookalikes --operator 11169` lists the companies most like one company, and `lookalikes --save` keeps every company's 5 most similar in Neo4j. A company with at least 5 incidents or 3 enforcement cases is profiled by the causes of its incidents and the violation categories of its alleged violations, and embedded with FastRP; the look-alikes are the companies whose embeddings have the highest cosine similarity, computed exactly.
+`phmsa-kg lookalikes --operator 11169` lists the companies most like one company, and `lookalikes --save` keeps every company's 5 most similar in Neo4j. A company with at least 5 incidents or 3 enforcement cases is profiled by the causes of its incidents and the violation categories of its alleged violations, and embedded with FastRP; the look-alikes are the companies whose embeddings have the highest cosine similarity, computed exactly. Scores bunch near 1 (Enbridge's top 5 are 0.993 to 0.997), so read the rank, not the score.
 
-`lookalikes --penalized --seeds 10` checks whether that similarity means anything. It profiles every company using only what is dated up to 2021-12-31. A large penalty is an assessed penalty of at least $200,000, the 90th percentile of those assessed in cases opened up to then. Of 439 profiled companies, 22 were assessed one in a case opened later. For each of the 22, it takes the 5 most similar companies that weren't (80 companies in all), and asks how many of those were assessed any penalty above 0 in a case opened after 2021. With the default random start (seed 42), 17 of the 80 (21%) were, against 57 of the other 417 profiled companies (14%).
+`lookalikes --penalized --seeds 10` checks whether that similarity means anything. It profiles every company using only what is dated up to 2021-12-31. A large penalty is an assessed penalty of at least $200,000, the 90th percentile of the penalties above $0 assessed in cases opened up to then. Of 439 profiled companies, 22 were assessed one in a case opened later. For each of the 22, it takes the 5 most similar companies that weren't (80 companies in all), and asks how many of those were assessed any penalty above $0 in a case opened after 2021.
 
-The exact rate depends on FastRP's random start. Over seeds 1 to 10, the share of look-alikes later penalized was 21% at the lowest, 24% on average and 27% at the highest, against 14% for the other companies every time, because the 22 companies and that base rate don't depend on the seed. So the look-alikes were penalized more often than other companies under every seed tried, but the size of the gap varies. The 417 include every profiled company, including those with only incidents and no enforcement cases, so it is a rough comparison. This is one cutoff date and 22 companies, and no significance test was run.
+The exact rate depends on FastRP's random start, so the result is a range. Over seeds 1 to 10, the share of look-alikes later penalized was 21% at the lowest, 24% on average and 27% at the highest, against a base rate of 14% for the other companies every time, because the 22 companies and that base rate don't depend on the seed. With the default seed (42), for example, 17 of the 80 (21%) were, against 57 of the other 417 profiled companies (14%). So the look-alikes were penalized more often than other companies under every seed tried, but the size of the gap varies.
+
+The base rate is rough, and its biases run both ways. The 417 include the 80 look-alikes themselves, which narrows the gap, and companies with incidents but no enforcement cases, which are less likely to be penalized and widen it. The likely confounder is a company's own history: a company with earlier cases is both closer to the targets in the embedding and more likely to be penalized again, so the similarity may be picking up past enforcement more than anything else. This is one cutoff date and 22 companies, and no significance test was run.
 
 Results repeat exactly on one loaded database, but FastRP's random vectors also depend on Neo4j's internal node IDs, so after a rebuild the scores, and the order of near-ties, can shift slightly.
 
@@ -187,7 +189,7 @@ You need Python 3.12, Docker, and the data snapshot unzipped into `data/raw/` (s
 ```bash
 cp .env.example .env                         # then set NEO4J_PASSWORD
 make setup                                   # virtual environment and dependencies, including the agent's
-make up                                      # Neo4j in Docker, with Graph Data Science (the first start downloads the plugin)
+make up                                      # Neo4j in Docker, with Graph Data Science (downloaded when the container is created)
 make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
 .venv/bin/phmsa-kg backtest                  # test 1: choose the weights, score the test window, write the report
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
@@ -209,7 +211,7 @@ The one test that calls the Anthropic API (it spends under $0.10 of the LLM budg
 
 `rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
 
-Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest`, `phmsa-kg rank --state TX --system hl --save`, `phmsa-kg communities --save` for each system and `phmsa-kg lookalikes --save` in turn. The agent's community and look-alike tools read what those last commands save. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree.
+Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest`, `phmsa-kg rank --state TX --system hl --save`, `phmsa-kg communities --save` for each system and `phmsa-kg lookalikes --save` in turn. The agent's community and look-alike tools read what those last commands save. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree. The Graph Data Science plugin is downloaded when the container is created, so `make up` after `make down` needs internet access.
 
 ## Repository layout
 

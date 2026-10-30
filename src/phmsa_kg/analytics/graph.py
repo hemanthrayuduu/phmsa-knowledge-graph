@@ -24,7 +24,7 @@ PENALTY_PERCENTILE = 0.9  # a penalty is large when it is among the largest tent
 SEED = 42  # the `randomSeed` for the algorithms that take one; node similarity and Louvain take none
 AS_OF_LATEST = date(2026, 8, 31)  # the date of the last incident
 AS_OF_PENALTIES = date(2021, 12, 31)  # the penalty check profiles companies as of then; later penalties are "later"
-INCORPORATION_SECTIONS = ("192.7", "195.3")  # "documents incorporated by reference": nearly every section refers to them
+INCORPORATION_SECTIONS = ("192.7", "195.3")  # "documents incorporated by reference": many sections refer to them
 LEADERS = 5  # members named for each community: the ones with the most incidents
 TOP_CAUSES = 3
 
@@ -212,8 +212,8 @@ def operator_communities(driver, system: Literal["hl", "gt"], as_of: date = AS_O
 
 def central_rules(driver, part: int | None = None, k: int = 10) -> dict:
     """The `k` most central sections (of one part, if given) by PageRank over REFERS_TO, with the number of alleged
-    violations that cite each. §192.7 and §195.3 incorporate documents by reference and nearly every section refers
-    to them, so they would crowd out the rest: they are left out of the graph and named in `left_out`, with the number
+    violations that cite each. §192.7 and §195.3 incorporate documents by reference and many sections refer to
+    them, so they would crowd out the rest: they are left out of the graph and named in `left_out`, with the number
     of sections that refer to each."""
     left_out = list(INCORPORATION_SECTIONS)
     with projection(driver, "rules") as name, driver.session() as session:
