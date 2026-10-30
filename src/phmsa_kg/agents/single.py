@@ -209,7 +209,7 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
 
         Args:
             operator_id: The operator id from rank_operators.
-            k: How many companies to return, from 1 to 50.
+            k: How many companies to return, from 1 to 5: only the 5 most similar are saved for each company.
         """
         return json.dumps(tools.similar_operators(operator_id, k))
 

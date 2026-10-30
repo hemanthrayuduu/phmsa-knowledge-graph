@@ -7,7 +7,7 @@ import yaml
 from conftest import analytics_facts
 
 from phmsa_kg import config
-from phmsa_kg.agents.brief import BriefDraft, RankedUnit, RuleToCheck, check_citations
+from phmsa_kg.agents.brief import BriefDraft, RankedUnit, Reason, RuleToCheck, check_citations
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.agents.tools import COMMUNITY, COMMUNITY_MEMBERS, LOOKALIKES, DomainTools
 from phmsa_kg.analytics.graph import operator_communities, similarities
@@ -103,7 +103,7 @@ def test_operator_community_reads_the_saved_community():
     members = [{"iri": operator_iri(number), "name": f"OPERATOR {number}"} for number in (7, 8)]
     driver = StubDriver({COMMUNITY: [{"iri": community, "as_of": "2026-08-31", "size": 12,
                                       "top_causes": ["CORROSION FAILURE", "MATERIAL FAILURE OF PIPE OR WELD"],
-                                      "top_shares": [0.5, 0.25]}],
+                                      "top_shares": [0.5, 0.125]}],
                          COMMUNITY_MEMBERS: members})
     tools = DomainTools(driver, EvidenceLedger("test-build"))
 
@@ -111,14 +111,21 @@ def test_operator_community_reads_the_saved_community():
 
     assert item["values"] == {
         "found": True, "operator_id": 7, "system": "hl", "as_of": "2026-08-31", "community": 3, "size": 12,
-        "top_causes": [{"cause": "CORROSION FAILURE", "share": 0.5},
-                       {"cause": "MATERIAL FAILURE OF PIPE OR WELD", "share": 0.25}],
+        "top_causes": [{"cause": "CORROSION FAILURE", "share": 0.5, "share_percent": 50},
+                       {"cause": "MATERIAL FAILURE OF PIPE OR WELD", "share": 0.125, "share_percent": 13}],
         "members": ["OPERATOR 7", "OPERATOR 8"]}
     assert item["arguments"] == {"operator_id": 7, "system": "hl"} and item["tool"] == "operator_community"
     assert item["sources"] == [community, operator_iri(7), operator_iri(8)]
     assert tools.ledger.items[0].values == item["values"] and len(tools.ledger.items) == 1  # recorded before returning
     assert "phmsa_significant_flag" not in json.dumps(item)
     assert [kwargs["rows"] for query, kwargs in driver.asked if query == COMMUNITY_MEMBERS] == [10]
+
+    # a brief that says "13%" (12.5 rounded half up) or "50%" passes the citation check's number rule
+    tools.ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 7, "operator": "OPERATOR 7"}]}, [])
+    reasons = [Reason(text=f"{percent}% of the community's incidents have that cause", evidence=[item["evidence_id"]])
+               for percent in (13, 50)]
+    unit = RankedUnit(rank=1, operator="7", operator_name="OPERATOR 7", reasons=reasons, rules_to_check=[])
+    assert check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), tools.ledger) == []
 
 
 def test_an_operator_with_no_saved_community_is_not_found():
@@ -177,7 +184,7 @@ def test_tools_read_saved_communities_and_look_alikes(neo4j_driver):
     community = tools.operator_community(201, "hl")
     assert community["values"] == {
         "found": True, "operator_id": 201, "system": "hl", "as_of": "2021-12-31", "community": 2, "size": 3,
-        "top_causes": [{"cause": "EXCAVATION DAMAGE", "share": 1.0}],
+        "top_causes": [{"cause": "EXCAVATION DAMAGE", "share": 1.0, "share_percent": 100}],
         "members": ["OPERATOR 201", "OPERATOR 202", "OPERATOR 203"]}
     assert community["sources"] == [community_iri("hl", latest, 2)] + [operator_iri(n) for n in (201, 202, 203)]
     assert tools.operator_community(301, "hl")["values"] == {"found": False}  # too few incidents to be in a community

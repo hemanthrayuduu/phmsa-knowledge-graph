@@ -9,6 +9,7 @@ is an answer key: "significant" is always the project's rule.
 from __future__ import annotations
 
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from neo4j import unit_of_work
@@ -132,6 +133,11 @@ MATCH (:Operator {iri: $operator})-[r:SIMILAR_TO {as_of: as_of}]->(b:Operator)
 RETURN b.iri AS iri, toString(r.as_of) AS as_of, b.operator_id AS operator_id, b.name AS name, r.score AS similarity
 ORDER BY r.rank, b.operator_id LIMIT $k
 """
+
+
+def whole_percent(share: float) -> int:
+    """A share as a whole percent, rounded half up as the citation check rounds, so that "38%" has a value to match."""
+    return int((Decimal(str(share)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 class DomainTools:
@@ -264,7 +270,8 @@ class DomainTools:
 
     def operator_community(self, operator_id: int, system: str) -> dict:
         """The saved community an operator is in for a system (hl or gt), as of the latest date saved: its number and
-        size, its top causes with their shares of its members' incidents, and up to 10 of its members' names."""
+        size, its top causes with their shares (and the shares as whole percents) of its members' incidents, and up to
+        10 of its members' names."""
         system, operator = system.lower(), operator_iri(operator_id)
         arguments = {"operator_id": operator_id, "system": system}
 
@@ -280,7 +287,7 @@ class DomainTools:
         community = found[0]
         values = {"found": True, "operator_id": operator_id, "system": system, "as_of": community["as_of"],
                   "community": int(community["iri"].rsplit("/", 1)[1]), "size": community["size"],
-                  "top_causes": [{"cause": cause, "share": share}
+                  "top_causes": [{"cause": cause, "share": share, "share_percent": whole_percent(share)}
                                  for cause, share in zip(community["top_causes"], community["top_shares"])],
                   "members": [row["name"] for row in members]}
         return self._record("operator_community", arguments, values,
