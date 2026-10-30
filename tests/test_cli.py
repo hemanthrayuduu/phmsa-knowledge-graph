@@ -1,11 +1,14 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import neo4j
 import pytest
 
 from phmsa_kg import build as build_module
 from phmsa_kg import cli, config
 from phmsa_kg.build import BuildResult
-from phmsa_kg.cli import main
+from phmsa_kg.cli import holds_latest_build, main
+from phmsa_kg.facts.models import FactSet
 from phmsa_kg.snapshot.verify import SnapshotMismatch
 
 
@@ -59,3 +62,107 @@ def test_cli_names_each_snapshot_problem(monkeypatch, capsys):
     assert main(["slice", "--no-neo4j"]) == 1
     err = capsys.readouterr().err
     assert "raw/b.txt: checksum differs" in err and "raw/c.txt: missing" in err
+
+
+class MarkedDriver:
+    """A driver whose database holds a build marker with the given id (or none) and answers nothing else."""
+
+    def __init__(self, build_id: str | None):
+        self.build_id = build_id
+        self.asked: list[tuple[str, dict]] = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def session(self):
+        return self
+
+    def run(self, query, **parameters):
+        self.asked.append((query, parameters))
+        rows = [] if self.build_id is None else [{"id": self.build_id}]
+        return SimpleNamespace(data=lambda: rows)
+
+
+@pytest.fixture
+def latest_build(tmp_path, monkeypatch):
+    """A build directory whose latest build is `build-2`, with empty facts."""
+    (tmp_path / "build-2").mkdir()
+    (tmp_path / "build-2" / "facts.json").write_text(FactSet().model_dump_json())
+    (tmp_path / "latest.txt").write_text("build-2\n")
+    monkeypatch.setattr(config, "BUILD_DIR", tmp_path)
+    return "build-2"
+
+
+def test_the_guard_accepts_a_database_loaded_from_the_latest_build(latest_build, capsys):
+    driver = MarkedDriver(latest_build)
+
+    assert holds_latest_build(driver) is True
+
+    assert capsys.readouterr().err == ""
+    query, parameters = driver.asked[0]
+    assert "Build {project: $project}" in query and parameters == {"project": "phmsa-kg"}
+
+
+@pytest.mark.parametrize("held", [None, "build-1"])
+def test_the_guard_refuses_a_missing_or_different_build_marker(latest_build, capsys, held):
+    assert holds_latest_build(MarkedDriver(held)) is False
+    assert capsys.readouterr().err.strip() == (
+        "Neo4j doesn't hold the latest build (the Neo4j tests replace it): run make demo-db")
+
+
+def test_the_guard_explains_a_missing_build(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "BUILD_DIR", tmp_path)  # nothing built yet
+    assert holds_latest_build(MarkedDriver("build-2")) is False
+    assert "run make build first" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("argv", [["ask", "cq4", "--system", "hl"], ["communities", "--system", "gt"],
+                                  ["communities", "--system", "hl", "--save"], ["central-rules"],
+                                  ["lookalikes", "--operator", "11169"], ["lookalikes", "--penalized"],
+                                  ["lookalikes", "--save"]])
+def test_analytics_commands_refuse_a_database_that_is_not_the_latest_build(latest_build, monkeypatch, capsys, argv):
+    driver = MarkedDriver("test-fixture")  # what the Neo4j tests leave behind
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: driver)
+
+    assert main(argv) == 1
+
+    assert "Neo4j doesn't hold the latest build (the Neo4j tests replace it): run make demo-db" in (
+        capsys.readouterr().err)
+    assert len(driver.asked) == 1  # only the marker was read: nothing was answered, nothing saved
+
+
+def test_ask_cq4_notes_what_the_installation_year_describes(latest_build, monkeypatch, capsys):
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: MarkedDriver(latest_build))
+    monkeypatch.setattr(cli, "ask_neo4j_cq4", lambda driver, system, state: [
+        {"decade": "2010s", "incidents": 3, "mile_years": 1000.0, "rate": 3.0}])
+
+    assert main(["ask", "cq4", "--system", "hl"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-1] == ("Note: the year is when the item involved was installed, often a valve, fitting or other "
+                         "equipment and not the pipe, so read newer decades with care")
+    assert "0 of 0 line-pipe incidents have an installation year" in lines[-2]
+
+
+@pytest.mark.parametrize("argv", [["central-rules", "-k", "0"], ["central-rules", "-k", "-1"],
+                                  ["lookalikes", "--save", "-k", "0"], ["lookalikes", "--operator", "1", "-k", "-1"],
+                                  ["lookalikes", "--penalized", "-k", "two"]])
+def test_k_must_be_a_positive_whole_number(monkeypatch, capsys, argv):
+    def no_database(*args, **kwargs):
+        raise AssertionError("the arguments are refused before Neo4j is opened")
+
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", no_database)
+    with pytest.raises(SystemExit) as stop:
+        main(argv)
+    assert stop.value.code == 2 and "positive whole number" in capsys.readouterr().err
+
+
+def test_k_accepts_a_positive_whole_number(latest_build, monkeypatch, capsys):
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: MarkedDriver(latest_build))
+    asked = []
+    monkeypatch.setattr(cli, "central_rules", lambda driver, part, k: asked.append(k) or {"rules": [], "left_out": []})
+
+    assert main(["central-rules", "-k", "3"]) == 0 and asked == [3]

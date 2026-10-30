@@ -12,6 +12,9 @@ cross-references.
 companies that look like those that later received large penalties, and how often they were penalized too (CQ6;
 `lookalikes --save` keeps every company's look-alikes in Neo4j).
 
+`ask cq4`, `communities`, `central-rules` and `lookalikes` first check that Neo4j holds the latest build, because the
+Neo4j tests replace it with fixtures (`make demo-db` restores it).
+
 `phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
 the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
 
@@ -50,7 +53,7 @@ from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
 from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
-from phmsa_kg.load.neo4j_loader import save_assessments, save_communities, save_similarities
+from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
@@ -77,7 +80,7 @@ QUESTIONS = {
     "cq1": "Which Part 195 sections govern corrosion control, and which sections do they cross-reference?",
     "cq2": "Is incident X significant? Classify it from PHMSA's definition and explain why.",
     "cq3": "Which rule sections are cited most often in enforcement cases linked to corrosion incidents?",
-    "cq4": "How do line-pipe incident rates per 1,000 mile-years vary with the decade the pipe was installed?",
+    "cq4": "How do line-pipe incident rates per 1,000 mile-years vary with the decade the item involved was installed?",
 }
 
 
@@ -100,6 +103,37 @@ def incident_id(value: str) -> str:
         raise argparse.ArgumentTypeError(f"{value!r} isn't an incident: give the system and report number, "
                                          "like hl/20100181")
     return value
+
+
+def positive_int(value: str) -> int:
+    """`-k` counts rows to print or to save: zero or fewer would print nothing, or save nothing or everything."""
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{value!r} isn't a positive whole number")
+    return number
+
+
+BUILD_MARKER = "MATCH (b:Build {project: $project}) RETURN b.id AS id"
+
+
+def holds_latest_build(driver) -> bool:
+    """True when Neo4j was loaded from the latest build on disk. The analytics commands answer from whatever the
+    database holds, and the Neo4j tests replace it with fixtures; only a build writes the `Build` marker. When it is
+    missing or names another build, say so and return False."""
+    try:
+        latest = latest_dir().name
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
+        return False
+    with driver.session() as session:
+        rows = session.run(BUILD_MARKER, project=PROJECT).data()
+    if rows and rows[0]["id"] == latest:
+        return True
+    print("Neo4j doesn't hold the latest build (the Neo4j tests replace it): run make demo-db", file=sys.stderr)
+    return False
 
 
 def find_for_review(staged: Path, review: Path) -> None:
@@ -198,7 +232,8 @@ def rank_command(args: argparse.Namespace) -> int:
 
 def cq4_command(args: argparse.Namespace) -> int:
     """Print incident rates by installation decade for a system and, if given, a state. The table is answered from
-    Neo4j with Cypher; the line below it says how many of the line-pipe incidents have an installation year."""
+    Neo4j with Cypher; the lines below it say how many of the line-pipe incidents have an installation year, and what
+    that year describes."""
     try:
         facts = load_facts()
     except FileNotFoundError:
@@ -207,6 +242,8 @@ def cq4_command(args: argparse.Namespace) -> int:
     uri, user, password = config.neo4j_settings()
     try:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if not holds_latest_build(driver):
+                return 1
             rows = ask_neo4j_cq4(driver, args.system, args.state)
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
@@ -216,6 +253,8 @@ def cq4_command(args: argparse.Namespace) -> int:
                   "rate": "n/a" if row["rate"] is None else f"{row['rate']:.3f}"} for row in rows])
     known, total = decade_coverage(facts, args.system, args.state)
     print(f"{known:,} of {total:,} line-pipe incidents have an installation year")
+    print("Note: the year is when the item involved was installed, often a valve, fitting or other equipment and not "
+          "the pipe, so read newer decades with care")
     return 0
 
 
@@ -224,6 +263,8 @@ def communities_command(args: argparse.Namespace) -> int:
     uri, user, password = config.neo4j_settings()
     try:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if not holds_latest_build(driver):
+                return 1
             communities = operator_communities(driver, args.system, args.as_of)
             saved = save_communities(driver, communities, args.system, args.as_of) if args.save else None
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
@@ -251,6 +292,8 @@ def central_rules_command(args: argparse.Namespace) -> int:
     uri, user, password = config.neo4j_settings()
     try:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if not holds_latest_build(driver):
+                return 1
             result = central_rules(driver, args.part, args.k)
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
@@ -261,8 +304,8 @@ def central_rules_command(args: argparse.Namespace) -> int:
     print_table([{"rank": rank, "section": f"§{rule['number']}", "title": rule["title"], "score": f"{rule['score']:.3f}",
                   "citations": rule["citations"]} for rank, rule in enumerate(result["rules"], start=1)])
     if result["left_out"]:
-        print("Left out of the ranking, because they incorporate documents by reference and nearly every section "
-              "refers to them: " + ", ".join(f"§{s['number']} (referred to by {s['referenced_by']} sections)"
+        print("Left out of the ranking, because they incorporate documents by reference and many sections "
+              "refer to them: " + ", ".join(f"§{s['number']} (referred to by {s['referenced_by']} sections)"
                                              for s in result["left_out"]))
     return 0
 
@@ -278,6 +321,8 @@ def lookalikes_command(args: argparse.Namespace) -> int:
     uri, user, password = config.neo4j_settings()
     try:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if not holds_latest_build(driver):
+                return 1
             if args.save:
                 saved = save_similarities(driver, similarities(driver, as_of, args.k), as_of)
             elif args.penalized:
@@ -307,7 +352,8 @@ def lookalikes_command(args: argparse.Namespace) -> int:
         print(f"No penalty was assessed up to {as_of}, or no company has a profile: is Neo4j loaded? Run make build.")
         return 0
     print(f"A large penalty is an assessed penalty of at least ${result['threshold']:,.0f}, the "
-          f"{round(PENALTY_PERCENTILE * 100)}th percentile of those assessed in cases opened up to {as_of}.")
+          f"{round(PENALTY_PERCENTILE * 100)}th percentile of the penalties above $0 assessed in cases opened up to "
+          f"{as_of}.")
     print(f"{len(result['targets'])} of {result['embedded']} companies were assessed one in a case opened later. "
           f"Their {args.k} most similar companies that weren't:")
     for target in result["targets"]:
@@ -391,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
     grouping.add_argument("--save", action="store_true", help="also save the communities to Neo4j")
     centrality = commands.add_parser("central-rules", help="rank the rule sections by how central they are")
     centrality.add_argument("--part", type=int, choices=[192, 195], help="only this part (default: both)")
-    centrality.add_argument("-k", type=int, default=10, help="how many sections to print (default: 10)")
+    centrality.add_argument("-k", type=positive_int, default=10, help="how many sections to print (default: 10)")
     similar = commands.add_parser(
         "lookalikes", help="find the companies most like one another, or like those that later received large "
                            "penalties (CQ6)",
@@ -407,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--save", action="store_true", help="save every company's look-alikes to Neo4j (SIMILAR_TO)")
     similar.add_argument("--as-of", type=date.fromisoformat,
                          help="use what was dated up to this day (default: 2026-08-31, or 2021-12-31 for --penalized)")
-    similar.add_argument("-k", type=int, default=5, help="look-alikes for each company (default: 5)")
+    similar.add_argument("-k", type=positive_int, default=5, help="look-alikes for each company (default: 5)")
     similar.add_argument("--seeds", type=int, metavar="N",
                          help="with --penalized: also run FastRP with seeds 1 to N and print the minimum, mean and "
                               "maximum of the share of look-alikes later penalized")
