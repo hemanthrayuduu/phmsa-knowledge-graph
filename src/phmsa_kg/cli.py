@@ -53,6 +53,7 @@ from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
 from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
+from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
@@ -69,6 +70,7 @@ from phmsa_kg.snapshot.scrub import (
     find_names,
     read_keeps,
     read_review,
+    read_scrubs,
     staged_texts,
     write_review,
 )
@@ -171,7 +173,8 @@ def run_snapshot(args: argparse.Namespace) -> int:
             for group, changed in apply_review(staged, read_review(review)).items():
                 print(f"{group}: {changed} {'texts' if group == ORDERS else 'narratives'} changed")
         elif args.step == "release":
-            check_privacy(staged_texts(staged), read_keeps(review))  # raises ScrubIncomplete naming what is left
+            # raises ScrubIncomplete naming what is left, and each scrub row that wasn't applied
+            check_privacy(staged_texts(staged), read_keeps(review), read_scrubs(review))
             archive = release(staged, args.tag, next_sources(load_snapshot(), staged))
             files = len((staged / "SHA256SUMS").read_text().splitlines())
             print(f"Privacy check passed. SHA256SUMS lists {files} files → {archive}")
@@ -503,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = build_slice(operators=None if getattr(args, "all", False) else config.SLICE_OPERATORS,
                                  load_neo4j=not args.no_neo4j)
-        except SnapshotMismatch as failure:
+        except (SnapshotMismatch, ContactDetailsPresent) as failure:
             print(failure, file=sys.stderr)
             return 1
         except SignificanceMismatch as failure:

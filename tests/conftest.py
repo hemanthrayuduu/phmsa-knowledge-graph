@@ -126,6 +126,9 @@ ANNUAL_GT_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEME
                      "PARTA2NAMEOFCOMP", "PARTA5COMMODITY", "INTER_INTRA", "STATE_NAME", "PARTJTTOTAL",
                      *[f"{part}{suffix}" for part in ("PARTJTON", "PARTJGONA", "PARTJGONB", "PARTJGONC", "PARTJGOFF")
                        for suffix in [*_DECADE_SUFFIXES, "TOTAL"]]]  # the Part J columns the reader uses
+ANNUAL_PEOPLE_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID",
+                         "PARTNPREPNAME", "PARTNPREPTITLE", "PARTNPREPEMAIL", "PARTNPREPPHONE", "PARTOPREPSENAME",
+                         "PARTOPREPSETITLE", "PARTOPREPSEEMAIL", "PARTOPREPSETELE"]  # Part N to O: who filed and signed
 
 
 def _annual_row(columns: list[str], operator: int | None, state: str, cells: dict) -> dict:
@@ -146,18 +149,21 @@ def j_row(operator: int | None, state: str, **cells) -> dict:
 
 
 def write_annual(directory: Path, year: int, hl: list[dict] | None = None, gt: list[dict] | None = None) -> None:
-    """Both annual-report workbooks for one year, laid out as PHMSA's are: two title rows, then the header row."""
+    """Both annual-report workbooks for one year, laid out as PHMSA's are: two title rows, then the header row. Each
+    also has its Part N to O sheet, with no rows: the people columns are empty."""
     import openpyxl
 
-    for name, sheet, columns, rows in (
-            (f"annual_hazardous_liquid_{year}.xlsx", "HL AR Part I", ANNUAL_HL_COLUMNS, hl or []),
-            (f"annual_gas_transmission_gathering_{year}.xlsx", "GT AR Part J", ANNUAL_GT_COLUMNS, gt or [])):
+    for name, prefix, sheet, columns, rows in (
+            (f"annual_hazardous_liquid_{year}.xlsx", "HL AR", "HL AR Part I", ANNUAL_HL_COLUMNS, hl or []),
+            (f"annual_gas_transmission_gathering_{year}.xlsx", "GT AR", "GT AR Part J", ANNUAL_GT_COLUMNS, gt or [])):
         workbook = openpyxl.Workbook()
         worksheet = workbook.active
         worksheet.title = sheet
-        worksheet.append(["One Report can have both Interstate and Intrastate and multiple States"])
-        worksheet.append(["Records sorted by REPORT_YEAR, OPERATOR_ID, PARTA5COMMODITY, REPORT_NUMBER."])
-        worksheet.append(columns)
+        people = workbook.create_sheet(f"{prefix} Part N to O")
+        for part, header in ((worksheet, columns), (people, ANNUAL_PEOPLE_COLUMNS)):
+            part.append(["One Report can have both Interstate and Intrastate and multiple States"])
+            part.append(["Records sorted by REPORT_YEAR, OPERATOR_ID, PARTA5COMMODITY, REPORT_NUMBER."])
+            part.append(header)
         for row in rows:
             worksheet.append([year if column == "REPORT_YEAR" and row[column] is None else row[column]
                               for column in columns])

@@ -9,6 +9,7 @@ from phmsa_kg import cli, config
 from phmsa_kg.build import BuildResult
 from phmsa_kg.cli import holds_latest_build, main
 from phmsa_kg.facts.models import FactSet
+from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.snapshot.verify import SnapshotMismatch
 
 
@@ -62,6 +63,15 @@ def test_cli_names_each_snapshot_problem(monkeypatch, capsys):
     assert main(["slice", "--no-neo4j"]) == 1
     err = capsys.readouterr().err
     assert "raw/b.txt: checksum differs" in err and "raw/c.txt: missing" in err
+
+
+def test_cli_reports_contact_details(monkeypatch, capsys):
+    def refuse(**kwargs):  # a reader found a value in a people column, so nothing is built
+        raise ContactDetailsPresent(["annual_hazardous_liquid_2020.xlsx PARTNPREPEMAIL"])
+
+    monkeypatch.setattr(cli, "build_slice", refuse)
+    assert main(["build", "--all", "--no-neo4j"]) == 1
+    assert "contact details found in annual_hazardous_liquid_2020.xlsx PARTNPREPEMAIL" in capsys.readouterr().err
 
 
 class MarkedDriver:

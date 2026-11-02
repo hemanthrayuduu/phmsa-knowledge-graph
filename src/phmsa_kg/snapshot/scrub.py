@@ -23,10 +23,23 @@ from openpyxl.utils import get_column_letter
 from pydantic import BaseModel
 
 NAME = "[NAME]"
+_TITLE = r"(?i:MR|MRS|MS|MISS|DR)"
+_LETTER, _CAPITAL, _LOWER = "A-Za-zÀ-ÖØ-öø-ÿ", "A-ZÀ-ÖØ-Þ", "a-zß-öø-ÿ"  # Latin-1's letters
+_APOSTROPHE = "'’"  # orders mostly write the typographic one
+_NOT_A_TITLE = rf"(?!{_TITLE}(?![{_LETTER}{_APOSTROPHE}\-]))"  # so OAK DR MR JONES gives MR JONES, not DR MR
 # An honorific in any case, then a name: one word in capitals, as narratives write it, or one to three title-case
-# words on one line, as letters write it. An initial such as `S.` counts as a word.
-HONORIFIC = re.compile(r"\b(?i:MR|MRS|MS|MISS|DR)\.?\s+(?:[A-Z][A-Z'\-]+(?![A-Za-z])"
-                       r"|(?:[A-Z][a-z][A-Za-z'\-]*|[A-Z]\.)(?: +(?:[A-Z][a-z][A-Za-z'\-]*|[A-Z]\.)){0,2})")
+# words on one line, as letters write it. An initial such as `S.` counts as a word, and no word is an honorific.
+# The shapes matched until now are tried first, so each match they made is still made and the reviewed keeps line up.
+_WORD = r"(?:[A-Z][a-z][A-Za-z'\-]*|[A-Z]\.)"
+_EARLIER = (rf"\.?\s+{_NOT_A_TITLE}(?:[A-Z][A-Z'\-]+(?![A-Za-z])"
+            rf"|{_WORD}(?: +{_NOT_A_TITLE}{_WORD}){{0,2}})")
+# Then the shapes they missed: a name right after the dot (MR.SMITH), an apostrophe after the first capital
+# (O'Brien), and Latin capitals (Élise).
+_ADDED_WORD = rf"(?:[{_CAPITAL}](?:[{_APOSTROPHE}][{_CAPITAL}])?[{_LOWER}][{_LETTER}{_APOSTROPHE}\-]*|[{_CAPITAL}]\.)"
+_ADDED = (rf"(?:\.\s*|\s+){_NOT_A_TITLE}(?:[{_CAPITAL}][{_CAPITAL}{_APOSTROPHE}\-]+(?![{_LETTER}])"
+          rf"|{_ADDED_WORD}(?: +{_NOT_A_TITLE}{_ADDED_WORD}){{0,2}})")
+HONORIFIC = re.compile(rf"\b(?:{_TITLE}{_EARLIER}|{_TITLE}{_ADDED})")
+_CANDIDATE = re.compile(rf"(?=({HONORIFIC.pattern}))")  # a match wherever one starts, even inside another
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
 # A US number: (713) 555-0100, 713-555-0100, 713.555.0100 or 713 555 0100. Report numbers, dates and dockets don't fit.
 PHONE = re.compile(r"(?:(?<!\w)\(\d{3}\) ?|\b\d{3}[-. ])\d{3}[-. ]\d{4}\b")
@@ -56,18 +69,26 @@ class ScrubIncomplete(Exception):
 
 
 def find_names(records: Iterable[tuple[str, str, str]]) -> list[NameHit]:
-    """Every honorific candidate in the `(source, key, text)` records, in order."""
-    return [NameHit(source=source, key=key, match=found.group(0),
-                    context=text[max(0, found.start() - 60):found.end() + 60])
-            for source, key, text in records for found in HONORIFIC.finditer(text)]
+    """Every honorific candidate in the `(source, key, text)` records, in order. Candidates may overlap, so a match of
+    an added shape can't hide a match the earlier shapes make, as `MR.SMITH-DR JONES` would hide `DR JONES`."""
+    return [NameHit(source=source, key=key, match=found.group(1),
+                    context=text[max(0, found.start(1) - 60):found.end(1) + 60])
+            for source, key, text in records for found in _CANDIDATE.finditer(text)]
+
+
+def _whole(span: str) -> re.Pattern[str]:
+    """`span` where it stands as whole words."""
+    return re.compile(rf"(?<!\w){re.escape(span)}(?!\w)")
 
 
 def scrub_text(text: str, spans: Iterable[str]) -> str:
-    """`text` with each span, where it stands as whole words, replaced by [NAME], the longest span first; then each
-    e-mail address and phone number replaced by `[email removed]` or `[phone removed]`."""
+    """`text` with each e-mail address and phone number replaced by `[email removed]` or `[phone removed]`; then each
+    span, where it stands as whole words, replaced by [NAME], the longest span first. The addresses go first, so a
+    name inside one can't break it up and leave the rest of it behind."""
+    text = PHONE.sub("[phone removed]", EMAIL.sub("[email removed]", text))
     for span in sorted({span for span in spans if span.strip()}, key=lambda span: (-len(span), span)):
-        text = re.sub(rf"(?<!\w){re.escape(span)}(?!\w)", NAME, text)
-    return PHONE.sub("[phone removed]", EMAIL.sub("[email removed]", text))
+        text = _whole(span).sub(NAME, text)
+    return text
 
 
 def write_review(hits: Iterable[NameHit], path: Path) -> None:
@@ -81,15 +102,16 @@ def write_review(hits: Iterable[NameHit], path: Path) -> None:
 
 
 def _reviewed(path: Path) -> list[dict[str, str]]:
-    """The review list's rows, each decided: `scrub` with a span to replace, or `keep`."""
-    with Path(path).open(newline="", encoding="utf-8") as handle:
+    """The review list's rows, each decided: `scrub` with a span to replace, or `keep`. The list may start with the
+    byte-order mark a spreadsheet adds, and each span is taken without the spaces around it."""
+    with Path(path).open(newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle))
     for row in rows:
         row["decision"] = row["decision"].strip().lower()
+        row["replace"] = row["replace"].strip()
     undecided = [f"{path} row {number}: decide scrub (with a span to replace) or keep"
                  for number, row in enumerate(rows, start=2)  # row 1 is the header
-                 if row["decision"] not in ("scrub", "keep")
-                 or (row["decision"] == "scrub" and not row["replace"].strip())]
+                 if row["decision"] not in ("scrub", "keep") or (row["decision"] == "scrub" and not row["replace"])]
     if undecided:
         raise ScrubIncomplete(undecided)
     return rows
@@ -109,15 +131,31 @@ def read_keeps(path: Path) -> set[tuple[str, str, str]]:
     return {(row["source"], row["key"], row["match"]) for row in _reviewed(path) if row["decision"] == "keep"}
 
 
-def check_privacy(records: Iterable[tuple[str, str, str]], keeps: set[tuple[str, str, str]]) -> None:
-    """Raise ScrubIncomplete naming each e-mail address and phone number left in the records, and each name candidate
-    that isn't a reviewed keep. A release checks the staged texts this way first."""
+def read_scrubs(path: Path) -> dict[int, tuple[str, str, str]]:
+    """The review's `scrub` rows by their row number, as `(source, key, span)`: a release checks each was applied."""
+    return {number: (row["source"], row["key"], row["replace"])
+            for number, row in enumerate(_reviewed(path), start=2) if row["decision"] == "scrub"}
+
+
+def check_privacy(records: Iterable[tuple[str, str, str]], keeps: set[tuple[str, str, str]],
+                  scrubs: dict[int, tuple[str, str, str]]) -> None:
+    """Raise ScrubIncomplete naming each e-mail address and phone number left in the records, each name candidate
+    that isn't a reviewed keep, and each `scrub` row of the review that wasn't applied: no record has its source and
+    key, or its span still stands in the record. A release checks the staged texts this way first. A review row is
+    named by its number, never by its span."""
     problems: list[str] = []
+    texts: dict[tuple[str, str], list[str]] = defaultdict(list)
     for source, key, text in records:
+        texts[source, key].append(text)
         problems += [f"{source} {key}: an e-mail address" for _ in EMAIL.finditer(text)]
         problems += [f"{source} {key}: a phone number" for _ in PHONE.finditer(text)]
         problems += [f"{source} {key}: {hit.match!r} is not a reviewed keep"
                      for hit in find_names([(source, key, text)]) if (source, key, hit.match) not in keeps]
+    for number, (source, key, span) in sorted(scrubs.items()):
+        if (source, key) not in texts:
+            problems.append(f"review row {number}: {source} {key} matches no staged record")
+        elif any(_whole(span).search(text) for text in texts[source, key]):
+            problems.append(f"review row {number}: its span is still in {source} {key}")
     if problems:
         raise ScrubIncomplete(problems)
 
@@ -240,9 +278,11 @@ def scrub_workbook(src: Path, dst: Path, sheet: str, key_column: str, text_colum
     """Copy workbook `src` to `dst` with each narrative of `sheet` scrubbed by `scrub_text`: its row's spans, keyed by
     the key column's value, become [NAME], and e-mail addresses and phone numbers their markers.
 
-    Only the strings of the narratives that change are rewritten. A shared string that another cell also uses stays as
-    it is, and the narrative gets a new string appended to the table. Every other zip member is copied unchanged, in
-    the same order and with the same compression method. Returns the number of cells changed.
+    Only the strings of the narratives that change are rewritten. A shared string is rewritten where it stands when
+    every cell that uses it is a narrative changing to the same text. Otherwise each of those narratives points at a
+    new string appended to the table, and the old string is emptied once no cell uses it, so no unused copy of the
+    original text is left behind. Every other zip member is copied unchanged, in the same order and with the same
+    compression method. Returns the number of cells changed.
     """
     with zipfile.ZipFile(src) as book:
         members, comment = book.infolist(), book.comment
@@ -268,7 +308,8 @@ def scrub_workbook(src: Path, dst: Path, sheet: str, key_column: str, text_colum
 
     sheet_edits: list[tuple[int, int, bytes]] = []
     table_edits: list[tuple[int, int, bytes]] = []
-    appended: list[bytes] = []
+    # by shared string: each narrative using it that changes, its <v>, and its new text
+    changing: dict[int, list[tuple[re.Match[bytes], re.Match[bytes], str]]] = defaultdict(list)
     changed = 0
     for row, cell in narratives:
         index = _shared(cell)
@@ -280,19 +321,26 @@ def scrub_workbook(src: Path, dst: Path, sheet: str, key_column: str, text_colum
         if new == old:
             continue
         changed += 1
-        start = cell.start(2)
         if inline is not None:  # an inline string, rewritten in the sheet
+            start = cell.start(2)
             sheet_edits.append((start + inline.start(), start + inline.end(), _string(b"is", new)))
-        elif index is not None and uses[int(index.group(1))] == 1:  # the narrative's own string, rewritten in place
-            entry = found[int(index.group(1))]
-            table_edits.append((entry.start(), entry.end(), _string(b"si", new)))
-        elif index is not None:  # a string other cells use too: the narrative points at a new one instead
-            appended.append(_string(b"si", new))
+        elif index is not None:
+            changing[int(index.group(1))].append((cell, index, new))
+    appended: dict[str, int] = {}  # each new string's text, and its index in the table
+    for number, users in changing.items():
+        entry, only_these = found[number], len(users) == uses[number]  # no other cell, in any sheet, uses it
+        if only_these and len({new for _, _, new in users}) == 1:  # rewritten where it stands
+            table_edits.append((entry.start(), entry.end(), _string(b"si", users[0][2])))
+            continue
+        for cell, index, new in users:  # each narrative points at a new string instead
+            start = cell.start(2)
             sheet_edits.append((start + index.start(), start + index.end(),
-                                b"<v>%d</v>" % (len(entries) + len(appended) - 1)))
+                                b"<v>%d</v>" % appended.setdefault(new, len(entries) + len(appended))))
+        if only_these:  # no cell uses the original any more: empty it
+            table_edits.append((entry.start(), entry.end(), _string(b"si", "")))
     if appended:
         end = table.rindex(b"</sst>")
-        table_edits.append((end, end, b"".join(appended)))
+        table_edits.append((end, end, b"".join(_string(b"si", text) for text in appended)))
         opening = re.search(rb"<sst\b[^>]*>", table)
         unique = re.search(rb'uniqueCount="(\d+)"', opening.group(0)) if opening else None
         if opening and unique:

@@ -1,11 +1,12 @@
 from collections import Counter
 
+import openpyxl
 import pytest
 from conftest import i_row, j_row, make_incident, write_annual
 
 from phmsa_kg import config
 from phmsa_kg.ids import mileage_iri
-from phmsa_kg.ingest.incidents import read_incidents
+from phmsa_kg.ingest.incidents import ContactDetailsPresent, read_incidents
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, state_code
 
 
@@ -61,6 +62,31 @@ def test_gathering_types_are_separate_systems(tmp_path):
     records = {r.system: r for r in read_decade_mileage(years=range(2022, 2023), dirs=(tmp_path, tmp_path))}
     assert set(records) == {"gt", "gg-c", "gg-offshore"}
     assert (records["gt"].miles, records["gt"].onshore_miles, records["gg-offshore"].onshore_miles) == (10, 8, 0)
+
+
+def test_annual_report_contact_columns_must_be_empty(tmp_path):
+    write_annual(tmp_path, 2020, gt=[j_row(2, "Texas", PARTJTTOTAL=3)])
+    path = tmp_path / "annual_gas_transmission_gathering_2020.xlsx"
+
+    def add_people(**cells):  # a row of the workbook's Part N to O sheet, for operator 2's report
+        workbook = openpyxl.load_workbook(path)
+        people = workbook["GT AR Part N to O"]
+        people.append([cells.get(cell.value) for cell in people[3]])  # row 3 is the header
+        workbook.save(path)
+
+    add_people(REPORT_NUMBER="2", OPERATOR_ID=2, PARTNPREPNAME=" ")  # blank, as the snapshot has them
+    (rec,) = read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+    assert rec.miles == 3
+    add_people(REPORT_NUMBER="2", OPERATOR_ID=2, PARTNPREPPHONE=7135550100, PARTOPREPSEEMAIL="someone@example.com")
+    with pytest.raises(ContactDetailsPresent) as failure:
+        read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+    assert failure.value.columns == ["annual_gas_transmission_gathering_2020.xlsx PARTNPREPPHONE",
+                                     "annual_gas_transmission_gathering_2020.xlsx PARTOPREPSEEMAIL"]
+    workbook = openpyxl.load_workbook(path)
+    del workbook["GT AR Part N to O"]
+    workbook.save(path)
+    with pytest.raises(ValueError, match="Part N to O"):  # a workbook whose people can't be checked isn't read
+        read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
 
 
 def test_incidents_without_a_unit():

@@ -1,13 +1,18 @@
+import csv
 import zipfile
 
 import openpyxl
 import pytest
 
 from phmsa_kg.snapshot.scrub import (
+    REVIEW_COLUMNS,
     ScrubIncomplete,
     changed_cells,
     check_privacy,
     find_names,
+    read_keeps,
+    read_review,
+    read_scrubs,
     scrub_text,
     scrub_workbook,
 )
@@ -92,12 +97,35 @@ def test_scrub_workbook_copies_a_shared_string_another_cell_still_uses(tmp_path)
             "xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]
 
 
+@pytest.mark.parametrize("spans, narratives", [
+    ({"20200001": ["MS. DIAZ"], "20200002": ["MS. DIAZ"]},  # both become the same text: the string is rewritten
+     ("MET [NAME] AND DR SMITH", "MET [NAME] AND DR SMITH")),
+    ({"20200001": ["MS. DIAZ"], "20200002": ["MS. DIAZ", "DR SMITH"]},  # two texts: each gets a new string
+     ("MET [NAME] AND DR SMITH", "MET [NAME] AND [NAME]"))])
+def test_shared_string_used_by_two_narratives_leaves_no_remnant(tmp_path, spans, narratives):
+    shared_string_workbook(tmp_path / "in.xlsx", [
+        ["REPORT_NUMBER", "NARRATIVE", "OTHER"],
+        ["20200001", "MET MS. DIAZ AND DR SMITH", "SAME"],  # one shared string for both narratives, and no other cell
+        ["20200002", "MET MS. DIAZ AND DR SMITH", "SAME"]])
+    assert scrub_workbook(tmp_path / "in.xlsx", tmp_path / "out.xlsx", "incidents", "REPORT_NUMBER", "NARRATIVE",
+                          spans) == 2
+    assert changed_cells(tmp_path / "in.xlsx", tmp_path / "out.xlsx", "incidents") == {"B2", "B3"}
+    sheet = openpyxl.load_workbook(tmp_path / "out.xlsx")["incidents"]
+    assert (sheet["B2"].value, sheet["B3"].value) == narratives
+    with zipfile.ZipFile(tmp_path / "out.xlsx") as after:
+        assert "DIAZ" not in after.read("xl/sharedStrings.xml").decode()  # no string, used or not, keeps the name
+
+
 def test_contact_details_are_removed_without_review():
     text = ("CALL (713) 555-0100, 713-555-0100, 713.555.0100 OR 713 555 0100; WRITE J.DOE@EXAMPLE.COM. REPORT "
             "20200001 (SEE 20180234-30115) ON 10-28-2026 AND 2026-10-28, DOCKET PHMSA-2016-0136, CPF 3-2021-5001")
     assert scrub_text(text, []) == (
         "CALL [phone removed], [phone removed], [phone removed] OR [phone removed]; WRITE [email removed]. REPORT "
         "20200001 (SEE 20180234-30115) ON 10-28-2026 AND 2026-10-28, DOCKET PHMSA-2016-0136, CPF 3-2021-5001")
+
+
+def test_email_containing_a_name_is_removed():
+    assert scrub_text("write Jane.Roe@example.com, Ms. Roe", ["Ms. Roe", "Roe"]) == "write [email removed], [NAME]"
 
 
 def test_an_honorific_in_any_case_before_title_case_names():
@@ -107,13 +135,44 @@ def test_an_honorific_in_any_case_before_title_case_names():
         "Ms. Jane Roe", "Mr. John Q. Public", "Mr. Sam Sample", "ms. The"]  # a name on one line, initials too
 
 
+@pytest.mark.parametrize("text, found", [
+    ("Dear Mr. O'Brien:", ["Mr. O'Brien"]),  # an apostrophe after the first capital
+    ("Dear Mr. O’Brien and MR. O’NEILL:", ["Mr. O’Brien", "MR. O’NEILL"]),  # the typographic one, as orders write it
+    ("Dear Ms. Élise Roe:", ["Ms. Élise Roe"]),  # a Latin capital
+    ("CALLED MR.SMITH AT HOME", ["MR.SMITH"]),  # no space after the dot
+    ("12 OAK DR MR JONES SAID", ["MR JONES"]),  # an honorific is never the name, so DR MR can't hide MR JONES
+    ("Dear Ms. Jane O'Brien:", ["Ms. Jane"]),  # what today's shapes match stays as it is, so reviewed keeps line up
+    ("MR.SMITH-DR JONES", ["MR.SMITH-DR", "DR JONES"]),  # candidates may overlap: a new shape can't hide an old one
+])
+def test_finder_shapes(text, found):
+    assert [hit.match for hit in find_names([("raw/o/1.txt", "1", text)])] == found
+
+
 def test_the_release_check_names_contact_details_and_names_not_kept():
     records = [("raw/x.xlsx", "20200001", "CALLED [NAME] AT 713-555-0100 NEAR 12 OAK DR AND MS JONES"),
                ("raw/o/1.txt", "1", "Dear Mr. Roe: please write to j.doe@example.com")]
     keeps = {("raw/x.xlsx", "20200001", "DR AND")}
     with pytest.raises(ScrubIncomplete) as failure:
-        check_privacy(records, keeps)
+        check_privacy(records, keeps, {})
     assert failure.value.problems == [
         "raw/x.xlsx 20200001: a phone number", "raw/x.xlsx 20200001: 'MS JONES' is not a reviewed keep",
         "raw/o/1.txt 1: an e-mail address", "raw/o/1.txt 1: 'Mr. Roe' is not a reviewed keep"]
-    check_privacy([("raw/x.xlsx", "20200001", "CALLED [NAME] NEAR 12 OAK DR AND [NAME]")], keeps)  # passes
+    check_privacy([("raw/x.xlsx", "20200001", "CALLED [NAME] NEAR 12 OAK DR AND [NAME]")], keeps, {})  # passes
+
+
+def test_gate_refuses_an_unapplied_scrub_row(tmp_path):
+    review = tmp_path / "name-review.csv"
+    with review.open("w", newline="", encoding="utf-8-sig") as handle:  # as a spreadsheet saves it, marked UTF-8
+        csv.writer(handle).writerows([
+            REVIEW_COLUMNS,
+            ["raw/x.xlsx", "20200001", "MR. DOE", "", " MR. DOE ", "scrub"],  # row 2: applied
+            ["raw/x.xlsx", "20200002", "MS. ROE", "", "ROE", "scrub"],  # row 3: its span is still in the record
+            ["raw/x.xlsx", "20209999", "DR SMITH", "", "DR SMITH", "scrub"],  # row 4: no record has its key
+            ["raw/x.xlsx", "20200002", "DR AND", "", "DR AND", "keep"]])
+    assert read_review(review)["raw/x.xlsx", "20200001"] == ["MR. DOE"]  # without the spaces around it
+    records = [("raw/x.xlsx", "20200001", "CALLED [NAME]"), ("raw/x.xlsx", "20200002", "ROE SAID OAK DR AND ELM")]
+    with pytest.raises(ScrubIncomplete) as failure:
+        check_privacy(records, read_keeps(review), read_scrubs(review))
+    assert failure.value.problems == [  # each names the review row, never the span
+        "review row 3: its span is still in raw/x.xlsx 20200002",
+        "review row 4: raw/x.xlsx 20209999 matches no staged record"]
