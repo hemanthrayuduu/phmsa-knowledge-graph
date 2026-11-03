@@ -50,7 +50,7 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 | Enforcement cases | 5,089 |
 | Alleged violations (rule citations in those cases) | 17,852 |
 | Pipe-mileage records, by installation decade | 50,937 |
-| RDF triples | 836,823 |
+| RDF triples | 839,301 |
 | Neo4j | 85,480 nodes plus a build marker, 128,738 relationships |
 
 PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. The full build took 5 min 20 s and peaked at 1.78 GB of memory on an 8 GB laptop.

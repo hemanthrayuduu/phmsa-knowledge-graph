@@ -57,6 +57,8 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, RDF.type, KG.Operator))
         if op.name:
             g.add((s, RDFS.label, Literal(op.name)))
+        for alias in op.aliases:
+            g.add((s, SKOS.altLabel, Literal(alias)))
 
     for i in facts.incidents:
         s = URIRef(i.iri)

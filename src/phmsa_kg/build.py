@@ -14,11 +14,12 @@ import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
-from phmsa_kg.facts.models import Cause, FactSet, Incident, Operator
+from phmsa_kg.facts.models import Cause, FactSet, Incident
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage
+from phmsa_kg.ingest.operators import Observation, collect_operators
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
 from phmsa_kg.validate.gate import apply_rules, run_gate, significance
@@ -45,36 +46,37 @@ def _input(raw_dir: Path, default: Path) -> Path:
     return Path(raw_dir) / default.relative_to(config.RAW_DIR)
 
 
+def _operator_id(iri: str) -> int:
+    return int(iri.rsplit("/", 1)[1])
+
+
 def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list[str] | None = None) -> FactSet:
     """Read every source for the operators, or for every operator when `operators` is None. Rows a reader can't use
     are listed in `quarantine`."""
     operators = None if operators is None else list(operators)
     incidents: list[Incident] = []
-    by_iri: dict[str, Operator] = {}
     cause_by_iri: dict[str, Cause] = {}
+    names: list[Observation] = []  # every name a filing gives an operator, to name the operators from the latest
     for file in ("hl", "gt"):
-        found, found_ops, found_causes = read_incidents(_input(raw_dir, config.INCIDENT_FILES[file][0]), file,
-                                                        operators, quarantine)
+        found, _, found_causes = read_incidents(_input(raw_dir, config.INCIDENT_FILES[file][0]), file, operators,
+                                                quarantine, names)
         incidents += found
-        for op in found_ops:  # an operator in both files keeps the first name found
-            by_iri.setdefault(op.iri, op)
         for cause in found_causes:
             cause_by_iri.setdefault(cause.iri, cause)
-    ops = sorted(by_iri.values(), key=lambda o: o.operator_id)
     causes = list(cause_by_iri.values())
     cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents},
                                    quarantine)
     mileage = read_decade_mileage(operators, quarantine=quarantine, dirs=(_input(raw_dir, config.ANNUAL_HL_DIR),
-                                                                          _input(raw_dir, config.ANNUAL_GT_DIR)))
+                                                                          _input(raw_dir, config.ANNUAL_GT_DIR)),
+                                  names=names)
     units = {m.iri for m in mileage}
     for incident in incidents:
         incident.mileage_unit_iri = mileage_unit(incident, units)
+    names += [(_operator_id(c.operator_iri), c.opened, c.operator_name) for c in cases]
     # An operator can have cases or mileage but no incidents: every one referenced gets a node.
-    known = {o.iri for o in ops}
-    names = {c.operator_iri: c.operator_name for c in cases if c.operator_name}
-    for iri in sorted({c.operator_iri for c in cases} | {m.operator_iri for m in mileage}):
-        if iri not in known:
-            ops.append(Operator(iri=iri, operator_id=int(iri.rsplit("/", 1)[1]), name=names.get(iri)))
+    referenced = ({_operator_id(i.operator_iri) for i in incidents} | {_operator_id(c.operator_iri) for c in cases}
+                  | {_operator_id(m.operator_iri) for m in mileage})
+    ops = collect_operators(names, referenced)
     ecfr = _input(raw_dir, config.ECFR_DIR)
     sections = parse_part(ecfr / "part-192.xml") + parse_part(ecfr / "part-195.xml")
     parsed = {s.number for s in sections}

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import openpyxl
@@ -13,6 +14,7 @@ from phmsa_kg import config
 from phmsa_kg.facts.models import DecadeMileage, Incident
 from phmsa_kg.ids import mileage_iri, operator_iri
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
+from phmsa_kg.ingest.operators import Observation
 
 STATES = {
     "ALABAMA": "AL", "ALASKA": "AK", "ARIZONA": "AZ", "ARKANSAS": "AR", "CALIFORNIA": "CA", "COLORADO": "CO",
@@ -35,7 +37,8 @@ _SUFFIXES = ("UNKWN", "PRE1940", "194049", "195059", "196069", "197079", "198089
              "202029")  # the column-name ending for each decade, in DECADES order
 HL_FILE, GT_FILE = "annual_hazardous_liquid_{year}.xlsx", "annual_gas_transmission_gathering_{year}.xlsx"
 HL_SHEET, GT_SHEET = "HL AR Part I", "GT AR Part J"
-ROW_COLUMNS = ("REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID", "STATE_NAME")
+NAME_COLUMN = "PARTA2NAMEOFCOMP"  # the company's name, as the report gives it
+ROW_COLUMNS = ("REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID", "STATE_NAME", NAME_COLUMN)
 OPTIONAL_PREFIX = "PARTJGONC"  # the Type C gathering columns may be missing before 2022, and read as 0
 CONTACT_SHEET = "Part N to O"  # each workbook's sheet of who filed the report and who signed it: `HL AR Part N to O`
 CONTACT_PREFIXES = ("PARTNPREP", "PARTOPREPSE")  # their names, titles and contact details: empty in the snapshot
@@ -110,6 +113,10 @@ def _filled(value) -> bool:
     return value is not None and str(value).strip() != ""
 
 
+def _name(value) -> str | None:
+    return str(value).strip() if _filled(value) else None
+
+
 def _check_contacts(workbook: openpyxl.Workbook, path: Path) -> None:
     """Raise ContactDetailsPresent, naming the workbook and each column, when a column of its `… Part N to O` sheet
     that starts PARTNPREP or PARTOPREPSE holds a value, however small a size the sheet states for itself. A workbook
@@ -162,12 +169,17 @@ class _Total:
 
 def read_decade_mileage(operator_ids: Iterable[int] | None = None, years: range = range(2010, 2026),
                         quarantine: list[str] | None = None,
-                        dirs: tuple[Path, Path] = (config.ANNUAL_HL_DIR, config.ANNUAL_GT_DIR)) -> list[DecadeMileage]:
+                        dirs: tuple[Path, Path] = (config.ANNUAL_HL_DIR, config.ANNUAL_GT_DIR),
+                        names: list[Observation] | None = None) -> list[DecadeMileage]:
     """Each operator's reported miles per system, year and state, with the onshore miles by decade installed. PHMSA
     files one report per commodity and per interstate/intrastate pipe, so rows are summed. A row that can't be used
     (an unmapped state, a number that won't read, or a report a later supplement replaced) is set aside with a
     reason in `quarantine`, never counted. `operator_ids` None means every operator. Raises `ContactDetailsPresent`,
-    before a workbook's rows are read, when a column for the people who filed or signed its reports holds a value."""
+    before a workbook's rows are read, when a column for the people who filed or signed its reports holds a value.
+
+    `names` collects the company name each row gives its operator, as (operator ID, December 31 of the report year,
+    name or None). A row a later supplement replaced gives none, but a row whose state or miles can't be used does:
+    the name is still the report's."""
     wanted = None if operator_ids is None else {int(o) for o in operator_ids}
     totals: dict[tuple[str, int, int, str], _Total] = {}
 
@@ -194,6 +206,8 @@ def read_decade_mileage(operator_ids: Iterable[int] | None = None, years: range 
                     note(f"{operator} {row_year}: repeated report {report}, supplemental {supplemental} "
                          f"(supplemental {latest[report]} kept)")
                     continue
+                if names is not None:
+                    names.append((operator, date(row_year, 12, 31), _name(row[NAME_COLUMN])))
                 state = state_code(row["STATE_NAME"])
                 if state is None:
                     note(f"{operator} {row_year}: unmapped state {row['STATE_NAME']!r}")

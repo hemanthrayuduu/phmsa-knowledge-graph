@@ -13,6 +13,7 @@ import pandas as pd
 from phmsa_kg import config
 from phmsa_kg.facts.models import Cause, Incident, Operator
 from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
+from phmsa_kg.ingest.operators import Observation
 
 COLUMNS = [
     "REPORT_NUMBER", "OPERATOR_ID", "NAME", "LOCAL_DATETIME", "ONSHORE_STATE_ABBREVIATION", "SYSTEM_PART_INVOLVED",
@@ -83,10 +84,14 @@ def _installation_year(value: str | None) -> int | None:
 
 
 def read_incidents(path: Path, file: Literal["hl", "gt"], operator_ids: Iterable[int] | None = None,
-                   quarantine: list[str] | None = None) -> tuple[list[Incident], list[Operator], list[Cause]]:
+                   quarantine: list[str] | None = None,
+                   names: list[Observation] | None = None) -> tuple[list[Incident], list[Operator], list[Cause]]:
     """Read a file's incidents for the operators (`None` means every operator). A row missing its date or cause,
     or with an unreadable number, is set aside with a reason in `quarantine` instead of stopping the build.
-    Raises `ContactDetailsPresent`, before any row is read, when a contact column holds a value."""
+    Raises `ContactDetailsPresent`, before any row is read, when a contact column holds a value.
+
+    `names` collects the operator name each incident read gives, as (operator ID, the incident's date, NAME or None).
+    The operators returned are named by each one's latest incident in this file alone."""
     df = pd.read_excel(path, sheet_name=config.INCIDENT_FILES[file][1], dtype=str,
                        usecols=incident_columns(file) + CONTACT_COLUMNS)
     filled = [column for column in CONTACT_COLUMNS if df[column].map(_text).notna().any()]
@@ -98,7 +103,7 @@ def read_incidents(path: Path, file: Literal["hl", "gt"], operator_ids: Iterable
 
     incidents: list[Incident] = []
     causes: dict[str, Cause] = {}
-    names: dict[int, tuple[datetime, str | None]] = {}
+    latest: dict[int, tuple[datetime, str | None]] = {}
     for row in df.itertuples(index=False):
         try:
             when_text, category, detail = _text(row.LOCAL_DATETIME), _text(row.CAUSE), _text(row.CAUSE_DETAILS)
@@ -142,8 +147,11 @@ def read_incidents(path: Path, file: Literal["hl", "gt"], operator_ids: Iterable
         if detail:
             causes.setdefault(cause_iri(category, detail),
                               Cause(iri=cause_iri(category, detail), label=detail, broader_iri=cause_iri(category)))
-        if op not in names or when >= names[op][0]:
-            names[op] = (when, _text(row.NAME))
+        name = _text(row.NAME)
+        if op not in latest or when >= latest[op][0]:
+            latest[op] = (when, name)
+        if names is not None:
+            names.append((op, when.date(), name))
         incidents.append(incident)
-    operators = [Operator(iri=operator_iri(op), operator_id=op, name=name) for op, (_, name) in sorted(names.items())]
+    operators = [Operator(iri=operator_iri(op), operator_id=op, name=name) for op, (_, name) in sorted(latest.items())]
     return incidents, operators, list(causes.values())

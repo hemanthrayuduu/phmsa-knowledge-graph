@@ -58,7 +58,8 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
         rels[rel[kind]].append({"from": start, "to": end})
 
     for op in facts.operators:
-        nodes[label["operator"]].append({"iri": op.iri, "operator_id": op.operator_id, "name": op.name})
+        nodes[label["operator"]].append({"iri": op.iri, "operator_id": op.operator_id, "name": op.name,
+                                         "aliases": op.aliases})
     for c in facts.causes:
         nodes[label["cause"]].append({"iri": c.iri, "label": c.label})
         if c.broader_iri:

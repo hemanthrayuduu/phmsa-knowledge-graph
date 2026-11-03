@@ -11,7 +11,8 @@ from pydantic import BaseModel
 class Operator(BaseModel):
     iri: str
     operator_id: int
-    name: str | None = None
+    name: str | None = None  # from the latest filing that gives one
+    aliases: list[str] = []  # the other names the operator has filed under, sorted
 
 
 class Cause(BaseModel):
