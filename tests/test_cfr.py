@@ -44,6 +44,14 @@ def test_parse_part_195(raw_dir):
 
 
 @pytest.mark.data
+def test_part_191_is_parsed(raw_dir):
+    secs = {s.number: s for s in parse_part(config.ECFR_191_FILE)}
+    assert len(secs) == 14 and {s.part for s in secs.values()} == {191}  # the live sections: 191.12 is reserved
+    assert secs["191.5"].title == "Immediate notice of certain incidents." and secs["191.5"].refers_to == ["191.3"]
+    assert secs["191.23"].subpart is None and not secs["191.23"].stub  # Part 191 has no subparts
+
+
+@pytest.mark.data
 def test_stub_sections(raw_dir):
     (s,) = stub_sections(["199.105"], config.TOC_FILE)
     assert s.stub and s.part == 199 and s.title == "Drug tests required." and s.text is None

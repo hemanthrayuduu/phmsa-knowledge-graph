@@ -176,3 +176,18 @@ def test_k_accepts_a_positive_whole_number(latest_build, monkeypatch, capsys):
     monkeypatch.setattr(cli, "central_rules", lambda driver, part, k: asked.append(k) or {"rules": [], "left_out": []})
 
     assert main(["central-rules", "-k", "3"]) == 0 and asked == [3]
+
+
+def test_central_rules_takes_any_of_the_three_parts(latest_build, monkeypatch, capsys):
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: MarkedDriver(latest_build))
+    asked = []
+    monkeypatch.setattr(cli, "central_rules",
+                        lambda driver, part, k: asked.append(part) or {"rules": [], "left_out": []})
+
+    for part in (191, 192, 195):
+        assert main(["central-rules", "--part", str(part)]) == 0
+        assert f", in Part {part}" in capsys.readouterr().out
+    assert asked == [191, 192, 195]
+    with pytest.raises(SystemExit) as stop:
+        main(["central-rules", "--part", "193"])  # a part the graph doesn't hold
+    assert stop.value.code == 2

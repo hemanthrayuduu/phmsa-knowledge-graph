@@ -1,6 +1,6 @@
 # PHMSA Knowledge Graph
 
-A knowledge graph of U.S. pipeline safety, built from public data published by the Pipeline and Hazardous Materials Safety Administration (PHMSA): pipeline incidents, the miles of pipe each company operates, enforcement cases, and the federal safety rules those cases cite (49 CFR Parts 192 and 195).
+A knowledge graph of U.S. pipeline safety, built from public data published by the Pipeline and Hazardous Materials Safety Administration (PHMSA): pipeline incidents, the miles of pipe each company operates, enforcement cases, and the federal safety rules those cases cite (49 CFR Parts 191, 192 and 195).
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
@@ -23,7 +23,7 @@ PHMSA publishes four datasets that were never designed to work together. Linked 
 | Incident to the company's pipe mileage that year | company + year + state | 99.1% of onshore line-pipe incidents |
 | Incident to a company that files annual reports | operator ID | 99.9% |
 | Enforcement case to the incident it names | report number | 290 links to 257 incidents |
-| Cited rule to a section of today's 49 CFR | citation text | 98.8% of 17,852 citations |
+| Cited rule to a section of today's 49 CFR | citation text | 98.8% of 17,852 citations (94.4% to a section with its rule text, 4.4% to one known only by its title) |
 | Cited rule (Parts 192 and 195) to an exact paragraph | citation text | 86.9% |
 
 The [data profile](docs/data/data-profile.md) covers each source and the findings that shape the design, from repeated incident numbers to rule changes inside the test window.
@@ -50,8 +50,8 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 | Enforcement cases | 5,089 |
 | Alleged violations (rule citations in those cases) | 17,852 |
 | Pipe-mileage records, by installation decade | 50,937 |
-| RDF triples | 839,301 |
-| Neo4j | 85,480 nodes plus a build marker, 128,738 relationships |
+| RDF triples | 839,344 |
+| Neo4j | 85,482 nodes plus a build marker, 128,771 relationships |
 
 PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. The full build took 5 min 20 s and peaked at 1.78 GB of memory on an 8 GB laptop.
 
@@ -150,17 +150,17 @@ Equipment failure is the first or second cause in all four, so the communities d
 
 ### The most central rule sections
 
-`phmsa-kg central-rules` ranks the sections of 49 CFR Parts 192 and 195 by PageRank over their cross-references: a section is central when central sections refer to it. The top 5 are below, and `-k 10` and `--part` give more. Citations are the alleged violations in enforcement cases that cite the section.
+`phmsa-kg central-rules` ranks the sections of 49 CFR Parts 191, 192 and 195 by PageRank over their cross-references: a section is central when central sections refer to it. The top 5 are below, and `-k 10` and `--part` give more. Citations are the alleged violations in enforcement cases that cite the section.
 
 | Rank | Section | Title | Score | Citations |
 |---|---|---|---|---|
-| 1 | §192.105 | Design formula for steel pipe. | 4.787 | 0 |
-| 2 | §195.50 | Reporting accidents. | 3.893 | 14 |
-| 3 | §192.18 | How to notify PHMSA. | 3.801 | 0 |
+| 1 | §192.105 | Design formula for steel pipe. | 5.049 | 0 |
+| 2 | §192.18 | How to notify PHMSA. | 4.099 | 0 |
+| 3 | §195.50 | Reporting accidents. | 3.893 | 14 |
 | 4 | §195.52 | Immediate notice of certain accidents. | 3.616 | 82 |
-| 5 | §195.402 | Procedural manual for operations, maintenance, and emergencies. | 2.219 | 1,423 |
+| 5 | §192.3 | Definitions. | 2.477 | 1 |
 
-§192.7 (referred to by 56 sections) and §195.3 (referred to by 32) are left out of the ranking: they incorporate documents by reference, and many sections refer to them. Being central in the rule text is not the same as being cited often: no case cites §192.105 or §192.18, and §195.452, the most cited of the top 10, ranks tenth.
+§192.7 (referred to by 56 sections) and §195.3 (referred to by 32) are left out of the ranking: they incorporate documents by reference, and many sections refer to them. Being central in the rule text is not the same as being cited often: no case cites §192.105 or §192.18, and §195.402, the most cited of the top 10, ranks sixth.
 
 ### Look-alike companies (CQ6)
 

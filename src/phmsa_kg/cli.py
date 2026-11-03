@@ -439,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
     grouping.add_argument("--as-of", type=date.fromisoformat, default=AS_OF_LATEST, help="default: 2026-08-31")
     grouping.add_argument("--save", action="store_true", help="also save the communities to Neo4j")
     centrality = commands.add_parser("central-rules", help="rank the rule sections by how central they are")
-    centrality.add_argument("--part", type=int, choices=[192, 195], help="only this part (default: both)")
+    centrality.add_argument("--part", type=int, choices=[191, 192, 195], help="only this part (default: all three)")
     centrality.add_argument("-k", type=positive_int, default=10, help="how many sections to print (default: 10)")
     similar = commands.add_parser(
         "lookalikes", help="find the companies most like one another, or like those that later received large "

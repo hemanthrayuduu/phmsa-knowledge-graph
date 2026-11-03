@@ -78,7 +78,8 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
                   | {_operator_id(m.operator_iri) for m in mileage})
     ops = collect_operators(names, referenced)
     ecfr = _input(raw_dir, config.ECFR_DIR)
-    sections = parse_part(ecfr / "part-192.xml") + parse_part(ecfr / "part-195.xml")
+    sections = (parse_part(_input(raw_dir, config.ECFR_191_FILE)) + parse_part(ecfr / "part-192.xml")
+                + parse_part(ecfr / "part-195.xml"))
     parsed = {s.number for s in sections}
     wanted = {v.section_number for c in cases for v in c.violations if v.section_number}
     wanted |= {number for s in sections for number in s.refers_to}
