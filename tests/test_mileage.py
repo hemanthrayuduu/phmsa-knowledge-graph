@@ -1,3 +1,5 @@
+import re
+import zipfile
 from collections import Counter
 
 import openpyxl
@@ -87,6 +89,29 @@ def test_annual_report_contact_columns_must_be_empty(tmp_path):
     workbook.save(path)
     with pytest.raises(ValueError, match="Part N to O"):  # a workbook whose people can't be checked isn't read
         read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+
+
+def test_annual_report_contact_columns_are_read_past_the_sheets_stated_size(tmp_path):
+    write_annual(tmp_path, 2020, gt=[j_row(2, "Texas", PARTJTTOTAL=3)])
+    path = tmp_path / "annual_gas_transmission_gathering_2020.xlsx"
+    workbook = openpyxl.load_workbook(path)
+    people = workbook["GT AR Part N to O"]
+    cells = {"REPORT_NUMBER": "2", "OPERATOR_ID": 2, "PARTNPREPPHONE": 7135550100, "PARTOPREPSEEMAIL": "me@example.com"}
+    people.append([cells.get(cell.value) for cell in people[3]])  # row 4, below the header in row 3
+    workbook.save(path)
+    with zipfile.ZipFile(path) as book:
+        members = {name: book.read(name) for name in book.namelist()}
+    sheet = next(name for name, xml in members.items() if b"PARTNPREPPHONE" in xml)  # the Part N to O sheet
+    # The sheet states a size that ends at the header's column H and at row 3, so the phone and the e-mail are past it.
+    members[sheet] = re.sub(rb'<dimension ref="[^"]*"', b'<dimension ref="A1:H3"', members[sheet])
+    assert b'<dimension ref="A1:H3"' in members[sheet]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as book:
+        for name, xml in members.items():
+            book.writestr(name, xml)
+    with pytest.raises(ContactDetailsPresent) as failure:
+        read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+    assert failure.value.columns == ["annual_gas_transmission_gathering_2020.xlsx PARTNPREPPHONE",
+                                     "annual_gas_transmission_gathering_2020.xlsx PARTOPREPSEEMAIL"]
 
 
 def test_incidents_without_a_unit():

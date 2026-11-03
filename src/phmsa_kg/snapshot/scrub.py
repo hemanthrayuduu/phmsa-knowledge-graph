@@ -29,17 +29,20 @@ _APOSTROPHE = "'’"  # orders mostly write the typographic one
 _NOT_A_TITLE = rf"(?!{_TITLE}(?![{_LETTER}{_APOSTROPHE}\-]))"  # so OAK DR MR JONES gives MR JONES, not DR MR
 # An honorific in any case, then a name: one word in capitals, as narratives write it, or one to three title-case
 # words on one line, as letters write it. An initial such as `S.` counts as a word, and no word is an honorific.
-# The shapes matched until now are tried first, so each match they made is still made and the reviewed keeps line up.
+# The shapes matched until now are kept as they are: each match they made is still made, so the reviewed keeps line up.
 _WORD = r"(?:[A-Z][a-z][A-Za-z'\-]*|[A-Z]\.)"
 _EARLIER = (rf"\.?\s+{_NOT_A_TITLE}(?:[A-Z][A-Z'\-]+(?![A-Za-z])"
             rf"|{_WORD}(?: +{_NOT_A_TITLE}{_WORD}){{0,2}})")
 # Then the shapes they missed: a name right after the dot (MR.SMITH), an apostrophe after the first capital
-# (O'Brien), and Latin capitals (Élise).
+# (O'Brien), and Latin capitals (Élise). They add to the earlier matches and never replace one.
 _ADDED_WORD = rf"(?:[{_CAPITAL}](?:[{_APOSTROPHE}][{_CAPITAL}])?[{_LOWER}][{_LETTER}{_APOSTROPHE}\-]*|[{_CAPITAL}]\.)"
 _ADDED = (rf"(?:\.\s*|\s+){_NOT_A_TITLE}(?:[{_CAPITAL}][{_CAPITAL}{_APOSTROPHE}\-]+(?![{_LETTER}])"
           rf"|{_ADDED_WORD}(?: +{_NOT_A_TITLE}{_ADDED_WORD}){{0,2}})")
-HONORIFIC = re.compile(rf"\b(?:{_TITLE}{_EARLIER}|{_TITLE}{_ADDED})")
-_CANDIDATE = re.compile(rf"(?=({HONORIFIC.pattern}))")  # a match wherever one starts, even inside another
+_SHAPES = (rf"\b{_TITLE}{_EARLIER}", rf"\b{_TITLE}{_ADDED}")  # the earlier shapes, then the added ones
+HONORIFIC = re.compile("|".join(_SHAPES))  # an honorific and its name, in the first shape that fits
+# `find_names` searches each shape on its own, wherever one starts, even inside another match: `Ms. Jane O'Brien` gives
+# `Ms. Jane` from the earlier shapes and the full name from the added ones, and `MR.SMITH-DR JONES` gives `DR JONES`.
+_SEARCHES = tuple(re.compile(rf"(?=({shape}))") for shape in _SHAPES)
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
 # A US number: (713) 555-0100, 713-555-0100, 713.555.0100 or 713 555 0100. Report numbers, dates and dockets don't fit.
 PHONE = re.compile(r"(?:(?<!\w)\(\d{3}\) ?|\b\d{3}[-. ])\d{3}[-. ]\d{4}\b")
@@ -69,11 +72,16 @@ class ScrubIncomplete(Exception):
 
 
 def find_names(records: Iterable[tuple[str, str, str]]) -> list[NameHit]:
-    """Every honorific candidate in the `(source, key, text)` records, in order. Candidates may overlap, so a match of
-    an added shape can't hide a match the earlier shapes make, as `MR.SMITH-DR JONES` would hide `DR JONES`."""
-    return [NameHit(source=source, key=key, match=found.group(1),
-                    context=text[max(0, found.start(1) - 60):found.end(1) + 60])
-            for source, key, text in records for found in _CANDIDATE.finditer(text)]
+    """Every honorific candidate in the `(source, key, text)` records, in order of where it starts, the shorter first.
+    The earlier shapes and the added shapes are searched separately and their candidates combined, so neither hides
+    the other's: `Ms. Jane O'Brien` gives `Ms. Jane` and the full name, and `MR.SMITH-DR JONES` gives `MR.SMITH-DR`
+    and `DR JONES`. A candidate both find is listed once."""
+    hits: list[NameHit] = []
+    for source, key, text in records:
+        spans = sorted({(found.start(1), found.end(1)) for search in _SEARCHES for found in search.finditer(text)})
+        hits += [NameHit(source=source, key=key, match=text[start:end], context=text[max(0, start - 60):end + 60])
+                 for start, end in spans]
+    return hits
 
 
 def _whole(span: str) -> re.Pattern[str]:
@@ -83,12 +91,25 @@ def _whole(span: str) -> re.Pattern[str]:
 
 def scrub_text(text: str, spans: Iterable[str]) -> str:
     """`text` with each e-mail address and phone number replaced by `[email removed]` or `[phone removed]`; then each
-    span, where it stands as whole words, replaced by [NAME], the longest span first. The addresses go first, so a
-    name inside one can't break it up and leave the rest of it behind."""
+    span, where it stands as whole words, replaced by [NAME]. The addresses go first, so a name inside one can't break
+    it up and leave the rest of it behind. Every span is found in that same text, and spans that overlap (`Ms. Roe`
+    with `Roe`, or `MR.SMITH-DR` with `DR JONES`) are replaced together by one [NAME], whatever the order of the
+    spans: replacing one at a time would break up the next and leave a name word behind."""
     text = PHONE.sub("[phone removed]", EMAIL.sub("[email removed]", text))
-    for span in sorted({span for span in spans if span.strip()}, key=lambda span: (-len(span), span)):
-        text = _whole(span).sub(NAME, text)
-    return text
+    found = sorted((hit.start(), hit.end()) for span in {span for span in spans if span.strip()}
+                   for hit in _whole(span).finditer(text))
+    merged: list[list[int]] = []  # the ranges to replace, each overlapping run of matches as one
+    for start, end in found:
+        if merged and start < merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    pieces: list[str] = []
+    last = 0
+    for start, end in merged:
+        pieces += [text[last:start], NAME]
+        last = end
+    return "".join([*pieces, text[last:]])
 
 
 def write_review(hits: Iterable[NameHit], path: Path) -> None:

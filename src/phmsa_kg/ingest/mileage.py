@@ -112,9 +112,11 @@ def _filled(value) -> bool:
 
 def _check_contacts(workbook: openpyxl.Workbook, path: Path) -> None:
     """Raise ContactDetailsPresent, naming the workbook and each column, when a column of its `… Part N to O` sheet
-    that starts PARTNPREP or PARTOPREPSE holds a value. A workbook without that sheet, or without those columns,
-    raises ValueError: its contact details can't be checked."""
+    that starts PARTNPREP or PARTOPREPSE holds a value, however small a size the sheet states for itself. A workbook
+    without that sheet, or without those columns, raises ValueError: its contact details can't be checked."""
     sheet = next((name for name in workbook.sheetnames if name.endswith(CONTACT_SHEET)), None)
+    if sheet:
+        workbook[sheet].reset_dimensions()  # openpyxl stops at the size a sheet states: read every row and cell in it
     rows = workbook[sheet].iter_rows(values_only=True) if sheet else iter(())
     people = {i: column for i, column in enumerate(_header(rows) or []) if column.startswith(CONTACT_PREFIXES)}
     if not people:

@@ -141,11 +141,28 @@ def test_an_honorific_in_any_case_before_title_case_names():
     ("Dear Ms. Élise Roe:", ["Ms. Élise Roe"]),  # a Latin capital
     ("CALLED MR.SMITH AT HOME", ["MR.SMITH"]),  # no space after the dot
     ("12 OAK DR MR JONES SAID", ["MR JONES"]),  # an honorific is never the name, so DR MR can't hide MR JONES
-    ("Dear Ms. Jane O'Brien:", ["Ms. Jane"]),  # what today's shapes match stays as it is, so reviewed keeps line up
+    # what today's shapes match stays, so reviewed keeps line up, and the longer name an added shape finds comes too
+    ("Dear Ms. Jane O'Brien:", ["Ms. Jane", "Ms. Jane O'Brien"]),
+    ("Dear Ms. Jane Élise Roe:", ["Ms. Jane", "Ms. Jane Élise Roe"]),
+    ("Dear Mr. Muñoz:", ["Mr. Mu", "Mr. Muñoz"]),  # the name goes on past "Mr. Mu", which alone is no whole word
     ("MR.SMITH-DR JONES", ["MR.SMITH-DR", "DR JONES"]),  # candidates may overlap: a new shape can't hide an old one
 ])
 def test_finder_shapes(text, found):
     assert [hit.match for hit in find_names([("raw/o/1.txt", "1", text)])] == found
+
+
+@pytest.mark.parametrize("text, scrubbed", [
+    ("MR.SMITH-DR JONES SAID", "[NAME] SAID"),  # two candidates share DR: replacing one would break up the other
+    ("Dear Mr. Smith-Dr. Jones, thank you", "Dear [NAME], thank you"),
+    ("MR SMITH-DR JONES SAID", "[NAME] SAID"),  # the same with the earlier shapes alone
+    ("Dear Ms. Jane O'Brien, thank you", "Dear [NAME], thank you"),  # one candidate inside another
+    ("Dear Ms. Jane Élise Roe, thank you", "Dear [NAME], thank you"),
+    ("Dear Mr. Muñoz, thank you", "Dear [NAME], thank you"),
+])
+def test_scrubbing_every_candidate_leaves_no_name_word_for_the_gate_to_miss(text, scrubbed):
+    spans = [hit.match for hit in find_names([("raw/o/1.txt", "1", text)])]
+    assert scrub_text(text, spans) == scrub_text(text, spans[::-1]) == scrubbed  # whichever span comes first
+    check_privacy([("raw/o/1.txt", "1", scrubbed)], set(), {})  # and nothing is left for the gate to find
 
 
 def test_the_release_check_names_contact_details_and_names_not_kept():
