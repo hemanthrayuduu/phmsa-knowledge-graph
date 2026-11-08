@@ -59,15 +59,17 @@ def read_versions(part: str, raw_dir: Path = config.RAW_DIR) -> list[SectionVers
     return versions
 
 
-def version_in_force(opened: date, versions: Sequence[SectionVersion], amended: Sequence[date]) -> str | None:
+def version_in_force(opened: date, versions: Sequence[SectionVersion], amended: Sequence[date] | None) -> str | None:
     """The IRI of the version in force on `opened`, or None when the wording may differ from every version held.
 
     A case that predates the eCFR's history still gets the oldest version when its section was not amended since.
+    `amended` None means the amendment record is unknown (the section has no current text), which counts as amended.
     """
     for v in versions:
         if v.in_force_from <= opened and (v.in_force_until is None or opened < v.in_force_until):
             return None if v.removed else v.iri
-    if versions and opened < versions[0].in_force_from <= BASELINE and not any(
-            opened < day <= versions[0].in_force_from for day in amended):
+    if (versions and amended is not None and not versions[0].removed
+            and opened < versions[0].in_force_from <= BASELINE
+            and not any(opened < day <= versions[0].in_force_from for day in amended)):
         return versions[0].iri
     return None

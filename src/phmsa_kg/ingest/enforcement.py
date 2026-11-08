@@ -86,7 +86,7 @@ def link_citations(cases: Iterable[Case], sections: Iterable[Section], versions:
             _, v.paragraph_iri, v.paragraph_exact = resolve_citation(v.citation, numbers, paragraphs)
             if v.section_number and v.section_number.split(".")[0] in ("191", "192", "195"):
                 v.version_iri = version_in_force(case.opened, by_section.get(v.section_number, []),
-                                                 amended.get(v.section_number, []))
+                                                 amended.get(v.section_number))
                 v.wording_may_differ = v.version_iri is None
 
 

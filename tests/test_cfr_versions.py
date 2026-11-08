@@ -49,6 +49,26 @@ def test_each_citation_gets_its_paragraph_and_version():
     assert cited[2].version_iri is None and not cited[2].wording_may_differ  # Part 199 has no versions held
 
 
+def test_a_missing_amendment_record_or_a_first_removal_gives_no_version():
+    versions = [_v(date(2016, 12, 19))]
+    assert version_in_force(date(2010, 1, 1), versions, None) is None  # no record: unknown, not "never amended"
+    assert version_in_force(date(2010, 1, 1), versions, []) == versions[0].iri
+    assert version_in_force(date(2010, 1, 1), [_v(date(2016, 12, 19), removed=True)], []) is None
+
+
+def test_a_pre_2017_case_citing_a_section_without_current_text():
+    section = Section(iri=section_iri("195.999"), number="195.999", part=195, title="T")
+    gone = [_v(date(2016, 12, 19))]  # a section since removed: no current section, so no amendment record
+    violation = AllegedViolation(iri=violation_iri("1", "195.999"), case_iri=case_iri("1"), citation="195.999",
+                                 section_number="195.999", paragraph=None, category_iri=None)
+    case = Case(iri=case_iri("1"), cpf="1", operator_iri=operator_iri(1), case_type="NOPV", opened=date(2010, 1, 1),
+                violations=[violation])
+    link_citations([case], [], gone)
+    assert violation.version_iri is None and violation.wording_may_differ
+    link_citations([case], [section], gone)  # with a record saying it was never amended, the link is safe
+    assert violation.version_iri == gone[0].iri and not violation.wording_may_differ
+
+
 def test_amendment_dates():
     cita = "[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-102, 81 FR 7246, Jan. 25, 2016]"
     assert amendment_dates(cita) == [date(1981, 7, 27), date(2016, 1, 25)]
