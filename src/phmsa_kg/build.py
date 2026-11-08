@@ -14,10 +14,12 @@ import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
-from phmsa_kg.facts.models import Cause, FactSet, Incident
+from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer
 from phmsa_kg.facts.rdf import to_graph
+from phmsa_kg.ids import manufacturer_iri
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
+from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
@@ -50,6 +52,28 @@ def _operator_id(iri: str) -> int:
     return int(iri.rsplit("/", 1)[1])
 
 
+def link_manufacturers(incidents: list[Incident], lookup: dict[str, str],
+                       quarantine: list[str] | None = None) -> list[Manufacturer]:
+    """Set each incident's manufacturer from the lookup, and return the manufacturers found, by name. A spelling the
+    table says is no manufacturer gives none; a spelling missing from the table gives none too, and is listed once in
+    `quarantine`."""
+    spellings: dict[str, set[str]] = {}
+    missing: set[str] = set()
+    for incident in incidents:
+        spelling = incident.manufacturer_as_written
+        if spelling is None:
+            continue
+        if spelling not in lookup:
+            missing.add(spelling)
+        elif lookup[spelling]:
+            incident.manufacturer_iri = manufacturer_iri(lookup[spelling])
+            spellings.setdefault(lookup[spelling], set()).add(spelling)
+    if quarantine is not None:
+        quarantine += [f"manufacturer spelling not in the lookup: {spelling!r}" for spelling in sorted(missing)]
+    return [Manufacturer(iri=manufacturer_iri(name), name=name, spellings=sorted(found))
+            for name, found in sorted(spellings.items())]
+
+
 def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list[str] | None = None) -> FactSet:
     """Read every source for the operators, or for every operator when `operators` is None. Rows a reader can't use
     are listed in `quarantine`."""
@@ -64,6 +88,7 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
         for cause in found_causes:
             cause_by_iri.setdefault(cause.iri, cause)
     causes = list(cause_by_iri.values())
+    manufacturers = link_manufacturers(incidents, read_lookup(config.MANUFACTURER_LOOKUP), quarantine)
     cases, categories = read_cases(_input(raw_dir, config.ENFORCEMENT_FILE), operators, {i.iri for i in incidents},
                                    quarantine)
     mileage = read_decade_mileage(operators, quarantine=quarantine, dirs=(_input(raw_dir, config.ANNUAL_HL_DIR),
@@ -88,7 +113,7 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     wanted = {v.section_number for c in cases for v in c.violations if v.section_number}
     wanted |= {number for s in sections for number in s.refers_to}
     stubs = stub_sections(sorted(wanted - parsed), _input(raw_dir, config.TOC_FILE))
-    return FactSet(operators=ops, causes=causes, categories=categories, incidents=incidents, cases=cases,
+    return FactSet(operators=ops, manufacturers=manufacturers, causes=causes, categories=categories, incidents=incidents, cases=cases,
                    sections=sections + stubs, mileage=mileage, material_mileage=material_mileage)
 
 
@@ -153,6 +178,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     (out_dir / "gate-report.txt").write_text(report)
     counts: dict[str, int | str] = {
         "operators": len(facts.operators),
+        "manufacturers": len(facts.manufacturers),
         "incidents": len(facts.incidents),
         "cases": len(facts.cases),
         "alleged_violations": sum(len(c.violations) for c in facts.cases),

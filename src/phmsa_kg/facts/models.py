@@ -15,6 +15,14 @@ class Operator(BaseModel):
     aliases: list[str] = []  # the other names the operator has filed under, sorted
 
 
+class Manufacturer(BaseModel):
+    """A pipe manufacturer: one name, and the spellings the incident files write for it."""
+
+    iri: str
+    name: str
+    spellings: list[str] = []
+
+
 class Cause(BaseModel):
     """A SKOS concept: a PHMSA cause category (no broader) or a sub-cause (broader = its category)."""
 
@@ -53,6 +61,8 @@ class Incident(BaseModel):
     material: str | None = None
     installation_year: int | None = None
     mileage_unit_iri: str | None = None
+    manufacturer_as_written: str | None = None  # PIPE_MANUFACTURER, stripped
+    manufacturer_iri: str | None = None  # through the lookup; None when unknown or the spelling isn't in the table
 
 
 class AllegedViolation(BaseModel):
@@ -122,6 +132,7 @@ class MaterialMileage(BaseModel):
 
 class FactSet(BaseModel):
     operators: list[Operator] = []
+    manufacturers: list[Manufacturer] = []
     causes: list[Cause] = []
     categories: list[Category] = []
     incidents: list[Incident] = []

@@ -19,6 +19,7 @@ COLUMNS = [
     "REPORT_NUMBER", "OPERATOR_ID", "NAME", "LOCAL_DATETIME", "ONSHORE_STATE_ABBREVIATION", "SYSTEM_PART_INVOLVED",
     "CAUSE", "CAUSE_DETAILS", "FATAL", "INJURE", "TOTAL_COST_IN84", "IGNITE_IND", "EXPLODE_IND",
     "COMMODITY_RELEASED_TYPE", "SIGNIFICANT", "ON_OFF_SHORE", "INSTALLATION_YEAR", "MATERIAL_INVOLVED",
+    "PIPE_MANUFACTURER",
 ]  # in both files; the NARRATIVE column is deliberately never read
 LIQUID_COLUMNS = ["UNINTENTIONAL_RELEASE_BBLS", "INTENTIONAL_RELEASE_BBLS"]  # the gas file has no barrels
 GAS_COLUMNS = ["SYSTEM_TYPE", "PIPELINE_FUNCTION"]
@@ -138,6 +139,7 @@ def read_incidents(path: Path, file: Literal["hl", "gt"], operator_ids: Iterable
                 offshore=(_text(row.ON_OFF_SHORE) or "").upper() == "OFFSHORE",
                 material=_text(row.MATERIAL_INVOLVED),
                 installation_year=_installation_year(row.INSTALLATION_YEAR),
+                manufacturer_as_written=_text(row.PIPE_MANUFACTURER),
             )
         except ValueError as problem:
             if quarantine is not None:

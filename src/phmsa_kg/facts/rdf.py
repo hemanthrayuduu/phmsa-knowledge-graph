@@ -60,6 +60,13 @@ def to_graph(facts: FactSet) -> Graph:
         for alias in op.aliases:
             g.add((s, SKOS.altLabel, Literal(alias)))
 
+    for manufacturer in facts.manufacturers:
+        s = URIRef(manufacturer.iri)
+        g.add((s, RDF.type, KG.Manufacturer))
+        g.add((s, RDFS.label, Literal(manufacturer.name)))
+        for spelling in manufacturer.spellings:
+            g.add((s, KG.spelling, Literal(spelling)))
+
     for i in facts.incidents:
         s = URIRef(i.iri)
         g.add((s, RDF.type, KG.Incident))
@@ -90,6 +97,8 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.phmsaSignificantFlag, Literal(i.phmsa_significant_flag)))
         if i.mileage_unit_iri:
             g.add((s, KG.inMileageUnit, URIRef(i.mileage_unit_iri)))
+        if i.manufacturer_iri:
+            g.add((s, KG.manufacturedBy, URIRef(i.manufacturer_iri)))
 
     known_sections = {s.number for s in facts.sections}
     for sec in facts.sections:

@@ -9,6 +9,7 @@ labels:
   section: Section
   mileage: Mileage
   material_mileage: MaterialMileage
+  manufacturer: Manufacturer
 relationships:
   reportedBy: REPORTED_BY
   hasCause: HAS_CAUSE
@@ -22,6 +23,7 @@ relationships:
   forOperator: FOR_OPERATOR
   inMileageUnit: IN_UNIT
   materialMileageFor: MATERIAL_FOR_OPERATOR
+  manufacturedBy: MANUFACTURED_BY
 endpoints:  # relationship type: [start label, end label], from each object property's domain and range
   REPORTED_BY: [Incident, Operator]
   HAS_CAUSE: [Incident, Cause]
@@ -35,3 +37,4 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   FOR_OPERATOR: [Mileage, Operator]
   IN_UNIT: [Incident, Mileage]
   MATERIAL_FOR_OPERATOR: [MaterialMileage, Operator]
+  MANUFACTURED_BY: [Incident, Manufacturer]

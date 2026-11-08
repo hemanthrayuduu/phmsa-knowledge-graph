@@ -56,6 +56,10 @@ def material_mileage_iri(system: str, operator_id: int, year: int) -> str:
     return f"{ID}mileage/{system}/{operator_id}/{year}"
 
 
+def manufacturer_iri(name: str) -> str:
+    return f"{ID}manufacturer/{slug(name)}"
+
+
 def scheme_iri(name: str) -> str:
     return f"{ID}scheme/{name}"
 

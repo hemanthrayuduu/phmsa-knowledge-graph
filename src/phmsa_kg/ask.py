@@ -51,3 +51,13 @@ def ask_neo4j_cq4_material(driver, system: str, first_year: int = FIRST_YEAR, la
     with driver.session() as session:
         return [record.data() for record in session.run(query, system=system, first_year=first_year,
                                                          last_year=last_year)]
+
+
+def ask_neo4j_cq4_manufacturer(driver, system: str, state: str | None = None, first_year: int = FIRST_YEAR,
+                               last_year: int = LATEST_YEAR) -> list[dict]:
+    """The line-pipe incidents that name a manufacturer, counted by manufacturer with their shares (no rates), for one
+    system and, if given, one state. The most incidents first."""
+    query = (config.QUERIES_DIR / "cq4-manufacturer.cypher").read_text()
+    with driver.session() as session:
+        return [record.data() for record in session.run(query, system=system, state=state, first_year=first_year,
+                                                         last_year=last_year)]

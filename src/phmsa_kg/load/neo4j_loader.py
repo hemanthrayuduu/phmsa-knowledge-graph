@@ -61,6 +61,9 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
     for op in facts.operators:
         nodes[label["operator"]].append({"iri": op.iri, "operator_id": op.operator_id, "name": op.name,
                                          "aliases": op.aliases})
+    for manufacturer in facts.manufacturers:
+        nodes[label["manufacturer"]].append({"iri": manufacturer.iri, "name": manufacturer.name,
+                                             "spellings": manufacturer.spellings})
     for c in facts.causes:
         nodes[label["cause"]].append({"iri": c.iri, "label": c.label})
         if c.broader_iri:
@@ -81,6 +84,8 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
         link("hasCause", i.iri, i.cause_iri)
         if i.mileage_unit_iri:
             link("inMileageUnit", i.iri, i.mileage_unit_iri)
+        if i.manufacturer_iri:
+            link("manufacturedBy", i.iri, i.manufacturer_iri)
     for s in facts.sections:
         nodes[label["section"]].append({"iri": s.iri, "number": s.number, "part": s.part, "title": s.title,
                                         "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub,

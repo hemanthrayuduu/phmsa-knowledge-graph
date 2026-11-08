@@ -48,12 +48,20 @@ from phmsa_kg.analytics.graph import (
     similarities,
 )
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
-from phmsa_kg.analytics.rates import MATERIAL_CAVEAT, decade_coverage
+from phmsa_kg.analytics.rates import MATERIAL_CAVEAT, _line_pipe, decade_coverage
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
-from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, ask_neo4j_cq4_material, latest_graph
+from phmsa_kg.ask import (
+    ask,
+    ask_neo4j_cq3,
+    ask_neo4j_cq4,
+    ask_neo4j_cq4_manufacturer,
+    ask_neo4j_cq4_material,
+    latest_graph,
+)
 from phmsa_kg.build import SignificanceMismatch, build_slice
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
+from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, write_lookup
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
@@ -85,7 +93,9 @@ QUESTIONS = {
     "cq4": "How do line-pipe incident rates per 1,000 mile-years vary with the decade the item involved was installed?",
 }
 CQ4_BY = {"decade": QUESTIONS["cq4"],
-          "material": "How do line-pipe incident rates per 1,000 mile-years vary with the material of the item involved?"}
+          "material": "How do line-pipe incident rates per 1,000 mile-years vary with the material of the item involved?",
+          "manufacturer": "Which pipe manufacturers do the line-pipe incidents name, and how many each?"}
+TOP_MANUFACTURERS = 20  # how many manufacturers `ask cq4 --by manufacturer` prints
 
 
 def print_table(rows: list[dict]) -> None:
@@ -235,6 +245,19 @@ def rank_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def lookups_command(args: argparse.Namespace) -> int:
+    """`lookups manufacturers --draft` writes the draft manufacturer table from the incident files' spellings."""
+    if not args.draft:
+        print("lookups manufacturers needs --draft: the table is a draft the maintainer reviews at release",
+              file=sys.stderr)
+        return 1
+    rows = draft_lookup(incident_spellings())
+    write_lookup(config.MANUFACTURER_LOOKUP, rows)
+    names = {name for _, name in rows if name}
+    print(f"Wrote {len(rows):,} spellings, merged to {len(names):,} manufacturers → {config.MANUFACTURER_LOOKUP}")
+    return 0
+
+
 def cq4_command(args: argparse.Namespace) -> int:
     """Print incident rates by installation decade for a system and, if given, a state. The table is answered from
     Neo4j with Cypher; the lines below it say how many of the line-pipe incidents have an installation year, and what
@@ -249,12 +272,24 @@ def cq4_command(args: argparse.Namespace) -> int:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
             if not holds_latest_build(driver):
                 return 1
-            rows = (ask_neo4j_cq4_material(driver, args.system) if args.by == "material"
-                    else ask_neo4j_cq4(driver, args.system, args.state))
+            if args.by == "manufacturer":
+                rows = ask_neo4j_cq4_manufacturer(driver, args.system, args.state)
+            else:
+                rows = (ask_neo4j_cq4_material(driver, args.system) if args.by == "material"
+                        else ask_neo4j_cq4(driver, args.system, args.state))
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
               file=sys.stderr)
         return 1
+    if args.by == "manufacturer":
+        print_table([{"manufacturer": row["manufacturer"], "incidents": row["incidents"],
+                      "share": f"{row['share']:.1%}"} for row in rows[:TOP_MANUFACTURERS]])
+        named = sum(row["incidents"] for row in rows)
+        total = len(_line_pipe(facts, args.system, args.state, FIRST_YEAR, LATEST_YEAR))
+        print(f"{named:,} of {total:,} line-pipe incidents name a manufacturer; the table shows the top "
+              f"{min(len(rows), TOP_MANUFACTURERS)} of {len(rows):,}")
+        print("Note: counts and shares only, with no rates: the annual reports give no miles by manufacturer")
+        return 0
     key = "material" if args.by == "material" else "decade"
     print_table([{key: row[key], "incidents": row["incidents"], "mile_years": f"{row['mile_years']:,.0f}",
                   "rate": "n/a" if row["rate"] is None else f"{row['rate']:.3f}"} for row in rows])
@@ -435,7 +470,11 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--state", type=str.upper, help="for cq4: two-letter state, like TX (default: national)")
     question.add_argument("--by", choices=sorted(CQ4_BY), default="decade",
                           help="for cq4: group the rates by installation decade (default) or by material "
-                               "(national: the material miles have no state)")
+                               "(national: the material miles have no state), or count the incidents by manufacturer")
+    lookups = commands.add_parser("lookups", help="maintainer tools for the lookup tables")
+    lookups.add_argument("table", choices=["manufacturers"])
+    lookups.add_argument("--draft", action="store_true",
+                         help="write the draft table from the incident files' spellings (data/lookups)")
     commands.add_parser("backtest", help="run test 1, the risk-ranking backtest, and write its report")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
@@ -509,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.seeds is not None and not (args.penalized and args.seeds >= 1):
             parser.error("--seeds N (at least 1) goes with --penalized")
         return lookalikes_command(args)
+    if args.command == "lookups":
+        return lookups_command(args)
     if args.command == "brief":
         return brief_command(args)
 

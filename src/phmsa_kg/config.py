@@ -29,6 +29,7 @@ INCIDENT_FILES: dict[str, tuple[Path, str]] = {  # file key: (workbook, sheet). 
     "hl": (_INCIDENT_DIR / "hl2010toPresent.xlsx", "hl2010toPresent"),
     "gt": (_INCIDENT_DIR / "gtggungs2010toPresent.xlsx", "gtggungs2010toPresent"),
 }
+MANUFACTURER_LOOKUP = ROOT / "data" / "lookups" / "manufacturers.csv"  # a draft the maintainer reviews at release
 ENFORCEMENT_FILE = RAW_DIR / "PHMSA Pipeline Enforcement Raw Data.txt"
 ANNUAL_HL_DIR = RAW_DIR / "annual_hazardous_liquid_2010_present"
 ANNUAL_GT_DIR = RAW_DIR / "annual_gas_transmission_gathering_2010_present"

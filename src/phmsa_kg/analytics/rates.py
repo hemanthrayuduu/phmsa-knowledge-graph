@@ -94,3 +94,17 @@ def material_rates(facts: FactSet, system: Literal["hl", "gt"], first_year: int 
                          index=pd.Index(groups, name="material"))
     frame["rate"] = 1000 * frame["incidents"] / frame["mile_years"].where(frame["mile_years"] > 0)
     return frame
+
+
+def manufacturer_counts(facts: FactSet, system: Literal["hl", "gt"], state: str | None = None,
+                        first_year: int = FIRST_YEAR, last_year: int = LATEST_YEAR) -> pd.DataFrame:
+    """The window's line-pipe incidents that name a manufacturer, counted by manufacturer, with each one's share of
+    those incidents; the most incidents first, ties by name. There are counts and shares and no rates: the annual
+    reports don't give miles by manufacturer."""
+    names = {m.iri: m.name for m in facts.manufacturers}
+    counts = Counter(names[i.manufacturer_iri] for i in _line_pipe(facts, system, state, first_year, last_year)
+                     if i.manufacturer_iri in names)
+    rows = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    total = sum(counts.values())
+    return pd.DataFrame({"manufacturer": [name for name, _ in rows], "incidents": [n for _, n in rows],
+                         "share": [n / total for _, n in rows]}).astype({"incidents": "int64", "share": "float64"})
