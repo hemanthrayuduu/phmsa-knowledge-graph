@@ -47,6 +47,10 @@ kg:Paragraph a owl:Class ;
     rdfs:label "Paragraph"@en ;
     rdfs:comment "One labelled paragraph of a section, such as (c)(3) of 195.402, with its text. In a definitions section each defined term also opens one, labelled by the term."@en .
 
+kg:SectionVersion a owl:Class ;
+    rdfs:label "Section version"@en ;
+    rdfs:comment "One dated wording of a section: in force from its date until the section's next one. The eCFR serves nothing dated before 2017-01-01."@en .
+
 kg:Section a owl:Class ;
     rdfs:label "CFR section"@en ;
     rdfs:comment "A section of Title 49 of the Code of Federal Regulations. Sections in parts the graph doesn't load are stubs: number and title only."@en .
@@ -166,6 +170,18 @@ kg:citesParagraph a owl:ObjectProperty ;
     rdfs:label "cites paragraph"@en ; rdfs:comment "The deepest paragraph along the cited path that exists. kg:paragraphExact says whether the whole path does."@en ;
     rdfs:domain kg:AllegedViolation ; rdfs:range kg:Paragraph .
 
+kg:definedIn a owl:ObjectProperty ;
+    rdfs:label "defined in"@en ; rdfs:comment "The section that defines the term."@en ;
+    rdfs:domain skos:Concept ; rdfs:range kg:Section .
+
+kg:versionOf a owl:ObjectProperty ;
+    rdfs:label "version of"@en ; rdfs:comment "The section this wording belongs to."@en ;
+    rdfs:domain kg:SectionVersion ; rdfs:range kg:Section .
+
+kg:inForceVersion a owl:ObjectProperty ;
+    rdfs:label "in force version"@en ; rdfs:comment "The wording of the cited section that was in force when the case opened. Absent when the wording may differ (kg:wordingMayDiffer)."@en ;
+    rdfs:domain kg:AllegedViolation ; rdfs:range kg:SectionVersion .
+
 # ---------------------------------------------------------------- data properties
 
 kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
@@ -189,6 +205,15 @@ kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a
 kg:paragraphPath a owl:DatatypeProperty ; rdfs:label "paragraph path"@en ; rdfs:comment "The labels from the section down to the paragraph, for example c/3."@en ; rdfs:domain kg:Paragraph ; rdfs:range xsd:string .
 kg:text a owl:DatatypeProperty ; rdfs:label "text"@en ; rdfs:comment "The wording of a paragraph or of a dated section version."@en ; rdfs:range xsd:string .
 kg:paragraphExact a owl:DatatypeProperty ; rdfs:label "paragraph exact"@en ; rdfs:comment "True when every label of the citation's paragraph path exists in the section."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:boolean .
+kg:scopeKind a owl:DatatypeProperty ; rdfs:label "scope kind"@en ; rdfs:comment "What a definition applies to: part, subpart or section."@en ; rdfs:domain skos:Concept ; rdfs:range xsd:string .
+kg:scopePart a owl:DatatypeProperty ; rdfs:label "scope part"@en ; rdfs:comment "The part the definition's scope lies in."@en ; rdfs:domain skos:Concept ; rdfs:range xsd:integer .
+kg:scopeSubpart a owl:DatatypeProperty ; rdfs:label "scope subpart"@en ; rdfs:comment "The subpart letter, when the definition applies to a subpart."@en ; rdfs:domain skos:Concept ; rdfs:range xsd:string .
+kg:inForceFrom a owl:DatatypeProperty ; rdfs:label "in force from"@en ; rdfs:comment "The date the wording took effect."@en ; rdfs:domain kg:SectionVersion ; rdfs:range xsd:date .
+kg:inForceUntil a owl:DatatypeProperty ; rdfs:label "in force until"@en ; rdfs:comment "The date the section's next wording took effect; absent for the current one."@en ; rdfs:domain kg:SectionVersion ; rdfs:range xsd:date .
+kg:substantive a owl:DatatypeProperty ; rdfs:label "substantive"@en ; rdfs:comment "Whether the eCFR marks the change as substantive."@en ; rdfs:domain kg:SectionVersion ; rdfs:range xsd:boolean .
+kg:removed a owl:DatatypeProperty ; rdfs:label "removed"@en ; rdfs:comment "True when the section was removed from the rules on this date."@en ; rdfs:domain kg:SectionVersion ; rdfs:range xsd:boolean .
+kg:amendedOn a owl:DatatypeProperty ; rdfs:label "amended on"@en ; rdfs:comment "A date in the section's amendment notes, or in the notes of the part or subpart it sits in."@en ; rdfs:domain kg:Section ; rdfs:range xsd:date .
+kg:wordingMayDiffer a owl:DatatypeProperty ; rdfs:label "wording may differ"@en ; rdfs:comment "True when no held version of the cited section covers the date the case opened, so the wording then may differ from every wording held."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:boolean .
 kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record, by decade or by material."@en ; rdfs:range xsd:integer .
 kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:range xsd:decimal .
 kg:onshoreMiles a owl:DatatypeProperty ; rdfs:label "onshore miles"@en ; rdfs:comment "Miles of the reported pipe that are onshore."@en ; rdfs:range xsd:decimal .

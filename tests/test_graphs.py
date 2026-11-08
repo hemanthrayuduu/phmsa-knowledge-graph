@@ -7,7 +7,7 @@ from rdflib.namespace import PROV
 
 from phmsa_kg import config
 from phmsa_kg.facts.rdf import KG, graph_name, to_graph, write_graphs
-from phmsa_kg.ids import incident_iri
+from phmsa_kg.ids import incident_iri, scheme_iri
 from phmsa_kg.load.neo4j_loader import to_rows
 from phmsa_kg.snapshot.verify import load_snapshot
 from phmsa_kg.validate.gate import apply_rules
@@ -24,7 +24,8 @@ def test_every_triple_lands_in_exactly_one_graph(every_kind_of_fact, tmp_path):
     expected = {facts.operators[0].iri: "ids", facts.manufacturers[0].iri: "ids", facts.sections[0].iri: "ecfr",
                 facts.mileage[0].iri: "phmsa-annual-reports", facts.material_mileage[0].iri: "phmsa-annual-reports",
                 facts.cases[0].violations[0].iri: "phmsa-enforcement", facts.categories[0].iri: "vocabularies",
-                facts.sections[1].paragraphs[0].iri: "ecfr"}
+                facts.sections[1].paragraphs[0].iri: "ecfr", facts.versions[0].iri: "ecfr", facts.terms[0].iri: "ecfr",
+                scheme_iri("defined-terms"): "ecfr"}
     assert {iri: [name for name, g in graphs.items() if (URIRef(iri), None, None) in g] for iri in expected} == {
         iri: [name] for iri, name in expected.items()}  # Part 191's section, and both kinds of mileage
     assert (URIRef(facts.operators[0].iri), SKOS.altLabel, Literal("AN EARLIER NAME")) in graphs["ids"]

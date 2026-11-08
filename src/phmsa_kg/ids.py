@@ -46,6 +46,14 @@ def paragraph_iri(section: str, path: Sequence[str]) -> str:
     return "/".join([section_iri(section), *path])
 
 
+def version_iri(section: str, day: date) -> str:
+    return f"{section_iri(section)}/version/{day.isoformat()}"
+
+
+def term_iri(section: str, label: str) -> str:
+    return f"{ID}term/{section}/{slug(label)}"
+
+
 def cause_iri(category: str, detail: str | None = None) -> str:
     return f"{ID}cause/{slug(category)}" + (f"/{slug(detail)}" if detail else "")
 

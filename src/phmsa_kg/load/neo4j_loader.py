@@ -106,7 +106,9 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
             nodes[label["alleged_violation"]].append({"iri": v.iri, "citation": v.citation,
                                                       "section_number": v.section_number, "paragraph": v.paragraph,
                                                       "paragraph_iri": v.paragraph_iri,
-                                                      "paragraph_exact": v.paragraph_exact})
+                                                      "paragraph_exact": v.paragraph_exact,
+                                                      "version_iri": v.version_iri,
+                                                      "wording_may_differ": v.wording_may_differ})
             link("alleges", case.iri, v.iri)
             target = section_iri.get(v.section_number or "")
             if target in sections:

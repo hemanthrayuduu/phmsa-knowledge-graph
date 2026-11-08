@@ -14,6 +14,8 @@ import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
+from phmsa_kg.cfr.terms import terms_in_part
+from phmsa_kg.cfr.versions import read_versions
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer
 from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
@@ -110,14 +112,27 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     part_files = (_input(raw_dir, config.ECFR_191_FILE), ecfr / "part-192.xml", ecfr / "part-195.xml")
     parsed_parts = [parse_part(path) for path in part_files]
     sections = [section for part in parsed_parts for section in part]
-    link_citations(cases, sections)
+    terms = [term for path, part in zip(part_files, parsed_parts) for term in terms_in_part(path, part)]
+    versions = [v for part in ("191", "192", "195") for v in read_versions(part, raw_dir)]
+    link_citations(cases, sections, versions)
     parsed = {s.number for s in sections}
     wanted = {v.section_number for c in cases for v in c.violations if v.section_number}
     wanted |= {number for s in sections for number in s.refers_to}
     stubs = stub_sections(sorted(wanted - parsed), _input(raw_dir, config.TOC_FILE))
     return FactSet(operators=ops, manufacturers=manufacturers, causes=causes, categories=categories, incidents=incidents, cases=cases,
-                   sections=sections + stubs,
+                   sections=sections + stubs, terms=terms, versions=versions,
                    mileage=mileage, material_mileage=material_mileage)
+
+
+def _rules_notes(facts: FactSet) -> str:
+    """What the build report says about the rules: the versions whose dated file lacks the section, and how many terms
+    this method finds beside the profile's count."""
+    lines = [f"{v.iri}: its dated file doesn't hold the section" for v in facts.versions
+             if v.text is None and not v.removed]
+    in_192_195 = sum(not t.section_number.startswith("191.") for t in facts.terms)
+    lines.append(f"defined terms in Parts 192 and 195: {in_192_195} here, beside the profile's 141: this method counts "
+                 "every paragraph that opens with an italic term and a defining verb, once per section")
+    return "".join(line + "\n" for line in lines)
 
 
 def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[int, list[str]]:
@@ -188,6 +203,10 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "sections": sum(not s.stub for s in facts.sections),
         "stubs": sum(s.stub for s in facts.sections),
         "paragraphs": sum(len(s.paragraphs) for s in facts.sections),
+        "terms": len(facts.terms),
+        "terms_in_parts_192_195": sum(not t.section_number.startswith("191.") for t in facts.terms),
+        "section_versions": len(facts.versions),
+        "section_versions_without_text": sum(v.text is None and not v.removed for v in facts.versions),
         "mileage": len(facts.mileage),
         "material_mileage": len(facts.material_mileage),
         "triples": len(graph),
@@ -195,6 +214,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "significance_agreement": f"{checked - len(disagree)}/{checked}",
     }
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
+    (out_dir / "rules-notes.txt").write_text(_rules_notes(facts))
     (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
     record = {"build_id": build_id, "snapshot": snapshot.tag, "code_commit": commit,
               "started": started.isoformat(timespec="seconds"),

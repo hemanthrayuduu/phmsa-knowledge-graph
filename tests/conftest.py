@@ -70,7 +70,7 @@ def tiny_facts():
 def every_kind_of_fact(tiny_facts):
     """tiny_facts plus one fact of every other kind, with every optional field set, so the graph holds every kind of
     subject and every term `to_graph` writes: an operator alias, a manufacturer, a gas gathering incident, a Part 191
-    section and a stub, a case with an alleged violation, a paragraph, and
+    section and a stub, a case with an alleged violation, a paragraph, a defined term and a section version, and
     decade and material mileage with every bucket."""
     from datetime import date
 
@@ -79,11 +79,13 @@ def every_kind_of_fact(tiny_facts):
         Case,
         Category,
         DecadeMileage,
+        DefinedTerm,
         Incident,
         Manufacturer,
         MaterialMileage,
         Paragraph,
         Section,
+        SectionVersion,
     )
     from phmsa_kg.ids import (
         case_iri,
@@ -94,6 +96,8 @@ def every_kind_of_fact(tiny_facts):
         mileage_iri,
         paragraph_iri,
         section_iri,
+        term_iri,
+        version_iri,
         violation_iri,
     )
     from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
@@ -118,7 +122,7 @@ def every_kind_of_fact(tiny_facts):
         Section(iri=section_iri("191.3"), number="191.3", part=191, title="Definitions."),
         Section(iri=section_iri("195.452"), number="195.452", part=195, title="Pipeline integrity management.",
                 subpart="F", subpart_title="Operation and Maintenance", refers_to=["191.3"],
-                paragraphs=[
+                amended=[date(2019, 10, 1)], paragraphs=[
                     Paragraph(iri=paragraph_iri("195.452", ["h"]), section_number="195.452", path=("h",), label="(h)",
                               text="(h) What actions must an operator take?"),
                     Paragraph(iri=paragraph_iri("195.452", ["h", "2"]), section_number="195.452", path=("h", "2"),
@@ -132,7 +136,14 @@ def every_kind_of_fact(tiny_facts):
         violations=[AllegedViolation(iri=violation_iri(cpf, "195.452(h)(2)"), case_iri=case_iri(cpf),
                                      citation="195.452(h)(2)", section_number="195.452", paragraph="(h)(2)",
                                      category_iri=corrosion_control,
-                                     paragraph_iri=paragraph_iri("195.452", ["h", "2"]), paragraph_exact=True)])]
+                                     paragraph_iri=paragraph_iri("195.452", ["h", "2"]), paragraph_exact=True,
+                                     version_iri=version_iri("195.452", date(2019, 10, 1)), wording_may_differ=True)])]
+    facts.terms = [DefinedTerm(iri=term_iri("191.3", "Gas"), label="Gas", section_number="191.3",
+                               definition="means natural gas.", scope_kind="subpart", scope_part=191,
+                               scope_subpart="A")]
+    facts.versions = [SectionVersion(iri=version_iri("195.452", date(2019, 10, 1)), section_number="195.452",
+                                     in_force_from=date(2019, 10, 1), in_force_until=date(2020, 7, 1),
+                                     substantive=True, removed=False, text="§ 195.452 Pipeline integrity management.")]
     facts.mileage = [DecadeMileage(iri=marshall.mileage_unit_iri, system="hl", operator_iri=operator.iri, year=2010,
                                    state="MI", miles=12.0, onshore_miles=11.0,
                                    by_decade={decade: 1.0 for decade in BUCKET_NAMES})]

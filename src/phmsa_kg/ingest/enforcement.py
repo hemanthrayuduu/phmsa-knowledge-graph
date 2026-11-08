@@ -12,7 +12,8 @@ from typing import Literal
 import pandas as pd
 
 from phmsa_kg.cfr.paragraphs import deepest, label_path
-from phmsa_kg.facts.models import AllegedViolation, Case, Category, Section
+from phmsa_kg.cfr.versions import version_in_force
+from phmsa_kg.facts.models import AllegedViolation, Case, Category, Section, SectionVersion
 from phmsa_kg.ids import case_iri, category_iri, incident_iri, operator_iri, violation_iri
 
 _CITATION = re.compile(r"^(\d{2,3}\.\d+[a-z]?)((?:\([0-9a-zA-Z]+\))*)$")
@@ -68,14 +69,25 @@ def resolve_citation(token: str, sections: set[str], paragraphs: set[str]) -> tu
     return section, iri, exact
 
 
-def link_citations(cases: Iterable[Case], sections: Iterable[Section]) -> None:
-    """Set each alleged violation's paragraph: the deepest one along its citation that exists."""
+def link_citations(cases: Iterable[Case], sections: Iterable[Section], versions: Iterable[SectionVersion]) -> None:
+    """Set each alleged violation's paragraph, and the version in force when its case opened.
+
+    The wording may differ for a citation of Part 191, 192 or 195 that no version of the section covers.
+    """
     sections = list(sections)
     numbers = {s.number for s in sections if not s.stub}
     paragraphs = {p.iri for s in sections for p in s.paragraphs}
+    amended = {s.number: s.amended for s in sections}
+    by_section: dict[str, list[SectionVersion]] = {}
+    for version in sorted(versions, key=lambda v: v.in_force_from):
+        by_section.setdefault(version.section_number, []).append(version)
     for case in cases:
         for v in case.violations:
             _, v.paragraph_iri, v.paragraph_exact = resolve_citation(v.citation, numbers, paragraphs)
+            if v.section_number and v.section_number.split(".")[0] in ("191", "192", "195"):
+                v.version_iri = version_in_force(case.opened, by_section.get(v.section_number, []),
+                                                 amended.get(v.section_number, []))
+                v.wording_may_differ = v.version_iri is None
 
 
 def category_votes(df: pd.DataFrame) -> dict[str, Counter]:

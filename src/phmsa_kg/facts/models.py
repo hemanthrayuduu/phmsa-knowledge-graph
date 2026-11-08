@@ -74,6 +74,8 @@ class AllegedViolation(BaseModel):
     category_iri: str | None
     paragraph_iri: str | None = None  # the deepest paragraph of the section along the citation's path
     paragraph_exact: bool = False  # the whole path exists in the section
+    version_iri: str | None = None  # the wording in force when the case opened
+    wording_may_differ: bool = False  # a rule of Parts 191, 192 or 195 whose wording then is unknown
 
 
 class Case(BaseModel):
@@ -104,6 +106,30 @@ class Paragraph(BaseModel):
     text: str
 
 
+class DefinedTerm(BaseModel):
+    """A term a section defines, with the part, subpart or section the definition applies to."""
+
+    iri: str
+    label: str
+    section_number: str
+    definition: str
+    scope_kind: Literal["part", "subpart", "section"]
+    scope_part: int
+    scope_subpart: str | None = None
+
+
+class SectionVersion(BaseModel):
+    """One dated wording of a section."""
+
+    iri: str
+    section_number: str
+    in_force_from: date
+    in_force_until: date | None = None
+    substantive: bool
+    removed: bool
+    text: str | None = None
+
+
 class Section(BaseModel):
     iri: str
     number: str
@@ -115,6 +141,7 @@ class Section(BaseModel):
     stub: bool = False
     refers_to: list[str] = []  # section numbers
     paragraphs: list[Paragraph] = []
+    amended: list[date] = []  # the dates in its amendment notes, and in the notes of the part or subpart it is in
 
 
 class DecadeMileage(BaseModel):
@@ -152,5 +179,7 @@ class FactSet(BaseModel):
     incidents: list[Incident] = []
     cases: list[Case] = []
     sections: list[Section] = []
+    terms: list[DefinedTerm] = []
+    versions: list[SectionVersion] = []
     mileage: list[DecadeMileage] = []
     material_mileage: list[MaterialMileage] = []

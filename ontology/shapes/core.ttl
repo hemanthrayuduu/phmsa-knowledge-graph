@@ -39,7 +39,9 @@ kg:AllegedViolationShape a sh:NodeShape ;
     sh:property [ sh:path kg:cites ; sh:maxCount 1 ; sh:class kg:Section ;
                   sh:message "An alleged violation cites at most one section." ] ;
     sh:property [ sh:path kg:citesParagraph ; sh:maxCount 1 ; sh:class kg:Paragraph ;
-                  sh:message "An alleged violation cites at most one paragraph." ] .
+                  sh:message "An alleged violation cites at most one paragraph." ] ;
+    sh:property [ sh:path kg:inForceVersion ; sh:maxCount 1 ; sh:class kg:SectionVersion ;
+                  sh:message "An alleged violation has at most one version in force." ] .
 
 kg:DecadeMileageShape a sh:NodeShape ;
     sh:targetClass kg:DecadeMileage ;
@@ -66,3 +68,15 @@ kg:ParagraphShape a sh:NodeShape ;
     sh:property [ sh:path kg:inSection ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Section ] ;
     sh:property [ sh:path kg:paragraphPath ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path kg:broaderParagraph ; sh:maxCount 1 ; sh:class kg:Paragraph ] .
+
+kg:SectionVersionShape a sh:NodeShape ;
+    sh:targetClass kg:SectionVersion ;
+    sh:property [ sh:path kg:versionOf ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path kg:inForceFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path kg:inForceUntil ; sh:maxCount 1 ; sh:datatype xsd:date ] .
+
+kg:DefinedTermShape a sh:NodeShape ;
+    sh:targetSubjectsOf kg:definedIn ;
+    sh:property [ sh:path kg:definedIn ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Section ] ;
+    sh:property [ sh:path kg:scopeKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "part" "subpart" "section" ) ] ;
+    sh:property [ sh:path kg:scopePart ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] .

@@ -30,6 +30,7 @@ _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first pre
     (ID + "operator/", "ids"),
     (ID + "manufacturer/", "ids"),
     (ID + "cfr/", "ecfr"),  # a section, its paragraphs and its dated versions
+    (ID + "term/", "ecfr"),  # a defined term, beside the section that defines it
     (ID + "cause/", "vocabularies"),
     (ID + "violation-category/", "vocabularies"),
     (ONTOLOGY, "ontology"),
@@ -37,7 +38,8 @@ _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first pre
     (ID + "snapshot/", "provenance"),
     (GRAPH, "provenance"),
 )
-_SCHEMES = {scheme_iri("cause"): "vocabularies", scheme_iri("violation-category"): "vocabularies"}
+_SCHEMES = {scheme_iri("cause"): "vocabularies", scheme_iri("violation-category"): "vocabularies",
+            scheme_iri("defined-terms"): "ecfr"}
 _DERIVED = {str(KG.significant), str(KG.significanceReason)}  # what the significance rules add to an incident
 
 
@@ -192,6 +194,8 @@ def to_graph(facts: FactSet) -> Graph:
         for number in sec.refers_to:
             if number in known_sections:
                 g.add((s, KG.refersTo, URIRef(section_iri(number))))
+        for day in sec.amended:
+            g.add((s, KG.amendedOn, Literal(day, datatype=XSD.date)))
         for paragraph in sec.paragraphs:
             p = URIRef(paragraph.iri)
             g.add((p, RDF.type, KG.Paragraph))
@@ -201,6 +205,33 @@ def to_graph(facts: FactSet) -> Graph:
             g.add((p, KG.text, Literal(paragraph.text)))
             if paragraph.parent_iri:
                 g.add((p, KG.broaderParagraph, URIRef(paragraph.parent_iri)))
+
+    defined = _scheme(g, scheme_iri("defined-terms"), "Terms the pipeline safety rules define")
+    for term in facts.terms:
+        t = URIRef(term.iri)
+        g.add((t, RDF.type, SKOS.Concept))
+        g.add((t, SKOS.prefLabel, Literal(term.label, lang="en")))
+        g.add((t, SKOS.definition, Literal(term.definition, lang="en")))
+        g.add((t, SKOS.inScheme, defined))
+        g.add((t, SKOS.topConceptOf, defined))
+        g.add((defined, SKOS.hasTopConcept, t))
+        g.add((t, KG.definedIn, URIRef(section_iri(term.section_number))))
+        g.add((t, KG.scopeKind, Literal(term.scope_kind)))
+        g.add((t, KG.scopePart, Literal(term.scope_part, datatype=XSD.integer)))
+        if term.scope_subpart:
+            g.add((t, KG.scopeSubpart, Literal(term.scope_subpart)))
+
+    for version in facts.versions:
+        r = URIRef(version.iri)
+        g.add((r, RDF.type, KG.SectionVersion))
+        g.add((r, KG.versionOf, URIRef(section_iri(version.section_number))))
+        g.add((r, KG.inForceFrom, Literal(version.in_force_from, datatype=XSD.date)))
+        if version.in_force_until:
+            g.add((r, KG.inForceUntil, Literal(version.in_force_until, datatype=XSD.date)))
+        g.add((r, KG.substantive, Literal(version.substantive)))
+        g.add((r, KG.removed, Literal(version.removed)))
+        if version.text is not None:
+            g.add((r, KG.text, Literal(version.text)))
 
     for case in facts.cases:
         s = URIRef(case.iri)
@@ -235,6 +266,10 @@ def to_graph(facts: FactSet) -> Graph:
             if v.paragraph_iri:
                 g.add((a, KG.citesParagraph, URIRef(v.paragraph_iri)))
                 g.add((a, KG.paragraphExact, Literal(v.paragraph_exact)))
+            if v.version_iri:
+                g.add((a, KG.inForceVersion, URIRef(v.version_iri)))
+            if v.wording_may_differ:
+                g.add((a, KG.wordingMayDiffer, Literal(True)))
             if v.category_iri:
                 g.add((a, KG.inCategory, URIRef(v.category_iri)))
 

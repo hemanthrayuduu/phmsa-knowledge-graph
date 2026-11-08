@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from phmsa_kg.cfr.paragraphs import parse_paragraphs
+from phmsa_kg.cfr.versions import amendment_dates
 from phmsa_kg.facts.models import Section
 from phmsa_kg.ids import section_iri
 
@@ -49,7 +50,9 @@ def parse_part(xml_path: Path) -> list[Section]:
     """Live sections of one part, with their subpart and the sections they refer to."""
     sections: list[Section] = []
 
-    def visit(element: ET.Element, letter: str | None, subpart_title: str | None) -> None:
+    def visit(element: ET.Element, letter: str | None, subpart_title: str | None, source: str = "") -> None:
+        if element.tag in ("DIV5", "DIV6"):
+            source += " " + _plain(element.find("SOURCE"))
         if element.tag == "DIV6":
             letter = element.get("N")
             head = _plain(element.find("HEAD"))
@@ -64,10 +67,11 @@ def parse_part(xml_path: Path) -> list[Section]:
                     title=re.sub(rf"^§\s*{re.escape(number)}\s*", "", head), subpart=letter,
                     subpart_title=subpart_title, text=text, refers_to=sorted(section_refs(text, number)),
                     paragraphs=parse_paragraphs(element, number),
+                    amended=amendment_dates(source + " " + _plain(element.find("CITA"))),
                 ))
             return
         for child in element:
-            visit(child, letter, subpart_title)
+            visit(child, letter, subpart_title, source)
 
     visit(ET.parse(xml_path).getroot(), None, None)
     return sections
@@ -88,3 +92,9 @@ def stub_sections(numbers: Iterable[str], toc_path: Path) -> list[Section]:
     return [Section(iri=section_iri(n), number=n, part=int(n.split(".")[0]), title=t, stub=True)
             for n, t in sorted(titles.items())]
 
+
+def section_texts(xml_path: Path) -> dict[str, str]:
+    """The heading and text of every section in a file, by the number the file gives it: for one dated wording of a
+    part. A reserved range such as `195.236-195.244` is keyed by its range."""
+    return {div.get("N") or "": f"{_plain(div.find('HEAD'))} {section_text(div)}".strip()
+            for div in ET.parse(xml_path).getroot().iter("DIV8")}
