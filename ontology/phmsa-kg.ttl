@@ -43,6 +43,10 @@ kg:AllegedViolation a owl:Class ;
     rdfs:label "Alleged violation"@en ;
     rdfs:comment "One rule that an enforcement case says the operator broke. It stays alleged until a final order decides it."@en .
 
+kg:Paragraph a owl:Class ;
+    rdfs:label "Paragraph"@en ;
+    rdfs:comment "One labelled paragraph of a section, such as (c)(3) of 195.402, with its text. In a definitions section each defined term also opens one, labelled by the term."@en .
+
 kg:Section a owl:Class ;
     rdfs:label "CFR section"@en ;
     rdfs:comment "A section of Title 49 of the Code of Federal Regulations. Sections in parts the graph doesn't load are stubs: number and title only."@en .
@@ -150,6 +154,18 @@ kg:inMileageUnit a owl:ObjectProperty ;
     rdfs:label "in mileage unit"@en ; rdfs:comment "The mileage record the incident belongs to: its system's miles for the operator, state and year. Only line-pipe incidents have one."@en ;
     rdfs:domain kg:Incident ; rdfs:range kg:DecadeMileage .
 
+kg:inSection a owl:ObjectProperty ;
+    rdfs:label "in section"@en ; rdfs:comment "The section the paragraph belongs to."@en ;
+    rdfs:domain kg:Paragraph ; rdfs:range kg:Section .
+
+kg:broaderParagraph a owl:ObjectProperty ;
+    rdfs:label "broader paragraph"@en ; rdfs:comment "The paragraph this one is part of: (c)(3) is part of (c)."@en ;
+    rdfs:domain kg:Paragraph ; rdfs:range kg:Paragraph .
+
+kg:citesParagraph a owl:ObjectProperty ;
+    rdfs:label "cites paragraph"@en ; rdfs:comment "The deepest paragraph along the cited path that exists. kg:paragraphExact says whether the whole path does."@en ;
+    rdfs:domain kg:AllegedViolation ; rdfs:range kg:Paragraph .
+
 # ---------------------------------------------------------------- data properties
 
 kg:date a owl:DatatypeProperty ; rdfs:label "date"@en ; rdfs:comment "The local date the incident happened."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:date .
@@ -170,6 +186,9 @@ kg:part a owl:DatatypeProperty ; rdfs:label "part"@en ; rdfs:comment "The CFR pa
 kg:subpart a owl:DatatypeProperty ; rdfs:label "subpart"@en ; rdfs:comment "The subpart letter, for example H."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
 kg:subpartTitle a owl:DatatypeProperty ; rdfs:label "subpart title"@en ; rdfs:comment "For example Corrosion Control."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
 kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a section the graph knows only by number and title."@en ; rdfs:domain kg:Section ; rdfs:range xsd:boolean .
+kg:paragraphPath a owl:DatatypeProperty ; rdfs:label "paragraph path"@en ; rdfs:comment "The labels from the section down to the paragraph, for example c/3."@en ; rdfs:domain kg:Paragraph ; rdfs:range xsd:string .
+kg:text a owl:DatatypeProperty ; rdfs:label "text"@en ; rdfs:comment "The wording of a paragraph or of a dated section version."@en ; rdfs:range xsd:string .
+kg:paragraphExact a owl:DatatypeProperty ; rdfs:label "paragraph exact"@en ; rdfs:comment "True when every label of the citation's paragraph path exists in the section."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:boolean .
 kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record, by decade or by material."@en ; rdfs:range xsd:integer .
 kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:range xsd:decimal .
 kg:onshoreMiles a owl:DatatypeProperty ; rdfs:label "onshore miles"@en ; rdfs:comment "Miles of the reported pipe that are onshore."@en ; rdfs:range xsd:decimal .

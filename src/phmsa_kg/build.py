@@ -17,7 +17,7 @@ from phmsa_kg.cfr.parse import parse_part, stub_sections
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer
 from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
-from phmsa_kg.ingest.enforcement import read_cases
+from phmsa_kg.ingest.enforcement import link_citations, read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
@@ -107,14 +107,17 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
                   | {_operator_id(m.operator_iri) for m in material_mileage})
     ops = collect_operators(names, referenced)
     ecfr = _input(raw_dir, config.ECFR_DIR)
-    sections = (parse_part(_input(raw_dir, config.ECFR_191_FILE)) + parse_part(ecfr / "part-192.xml")
-                + parse_part(ecfr / "part-195.xml"))
+    part_files = (_input(raw_dir, config.ECFR_191_FILE), ecfr / "part-192.xml", ecfr / "part-195.xml")
+    parsed_parts = [parse_part(path) for path in part_files]
+    sections = [section for part in parsed_parts for section in part]
+    link_citations(cases, sections)
     parsed = {s.number for s in sections}
     wanted = {v.section_number for c in cases for v in c.violations if v.section_number}
     wanted |= {number for s in sections for number in s.refers_to}
     stubs = stub_sections(sorted(wanted - parsed), _input(raw_dir, config.TOC_FILE))
     return FactSet(operators=ops, manufacturers=manufacturers, causes=causes, categories=categories, incidents=incidents, cases=cases,
-                   sections=sections + stubs, mileage=mileage, material_mileage=material_mileage)
+                   sections=sections + stubs,
+                   mileage=mileage, material_mileage=material_mileage)
 
 
 def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[int, list[str]]:
@@ -184,6 +187,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "alleged_violations": sum(len(c.violations) for c in facts.cases),
         "sections": sum(not s.stub for s in facts.sections),
         "stubs": sum(s.stub for s in facts.sections),
+        "paragraphs": sum(len(s.paragraphs) for s in facts.sections),
         "mileage": len(facts.mileage),
         "material_mileage": len(facts.material_mileage),
         "triples": len(graph),

@@ -29,7 +29,7 @@ _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first pre
     (ID + "mileage/", "phmsa-annual-reports"),  # by decade (with a state) and by material (without)
     (ID + "operator/", "ids"),
     (ID + "manufacturer/", "ids"),
-    (ID + "cfr/", "ecfr"),
+    (ID + "cfr/", "ecfr"),  # a section, its paragraphs and its dated versions
     (ID + "cause/", "vocabularies"),
     (ID + "violation-category/", "vocabularies"),
     (ONTOLOGY, "ontology"),
@@ -192,6 +192,15 @@ def to_graph(facts: FactSet) -> Graph:
         for number in sec.refers_to:
             if number in known_sections:
                 g.add((s, KG.refersTo, URIRef(section_iri(number))))
+        for paragraph in sec.paragraphs:
+            p = URIRef(paragraph.iri)
+            g.add((p, RDF.type, KG.Paragraph))
+            g.add((p, RDFS.label, Literal(paragraph.label)))
+            g.add((p, KG.inSection, s))
+            g.add((p, KG.paragraphPath, Literal("/".join(paragraph.path))))
+            g.add((p, KG.text, Literal(paragraph.text)))
+            if paragraph.parent_iri:
+                g.add((p, KG.broaderParagraph, URIRef(paragraph.parent_iri)))
 
     for case in facts.cases:
         s = URIRef(case.iri)
@@ -223,6 +232,9 @@ def to_graph(facts: FactSet) -> Graph:
                 g.add((a, KG.paragraph, Literal(v.paragraph)))
             if v.section_number in known_sections:
                 g.add((a, KG.cites, URIRef(section_iri(v.section_number))))
+            if v.paragraph_iri:
+                g.add((a, KG.citesParagraph, URIRef(v.paragraph_iri)))
+                g.add((a, KG.paragraphExact, Literal(v.paragraph_exact)))
             if v.category_iri:
                 g.add((a, KG.inCategory, URIRef(v.category_iri)))
 

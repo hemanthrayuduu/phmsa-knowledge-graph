@@ -11,7 +11,8 @@ from typing import Literal
 
 import pandas as pd
 
-from phmsa_kg.facts.models import AllegedViolation, Case, Category
+from phmsa_kg.cfr.paragraphs import deepest, label_path
+from phmsa_kg.facts.models import AllegedViolation, Case, Category, Section
 from phmsa_kg.ids import case_iri, category_iri, incident_iri, operator_iri, violation_iri
 
 _CITATION = re.compile(r"^(\d{2,3}\.\d+[a-z]?)((?:\([0-9a-zA-Z]+\))*)$")
@@ -46,11 +47,35 @@ def split_list(cell: str) -> list[str]:
 
 
 def parse_citation(token: str) -> tuple[str | None, str | None]:
-    """`195.452(h)(2)` gives (`195.452`, `(h)(2)`). A US Code citation or a whole part gives (None, None)."""
-    match = _CITATION.match(token.strip())
+    """`195.452(h)(2)` gives (`195.452`, `(h)(2)`). A leading `§` and a space before a paragraph are dropped.
+    A US Code citation or a whole part gives (None, None)."""
+    match = _CITATION.match(re.sub(r"\s+\(", "(", token.strip().lstrip("§").strip()))
     if not match:
         return None, None
     return match.group(1), match.group(2) or None
+
+
+def resolve_citation(token: str, sections: set[str], paragraphs: set[str]) -> tuple[str | None, str | None, bool]:
+    """The section a citation names, the deepest paragraph of it that exists, and whether the whole path does.
+
+    A citation of a section with no paragraph, or of a section that isn't in `sections`, has no paragraph, and the
+    flag is False. A citation that names no section (a US Code citation, a whole part) gives (None, None, False).
+    """
+    section, paragraph = parse_citation(token)
+    if section is None or section not in sections or paragraph is None:
+        return section, None, False
+    iri, exact = deepest(section, label_path(paragraph), paragraphs)
+    return section, iri, exact
+
+
+def link_citations(cases: Iterable[Case], sections: Iterable[Section]) -> None:
+    """Set each alleged violation's paragraph: the deepest one along its citation that exists."""
+    sections = list(sections)
+    numbers = {s.number for s in sections if not s.stub}
+    paragraphs = {p.iri for s in sections for p in s.paragraphs}
+    for case in cases:
+        for v in case.violations:
+            _, v.paragraph_iri, v.paragraph_exact = resolve_citation(v.citation, numbers, paragraphs)
 
 
 def category_votes(df: pd.DataFrame) -> dict[str, Counter]:

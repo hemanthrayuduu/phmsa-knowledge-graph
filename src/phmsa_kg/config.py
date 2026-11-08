@@ -39,6 +39,11 @@ ECFR_191_FILE = RAW_DIR / "ecfr_title49_part_191_2026-10-01" / "part-191.xml"
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 
 
+def part_xml(part: str) -> Path:
+    """The current text of a part: Part 191 sits in its own folder, Parts 192 and 195 share one."""
+    return ECFR_191_FILE if part == "191" else ECFR_DIR / f"part-{part}.xml"
+
+
 def _dotenv_value(raw: str) -> str:
     quoted = re.match(r"""\s*(["'])(.*?)\1""", raw)
     if quoted:

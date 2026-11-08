@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 
 from phmsa_kg.config import ID
@@ -38,6 +39,11 @@ def violation_iri(cpf: str, citation: str) -> str:
 
 def section_iri(number: str) -> str:
     return f"{ID}cfr/49/{number}"
+
+
+def paragraph_iri(section: str, path: Sequence[str]) -> str:
+    """`195.402`, [`c`, `3`] gives `…/cfr/49/195.402/c/3`."""
+    return "/".join([section_iri(section), *path])
 
 
 def cause_iri(category: str, detail: str | None = None) -> str:

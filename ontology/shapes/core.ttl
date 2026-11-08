@@ -37,7 +37,9 @@ kg:AllegedViolationShape a sh:NodeShape ;
     sh:property [ sh:path kg:citationAsWritten ; sh:minCount 1 ; sh:maxCount 1 ;
                   sh:message "Every alleged violation keeps its citation exactly as written." ] ;
     sh:property [ sh:path kg:cites ; sh:maxCount 1 ; sh:class kg:Section ;
-                  sh:message "An alleged violation cites at most one section." ] .
+                  sh:message "An alleged violation cites at most one section." ] ;
+    sh:property [ sh:path kg:citesParagraph ; sh:maxCount 1 ; sh:class kg:Paragraph ;
+                  sh:message "An alleged violation cites at most one paragraph." ] .
 
 kg:DecadeMileageShape a sh:NodeShape ;
     sh:targetClass kg:DecadeMileage ;
@@ -58,3 +60,9 @@ kg:SectionShape a sh:NodeShape ;
     sh:targetClass kg:Section ;
     sh:property [ sh:path kg:sectionNumber ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+kg:ParagraphShape a sh:NodeShape ;
+    sh:targetClass kg:Paragraph ;
+    sh:property [ sh:path kg:inSection ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Section ] ;
+    sh:property [ sh:path kg:paragraphPath ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path kg:broaderParagraph ; sh:maxCount 1 ; sh:class kg:Paragraph ] .

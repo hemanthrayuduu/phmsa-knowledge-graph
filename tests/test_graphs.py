@@ -23,7 +23,8 @@ def test_every_triple_lands_in_exactly_one_graph(every_kind_of_fact, tmp_path):
     assert (URIRef(incident_iri("hl", "20100181")), KG.significant, Literal(True)) in graphs["derived"]
     expected = {facts.operators[0].iri: "ids", facts.manufacturers[0].iri: "ids", facts.sections[0].iri: "ecfr",
                 facts.mileage[0].iri: "phmsa-annual-reports", facts.material_mileage[0].iri: "phmsa-annual-reports",
-                facts.cases[0].violations[0].iri: "phmsa-enforcement", facts.categories[0].iri: "vocabularies"}
+                facts.cases[0].violations[0].iri: "phmsa-enforcement", facts.categories[0].iri: "vocabularies",
+                facts.sections[1].paragraphs[0].iri: "ecfr"}
     assert {iri: [name for name, g in graphs.items() if (URIRef(iri), None, None) in g] for iri in expected} == {
         iri: [name] for iri, name in expected.items()}  # Part 191's section, and both kinds of mileage
     assert (URIRef(facts.operators[0].iri), SKOS.altLabel, Literal("AN EARLIER NAME")) in graphs["ids"]

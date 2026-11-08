@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 
+from phmsa_kg.cfr.paragraphs import parse_paragraphs
 from phmsa_kg.facts.models import Section
 from phmsa_kg.ids import section_iri
 
@@ -25,6 +26,11 @@ _SKIP = {"HEAD", "CITA", "SOURCE", "AUTH", "EDNOTE"}
 
 def _plain(element: ET.Element | None) -> str:
     return re.sub(r"\s+", " ", "".join(element.itertext())).strip() if element is not None else ""
+
+
+def section_text(div: ET.Element) -> str:
+    """The text of a section element: its paragraphs and tables, without the heading and the notes."""
+    return " ".join(_plain(child) for child in div if child.tag not in _SKIP)
 
 
 def section_refs(text: str, own: str) -> set[str]:
@@ -52,11 +58,12 @@ def parse_part(xml_path: Path) -> list[Section]:
             number = element.get("N") or ""
             head = _plain(element.find("HEAD"))
             if re.fullmatch(_NUMBER.pattern, number) and "[Reserved]" not in head:
-                text = " ".join(_plain(child) for child in element if child.tag not in _SKIP)
+                text = section_text(element)
                 sections.append(Section(
                     iri=section_iri(number), number=number, part=int(number.split(".")[0]),
                     title=re.sub(rf"^§\s*{re.escape(number)}\s*", "", head), subpart=letter,
                     subpart_title=subpart_title, text=text, refers_to=sorted(section_refs(text, number)),
+                    paragraphs=parse_paragraphs(element, number),
                 ))
             return
         for child in element:
@@ -80,3 +87,4 @@ def stub_sections(numbers: Iterable[str], toc_path: Path) -> list[Section]:
     walk(json.loads(Path(toc_path).read_text()))
     return [Section(iri=section_iri(n), number=n, part=int(n.split(".")[0]), title=t, stub=True)
             for n, t in sorted(titles.items())]
+

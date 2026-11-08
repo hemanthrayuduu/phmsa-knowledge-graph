@@ -72,6 +72,8 @@ class AllegedViolation(BaseModel):
     section_number: str | None
     paragraph: str | None
     category_iri: str | None
+    paragraph_iri: str | None = None  # the deepest paragraph of the section along the citation's path
+    paragraph_exact: bool = False  # the whole path exists in the section
 
 
 class Case(BaseModel):
@@ -91,6 +93,17 @@ class Case(BaseModel):
     violations: list[AllegedViolation] = []
 
 
+class Paragraph(BaseModel):
+    """One labelled paragraph of a section."""
+
+    iri: str
+    section_number: str
+    path: tuple[str, ...]  # (`c`, `3`) for 195.402(c)(3)
+    label: str  # as published, for example (3)
+    parent_iri: str | None = None
+    text: str
+
+
 class Section(BaseModel):
     iri: str
     number: str
@@ -101,6 +114,7 @@ class Section(BaseModel):
     text: str | None = None
     stub: bool = False
     refers_to: list[str] = []  # section numbers
+    paragraphs: list[Paragraph] = []
 
 
 class DecadeMileage(BaseModel):

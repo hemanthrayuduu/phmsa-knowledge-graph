@@ -70,7 +70,8 @@ def tiny_facts():
 def every_kind_of_fact(tiny_facts):
     """tiny_facts plus one fact of every other kind, with every optional field set, so the graph holds every kind of
     subject and every term `to_graph` writes: an operator alias, a manufacturer, a gas gathering incident, a Part 191
-    section and a stub, a case with an alleged violation, and decade and material mileage with every bucket."""
+    section and a stub, a case with an alleged violation, a paragraph, and
+    decade and material mileage with every bucket."""
     from datetime import date
 
     from phmsa_kg.facts.models import (
@@ -81,6 +82,7 @@ def every_kind_of_fact(tiny_facts):
         Incident,
         Manufacturer,
         MaterialMileage,
+        Paragraph,
         Section,
     )
     from phmsa_kg.ids import (
@@ -90,6 +92,7 @@ def every_kind_of_fact(tiny_facts):
         manufacturer_iri,
         material_mileage_iri,
         mileage_iri,
+        paragraph_iri,
         section_iri,
         violation_iri,
     )
@@ -114,7 +117,12 @@ def every_kind_of_fact(tiny_facts):
     facts.sections = [
         Section(iri=section_iri("191.3"), number="191.3", part=191, title="Definitions."),
         Section(iri=section_iri("195.452"), number="195.452", part=195, title="Pipeline integrity management.",
-                subpart="F", subpart_title="Operation and Maintenance", refers_to=["191.3"]),
+                subpart="F", subpart_title="Operation and Maintenance", refers_to=["191.3"],
+                paragraphs=[
+                    Paragraph(iri=paragraph_iri("195.452", ["h"]), section_number="195.452", path=("h",), label="(h)",
+                              text="(h) What actions must an operator take?"),
+                    Paragraph(iri=paragraph_iri("195.452", ["h", "2"]), section_number="195.452", path=("h", "2"),
+                              label="(2)", parent_iri=paragraph_iri("195.452", ["h"]), text="(2) Discovery.")]),
         Section(iri=section_iri("190.203"), number="190.203", part=190, title="Inspections.", stub=True)]
     cpf = "3-2020-5001"
     facts.cases = [Case(
@@ -123,7 +131,8 @@ def every_kind_of_fact(tiny_facts):
         assessed_penalty=500.0, final_order=date(2021, 1, 2), names=[marshall.iri],
         violations=[AllegedViolation(iri=violation_iri(cpf, "195.452(h)(2)"), case_iri=case_iri(cpf),
                                      citation="195.452(h)(2)", section_number="195.452", paragraph="(h)(2)",
-                                     category_iri=corrosion_control)])]
+                                     category_iri=corrosion_control,
+                                     paragraph_iri=paragraph_iri("195.452", ["h", "2"]), paragraph_exact=True)])]
     facts.mileage = [DecadeMileage(iri=marshall.mileage_unit_iri, system="hl", operator_iri=operator.iri, year=2010,
                                    state="MI", miles=12.0, onshore_miles=11.0,
                                    by_decade={decade: 1.0 for decade in BUCKET_NAMES})]
