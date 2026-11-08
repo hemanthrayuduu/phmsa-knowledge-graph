@@ -64,6 +64,15 @@ def scheme_iri(name: str) -> str:
     return f"{ID}scheme/{name}"
 
 
+def build_iri(build_id: str) -> str:
+    return f"{ID}build/{build_id}"
+
+
+def snapshot_source_iri(tag: str, source: str) -> str:
+    """One source of a data snapshot, for example `…/snapshot/data-2026-11/phmsa-incidents`."""
+    return f"{ID}snapshot/{tag}/{source}"
+
+
 def risk_iri(model_version: str, as_of: date, system: str, operator_id: int, state: str) -> str:
     return f"{ID}risk/{model_version}/{as_of.isoformat()}/{system}/{operator_id}/{state}"
 

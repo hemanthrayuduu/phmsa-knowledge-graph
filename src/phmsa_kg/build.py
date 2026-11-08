@@ -15,7 +15,7 @@ import yaml
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer
-from phmsa_kg.facts.rdf import to_graph
+from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
@@ -172,7 +172,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     build_id = ("slice-" if operators is not None else "all-") + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(build_dir) / build_id
     out_dir.mkdir(parents=True, exist_ok=True)
-    graph.serialize(out_dir / "facts.ttl", format="turtle")
+    write_graphs(graph, snapshot, build_id, out_dir, commit=commit, started=started)  # graphs/*.nt, graphs.json
     (out_dir / "facts.json").write_text(facts.model_dump_json())
     (out_dir / "significance.json").write_text(json.dumps(reasons))  # incident IRI -> the rule's reasons
     (out_dir / "gate-report.txt").write_text(report)

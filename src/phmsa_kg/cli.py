@@ -52,6 +52,7 @@ from phmsa_kg.analytics.rates import MATERIAL_CAVEAT, _line_pipe, decade_coverag
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
 from phmsa_kg.ask import (
+    QUESTION_GRAPHS,
     ask,
     ask_neo4j_cq3,
     ask_neo4j_cq4,
@@ -597,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
         print_table(rows)
         return 0
     try:
-        graph = latest_graph()
+        graph = latest_graph(names=QUESTION_GRAPHS[args.cq])
     except FileNotFoundError:
         print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
         return 1

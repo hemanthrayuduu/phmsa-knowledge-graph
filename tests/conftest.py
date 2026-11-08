@@ -66,6 +66,73 @@ def tiny_facts():
     )
 
 
+@pytest.fixture
+def every_kind_of_fact(tiny_facts):
+    """tiny_facts plus one fact of every other kind, with every optional field set, so the graph holds every kind of
+    subject and every term `to_graph` writes: an operator alias, a manufacturer, a gas gathering incident, a Part 191
+    section and a stub, a case with an alleged violation, and decade and material mileage with every bucket."""
+    from datetime import date
+
+    from phmsa_kg.facts.models import (
+        AllegedViolation,
+        Case,
+        Category,
+        DecadeMileage,
+        Incident,
+        Manufacturer,
+        MaterialMileage,
+        Section,
+    )
+    from phmsa_kg.ids import (
+        case_iri,
+        category_iri,
+        incident_iri,
+        manufacturer_iri,
+        material_mileage_iri,
+        mileage_iri,
+        section_iri,
+        violation_iri,
+    )
+    from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
+
+    facts = tiny_facts.model_copy(deep=True)
+    (operator,) = facts.operators
+    marshall = facts.incidents[0]
+    operator.aliases = ["AN EARLIER NAME"]
+    facts.manufacturers = [Manufacturer(iri=manufacturer_iri("A Pipe Maker"), name="A Pipe Maker",
+                                        spellings=["A PIPE MAKER", "A PIPE MAKER INC"])]
+    marshall.installation_year, marshall.material = 1968, "CARBON STEEL"
+    marshall.mileage_unit_iri = mileage_iri("hl", 11169, 2010, "MI")
+    marshall.manufacturer_iri = facts.manufacturers[0].iri
+    facts.incidents.append(Incident(
+        iri=incident_iri("gt", "20990010"), file="gt", system="gg", gathering_type="a", report_number="20990010",
+        operator_iri=operator.iri, date=date(2021, 3, 1), state="TX", line_pipe=True, cause_iri=marshall.cause_iri,
+        fatalities=0, injuries=0, cost_1984=10.0, barrels=None, hvl=False, fire=False, explosion=False,
+        phmsa_significant_flag=False))
+    corrosion_control = category_iri("Corrosion Control")
+    facts.categories = [Category(iri=corrosion_control, label="Corrosion Control")]
+    facts.sections = [
+        Section(iri=section_iri("191.3"), number="191.3", part=191, title="Definitions."),
+        Section(iri=section_iri("195.452"), number="195.452", part=195, title="Pipeline integrity management.",
+                subpart="F", subpart_title="Operation and Maintenance", refers_to=["191.3"]),
+        Section(iri=section_iri("190.203"), number="190.203", part=190, title="Inspections.", stub=True)]
+    cpf = "3-2020-5001"
+    facts.cases = [Case(
+        iri=case_iri(cpf), cpf=cpf, operator_iri=operator.iri, case_type="Notice of Probable Violation",
+        opened=date(2020, 2, 3), region="Central", status="closed", closed=date(2021, 4, 5), proposed_penalty=1000.0,
+        assessed_penalty=500.0, final_order=date(2021, 1, 2), names=[marshall.iri],
+        violations=[AllegedViolation(iri=violation_iri(cpf, "195.452(h)(2)"), case_iri=case_iri(cpf),
+                                     citation="195.452(h)(2)", section_number="195.452", paragraph="(h)(2)",
+                                     category_iri=corrosion_control)])]
+    facts.mileage = [DecadeMileage(iri=marshall.mileage_unit_iri, system="hl", operator_iri=operator.iri, year=2010,
+                                   state="MI", miles=12.0, onshore_miles=11.0,
+                                   by_decade={decade: 1.0 for decade in BUCKET_NAMES})]
+    facts.material_mileage = [MaterialMileage(iri=material_mileage_iri("hl", 11169, 2010), system="hl",
+                                              operator_iri=operator.iri, year=2010, miles=12.0, onshore_miles=9.0,
+                                              by_material={material: 1.0 for material in MATERIAL_NAMES})]
+    return facts
+
+
 def write_incident_sheet(directory: Path, sheet: str, rows: list[dict]) -> Path:
     """An incident workbook with one sheet. Every row must carry the same columns (use `hl_row` or `gas_row`)."""
     path = Path(directory) / f"{sheet}.xlsx"

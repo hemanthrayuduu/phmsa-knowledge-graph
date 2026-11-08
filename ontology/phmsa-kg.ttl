@@ -5,18 +5,21 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix dct:  <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix schema: <https://schema.org/> .
 
 <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology> a owl:Ontology ;
     rdfs:label "PHMSA Knowledge Graph ontology"@en ;
     dct:description "Pipeline incidents, operators, enforcement cases, alleged violations, pipe mileage and the federal pipeline safety rules (49 CFR)."@en ;
-    owl:versionInfo "0.1.0" ;
+    owl:versionInfo "0.2.0" ;
     dct:license <https://www.apache.org/licenses/LICENSE-2.0> .
 
 # ---------------------------------------------------------------- classes
 
 kg:Operator a owl:Class ;
+    rdfs:subClassOf schema:Organization , <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/LegalEntity> ;
     rdfs:label "Operator"@en ;
-    rdfs:comment "A company that operates a pipeline, identified by its PHMSA operator ID."@en .
+    rdfs:comment "A company that operates a pipeline, identified by its PHMSA operator ID. Aligned with schema.org's Organization and FIBO's LegalEntity, so either vocabulary can query operators; neither is imported."@en .
 
 kg:Incident a owl:Class ;
     rdfs:label "Incident"@en ;
@@ -55,6 +58,47 @@ kg:MaterialMileage a owl:Class ;
 kg:Manufacturer a owl:Class ;
     rdfs:label "Manufacturer"@en ;
     rdfs:comment "A pipe manufacturer, one name for the spellings the incident files write for it (a draft lookup the maintainer reviews at release)."@en .
+
+kg:Build a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "Build"@en ;
+    rdfs:comment "One run of the build: it read one data snapshot with one commit of the code, and wrote the named graphs."@en .
+
+# PHMSA's definition of a significant incident, in OWL 2 for a reasoner such as Protégé's. The build runs the same
+# definition as the SHACL-AF rules in shapes/significance.ttl, with the same thresholds, and writes kg:significant.
+kg:SignificantIncident a owl:Class ;
+    rdfs:label "Significant incident"@en ;
+    rdfs:comment "An incident that meets PHMSA's definition of significant: a fatality or an injury, a cost of at least $50,000 in 1984 dollars, at least 5 barrels of a highly volatile liquid or 50 of another liquid, or a hazardous liquid fire or explosion."@en ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:intersectionOf ( kg:Incident [
+            a owl:Class ;
+            owl:unionOf (
+                [ a owl:Restriction ; owl:onProperty kg:fatalities ; owl:someValuesFrom [
+                    a rdfs:Datatype ; owl:onDatatype xsd:integer ; owl:withRestrictions ( [ xsd:minExclusive 0 ] ) ] ]
+                [ a owl:Restriction ; owl:onProperty kg:injuries ; owl:someValuesFrom [
+                    a rdfs:Datatype ; owl:onDatatype xsd:integer ; owl:withRestrictions ( [ xsd:minExclusive 0 ] ) ] ]
+                [ a owl:Restriction ; owl:onProperty kg:costIn1984Dollars ; owl:someValuesFrom [
+                    a rdfs:Datatype ; owl:onDatatype xsd:decimal ;
+                    owl:withRestrictions ( [ xsd:minInclusive "50000"^^xsd:decimal ] ) ] ]
+                [ a owl:Class ; owl:intersectionOf (
+                    kg:HazardousLiquidIncident
+                    [ a owl:Restriction ; owl:onProperty kg:highlyVolatileLiquid ; owl:hasValue true ]
+                    [ a owl:Restriction ; owl:onProperty kg:barrelsReleased ; owl:someValuesFrom [
+                        a rdfs:Datatype ; owl:onDatatype xsd:decimal ;
+                        owl:withRestrictions ( [ xsd:minInclusive "5"^^xsd:decimal ] ) ] ] ) ]
+                [ a owl:Class ; owl:intersectionOf (
+                    kg:HazardousLiquidIncident
+                    [ a owl:Restriction ; owl:onProperty kg:highlyVolatileLiquid ; owl:hasValue false ]
+                    [ a owl:Restriction ; owl:onProperty kg:barrelsReleased ; owl:someValuesFrom [
+                        a rdfs:Datatype ; owl:onDatatype xsd:decimal ;
+                        owl:withRestrictions ( [ xsd:minInclusive "50"^^xsd:decimal ] ) ] ] ) ]
+                [ a owl:Class ; owl:intersectionOf (
+                    kg:HazardousLiquidIncident
+                    [ a owl:Class ; owl:unionOf (
+                        [ a owl:Restriction ; owl:onProperty kg:fire ; owl:hasValue true ]
+                        [ a owl:Restriction ; owl:onProperty kg:explosion ; owl:hasValue true ] ) ] ) ]
+            ) ] ) ] .
 
 # ---------------------------------------------------------------- object properties
 
@@ -165,3 +209,6 @@ kg:explosion a owl:DatatypeProperty ; rdfs:label "explosion"@en ; rdfs:comment "
 kg:phmsaSignificantFlag a owl:DatatypeProperty ; rdfs:label "PHMSA significant flag"@en ; rdfs:comment "PHMSA's own significant label. An answer key for checking the rule; no rule or feature reads it."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
 kg:significant a owl:DatatypeProperty ; rdfs:label "significant"@en ; rdfs:comment "True when PHMSA's significance definition holds, as computed by the SHACL-AF rules."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
 kg:significanceReason a owl:DatatypeProperty ; rdfs:label "significance reason"@en ; rdfs:comment "Which part of the significance definition the incident meets."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:string .
+kg:snapshotTag a owl:DatatypeProperty ; rdfs:label "snapshot tag"@en ; rdfs:comment "The tag of the data snapshot the build read, for example data-2026-11."@en ; rdfs:domain kg:Build ; rdfs:range xsd:string .
+kg:codeCommit a owl:DatatypeProperty ; rdfs:label "code commit"@en ; rdfs:comment "The git commit the build's code was at, with -dirty added when tracked files had changes."@en ; rdfs:domain kg:Build ; rdfs:range xsd:string .
+kg:asOf a owl:DatatypeProperty ; rdfs:label "as of"@en ; rdfs:comment "The date a snapshot source's data is as of."@en ; rdfs:domain prov:Entity ; rdfs:range xsd:date .

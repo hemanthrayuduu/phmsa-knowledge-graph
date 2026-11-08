@@ -48,7 +48,8 @@ def _snake(name: str) -> str:
 
 def to_rows(facts: FactSet, significance: dict[str, list[str]],
             mapping: dict) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
-    """Nodes by label and relationships by type, named through the ontology's Neo4j mapping."""
+    """Nodes by label and relationships by type, named through the ontology's Neo4j mapping. Each node's `source` is
+    the named graph its facts are in."""
     label, rel = mapping["labels"], mapping["relationships"]
     sections = {s.iri for s in facts.sections}
     section_iri = {s.number: s.iri for s in facts.sections}
@@ -121,6 +122,9 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
             "iri": m.iri, "system": m.system, "year": m.year, "miles": m.miles, "onshore_miles": m.onshore_miles,
             **{f"onshore_miles_{_snake(MATERIAL_NAMES[material])}": miles for material, miles in m.by_material.items()}})
         link("materialMileageFor", m.iri, m.operator_iri)
+    for name, rows in nodes.items():
+        for row in rows:
+            row["source"] = mapping["sources"][name]  # the node's named graph in the RDF build
     return nodes, rels
 
 

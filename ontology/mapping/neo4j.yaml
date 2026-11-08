@@ -38,3 +38,14 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   IN_UNIT: [Incident, Mileage]
   MATERIAL_FOR_OPERATOR: [MaterialMileage, Operator]
   MANUFACTURED_BY: [Incident, Manufacturer]
+sources:  # label: the named graph of the RDF build its nodes come from, stored on each node as its `source`
+  Operator: ids
+  Manufacturer: ids
+  Cause: vocabularies
+  ViolationCategory: vocabularies
+  Incident: phmsa-incidents
+  EnforcementCase: phmsa-enforcement
+  AllegedViolation: phmsa-enforcement
+  Section: ecfr
+  Mileage: phmsa-annual-reports
+  MaterialMileage: phmsa-annual-reports

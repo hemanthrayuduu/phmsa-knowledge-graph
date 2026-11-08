@@ -1,17 +1,94 @@
-"""Facts to RDF: the ontology's classes and properties, with SKOS for the cause and violation-category vocabularies."""
+"""Facts to RDF: the ontology's classes and properties, with SKOS for the cause and violation-category vocabularies.
+A build writes the triples as named graphs, one per source, each with its PROV-O provenance."""
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
-from rdflib import RDF, RDFS, SKOS, XSD, Graph, Literal, Namespace, URIRef
+from rdflib import OWL, RDF, RDFS, SKOS, XSD, Graph, Literal, Namespace, URIRef
 
-from phmsa_kg.config import ID, ONT
+from phmsa_kg.config import BASE, GRAPH, ID, ONT, ONTOLOGY_FILE
 from phmsa_kg.facts.models import FactSet
+from phmsa_kg.facts.provenance import provenance
 from phmsa_kg.ids import scheme_iri, section_iri
 from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
+from phmsa_kg.snapshot.verify import Snapshot, code_commit
 
 KG = Namespace(ONT)
+ONTOLOGY = BASE + "ontology"  # the ontology's own IRI
+
+SOURCE_GRAPHS = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr")  # named after their source
+GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "ontology", "provenance")
+NOT_FOR_GRAPHDB = {"phmsa-annual-reports"}  # the design's stores: the mileage lives in Neo4j only
+_ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first prefix it starts with
+    (ID + "incident/", "phmsa-incidents"),
+    (ID + "case/", "phmsa-enforcement"),  # a case's alleged violations too
+    (ID + "mileage/", "phmsa-annual-reports"),  # by decade (with a state) and by material (without)
+    (ID + "operator/", "ids"),
+    (ID + "manufacturer/", "ids"),
+    (ID + "cfr/", "ecfr"),
+    (ID + "cause/", "vocabularies"),
+    (ID + "violation-category/", "vocabularies"),
+    (ONTOLOGY, "ontology"),
+    (ID + "build/", "provenance"),
+    (ID + "snapshot/", "provenance"),
+    (GRAPH, "provenance"),
+)
+_SCHEMES = {scheme_iri("cause"): "vocabularies", scheme_iri("violation-category"): "vocabularies"}
+_DERIVED = {str(KG.significant), str(KG.significanceReason)}  # what the significance rules add to an incident
+
+
+def graph_name(subject: str, predicate: str) -> str:
+    """The named graph a triple goes in, chosen by its subject. What the significance rules add to an incident goes in
+    `derived`. Raises ValueError for a subject no graph holds."""
+    if subject in _SCHEMES:
+        return _SCHEMES[subject]
+    for prefix, name in _ROUTES:
+        if subject.startswith(prefix):
+            return "derived" if name == "phmsa-incidents" and predicate in _DERIVED else name
+    raise ValueError(f"No named graph holds {subject}")
+
+
+def graph_iri(name: str, snapshot: Snapshot) -> str:
+    """A named graph's IRI, which says what it was built from: a source's graph carries the date the source is as of,
+    the IDs and the vocabularies the snapshot's tag, and the ontology its owl:versionInfo."""
+    if name in SOURCE_GRAPHS:
+        return f"{GRAPH}{name}/{snapshot.sources[name].as_of.isoformat()}"
+    if name in ("ids", "vocabularies"):
+        return f"{GRAPH}{name}/{snapshot.tag}"
+    if name == "ontology":
+        return f"{GRAPH}ontology/{Graph().parse(ONTOLOGY_FILE).value(URIRef(ONTOLOGY), OWL.versionInfo)}"
+    if name == "derived":
+        return f"{GRAPH}derived/significance-rules"
+    if name == "provenance":
+        return f"{GRAPH}provenance"
+    raise ValueError(f"No named graph is called {name!r}")
+
+
+def write_graphs(graph: Graph, snapshot: Snapshot, build_id: str, out_dir: Path, commit: str | None = None,
+                 started: datetime | None = None) -> dict[str, dict]:
+    """Write each named graph to `out_dir/graphs/{name}.nt`: each triple of `graph` in the graph `graph_name` gives,
+    the ontology file as `ontology`, and the build's provenance as `provenance` (with `commit`, read from git when not
+    given). Also writes graphs.json, which it returns: each graph's IRI, file, triple count and whether GraphDB loads
+    it."""
+    parts = {name: Graph() for name in GRAPHS}
+    for s, p, o in graph:
+        parts[graph_name(str(s), str(p))].add((s, p, o))
+    parts["ontology"] += Graph().parse(ONTOLOGY_FILE)
+    iris = {name: graph_iri(name, snapshot) for name in GRAPHS}
+    parts["provenance"] += provenance(snapshot, build_id, commit or code_commit(), iris, started)
+    out_dir = Path(out_dir)
+    (out_dir / "graphs").mkdir(parents=True, exist_ok=True)
+    files: dict[str, dict] = {}
+    for name, part in parts.items():
+        file = f"graphs/{name}.nt"
+        part.serialize(out_dir / file, format="nt", encoding="utf-8")
+        files[name] = {"iri": iris[name], "file": file, "triples": len(part), "graphdb": name not in NOT_FOR_GRAPHDB}
+    (out_dir / "graphs.json").write_text(json.dumps(files, indent=2))
+    return files
 
 
 def _decimal(value: float) -> Literal:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +13,21 @@ from phmsa_kg import config
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR
 from phmsa_kg.ids import cause_iri, incident_iri
 
+# The named graphs each SPARQL question reads.
+QUESTION_GRAPHS = {"cq1": ("ecfr",), "cq2": ("phmsa-incidents", "derived"),
+                   "cq3": ("phmsa-incidents", "phmsa-enforcement", "ecfr", "vocabularies")}
 
-def latest_graph(build_dir: Path | None = None) -> Graph:
-    """The latest build's graph. Raises FileNotFoundError when nothing has been built."""
+
+def latest_graph(build_dir: Path | None = None, names: Iterable[str] | None = None) -> Graph:
+    """The latest build's named graphs in `names`, or all of them, as one graph. Raises FileNotFoundError when nothing
+    has been built."""
     build_dir = Path(build_dir or config.BUILD_DIR)
-    build_id = (build_dir / "latest.txt").read_text().strip()
-    return Graph().parse(build_dir / build_id / "facts.ttl")
+    out_dir = build_dir / (build_dir / "latest.txt").read_text().strip()
+    files = json.loads((out_dir / "graphs.json").read_text())
+    graph = Graph()
+    for name in files if names is None else names:
+        graph.parse(out_dir / files[name]["file"], format="nt")
+    return graph
 
 
 def ask(cq: str, graph: Graph, incident: str | None = None) -> list[dict]:

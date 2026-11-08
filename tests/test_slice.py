@@ -3,7 +3,7 @@ import json
 import pytest
 
 from phmsa_kg import config
-from phmsa_kg.ask import ask, ask_neo4j_cq3, latest_graph
+from phmsa_kg.ask import QUESTION_GRAPHS, ask, ask_neo4j_cq3, latest_graph
 from phmsa_kg.build import build_facts, build_slice
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ids import incident_iri, operator_iri
@@ -17,19 +17,18 @@ def test_slice_answers(raw_dir, tmp_path):
     assert r.counts["mileage"] == 563 and not r.neo4j_loaded  # 554 liquid records, and Buckeye's 9 gas transmission ones
     assert r.counts["material_mileage"] == 73
     assert r.counts["quarantined"] == 0 and (r.out_dir / "quarantine.txt").read_text() == ""
-    g = latest_graph(tmp_path)
-    cq1 = ask("cq1", g)
+    cq1 = ask("cq1", latest_graph(tmp_path, names=QUESTION_GRAPHS["cq1"]))
     assert len({row["number"] for row in cq1}) == 22
     pairs = [{k: row[k] for k in ("number", "refers_to")} for row in cq1]
     assert {"number": "195.573", "refers_to": "195.452"} in pairs
     assert {"number": "195.589", "refers_to": "195.579"} in pairs  # "§§ 195.569, 195.573(a) and (b), and 195.579(b)(3)"
-    cq2 = ask("cq2", g, incident="hl/20100181")
+    cq2 = ask("cq2", latest_graph(tmp_path, names=QUESTION_GRAPHS["cq2"]), incident="hl/20100181")
     assert cq2[0]["significant"] is True and cq2[0]["phmsa_flag"] is True
     assert {row["reason"] for row in cq2} == {"at least 50 barrels of another liquid",
                                               "cost of at least $50,000 in 1984 dollars"}
     rule = json.loads((r.out_dir / "significance.json").read_text())  # the analytics read the rule, not PHMSA's flag
     assert rule[incident_iri("hl", "20100181")] == sorted(row["reason"] for row in cq2)
-    cq3 = ask("cq3", g)
+    cq3 = ask("cq3", latest_graph(tmp_path, names=QUESTION_GRAPHS["cq3"]))
     assert (cq3[0]["number"], cq3[0]["count"]) == ("195.446", 4)
 
 
@@ -37,7 +36,7 @@ def test_slice_answers(raw_dir, tmp_path):
 def test_build_without_neo4j(raw_dir, tmp_path, monkeypatch):
     monkeypatch.setenv("NEO4J_PASSWORD", "wrong-password-on-purpose")
     r = build_slice(build_dir=tmp_path, load_neo4j=True)
-    assert not r.neo4j_loaded and (r.out_dir / "facts.ttl").exists()
+    assert not r.neo4j_loaded and (r.out_dir / "graphs.json").exists()
 
 
 @pytest.mark.data

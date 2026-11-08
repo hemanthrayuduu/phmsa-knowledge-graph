@@ -9,6 +9,7 @@ from pathlib import Path
 BASE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/"
 ONT = BASE + "ontology#"
 ID = BASE + "id/"
+GRAPH = BASE + "graph/"  # the named graphs a build writes
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
