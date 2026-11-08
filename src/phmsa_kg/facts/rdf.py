@@ -238,14 +238,14 @@ def to_graph(facts: FactSet) -> Graph:
         for decade, miles in m.by_decade.items():
             g.add((s, KG["onshoreMiles" + BUCKET_NAMES[decade]], _decimal(miles)))
 
-    for m in facts.material_mileage:
-        s = URIRef(m.iri)
+    for mm in facts.material_mileage:
+        s = URIRef(mm.iri)
         g.add((s, RDF.type, KG.MaterialMileage))
-        g.add((s, KG.system, Literal(m.system)))
-        g.add((s, KG.materialMileageFor, URIRef(m.operator_iri)))
-        g.add((s, KG.year, Literal(m.year, datatype=XSD.integer)))
-        g.add((s, KG.miles, _decimal(m.miles)))
-        g.add((s, KG.onshoreMiles, _decimal(m.onshore_miles)))
-        for material, miles in m.by_material.items():
+        g.add((s, KG.system, Literal(mm.system)))
+        g.add((s, KG.materialMileageFor, URIRef(mm.operator_iri)))
+        g.add((s, KG.year, Literal(mm.year, datatype=XSD.integer)))
+        g.add((s, KG.miles, _decimal(mm.miles)))
+        g.add((s, KG.onshoreMiles, _decimal(mm.onshore_miles)))
+        for material, miles in mm.by_material.items():
             g.add((s, KG["onshoreMiles" + MATERIAL_NAMES[material]], _decimal(miles)))
     return g

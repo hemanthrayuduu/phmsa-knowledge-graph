@@ -117,11 +117,11 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
                                         **{f"onshore_miles_{_snake(BUCKET_NAMES[decade])}": miles
                                            for decade, miles in m.by_decade.items()}})
         link("forOperator", m.iri, m.operator_iri)
-    for m in facts.material_mileage:
+    for mm in facts.material_mileage:
         nodes[label["material_mileage"]].append({
-            "iri": m.iri, "system": m.system, "year": m.year, "miles": m.miles, "onshore_miles": m.onshore_miles,
-            **{f"onshore_miles_{_snake(MATERIAL_NAMES[material])}": miles for material, miles in m.by_material.items()}})
-        link("materialMileageFor", m.iri, m.operator_iri)
+            "iri": mm.iri, "system": mm.system, "year": mm.year, "miles": mm.miles, "onshore_miles": mm.onshore_miles,
+            **{f"onshore_miles_{_snake(MATERIAL_NAMES[material])}": miles for material, miles in mm.by_material.items()}})
+        link("materialMileageFor", mm.iri, mm.operator_iri)
     for name, rows in nodes.items():
         for row in rows:
             row["source"] = mapping["sources"][name]  # the node's named graph in the RDF build
