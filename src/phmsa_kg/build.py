@@ -18,7 +18,7 @@ from phmsa_kg.facts.models import Cause, FactSet, Incident
 from phmsa_kg.facts.rdf import to_graph
 from phmsa_kg.ingest.enforcement import read_cases
 from phmsa_kg.ingest.incidents import read_incidents
-from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage
+from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
@@ -69,13 +69,17 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     mileage = read_decade_mileage(operators, quarantine=quarantine, dirs=(_input(raw_dir, config.ANNUAL_HL_DIR),
                                                                           _input(raw_dir, config.ANNUAL_GT_DIR)),
                                   names=names)
+    material_mileage = read_material_mileage(operators, quarantine=quarantine,
+                                             dirs=(_input(raw_dir, config.ANNUAL_HL_DIR),
+                                                   _input(raw_dir, config.ANNUAL_GT_DIR)), names=names)
     units = {m.iri for m in mileage}
     for incident in incidents:
         incident.mileage_unit_iri = mileage_unit(incident, units)
     names += [(_operator_id(c.operator_iri), c.opened, c.operator_name) for c in cases]
     # An operator can have cases or mileage but no incidents: every one referenced gets a node.
     referenced = ({_operator_id(i.operator_iri) for i in incidents} | {_operator_id(c.operator_iri) for c in cases}
-                  | {_operator_id(m.operator_iri) for m in mileage})
+                  | {_operator_id(m.operator_iri) for m in mileage}
+                  | {_operator_id(m.operator_iri) for m in material_mileage})
     ops = collect_operators(names, referenced)
     ecfr = _input(raw_dir, config.ECFR_DIR)
     sections = (parse_part(_input(raw_dir, config.ECFR_191_FILE)) + parse_part(ecfr / "part-192.xml")
@@ -85,7 +89,7 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     wanted |= {number for s in sections for number in s.refers_to}
     stubs = stub_sections(sorted(wanted - parsed), _input(raw_dir, config.TOC_FILE))
     return FactSet(operators=ops, causes=causes, categories=categories, incidents=incidents, cases=cases,
-                   sections=sections + stubs, mileage=mileage)
+                   sections=sections + stubs, mileage=mileage, material_mileage=material_mileage)
 
 
 def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tuple[int, list[str]]:
@@ -155,6 +159,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "sections": sum(not s.stub for s in facts.sections),
         "stubs": sum(s.stub for s in facts.sections),
         "mileage": len(facts.mileage),
+        "material_mileage": len(facts.material_mileage),
         "triples": len(graph),
         "quarantined": len(quarantine),
         "significance_agreement": f"{checked - len(disagree)}/{checked}",

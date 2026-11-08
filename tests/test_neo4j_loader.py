@@ -95,3 +95,24 @@ def test_relationship_load_uses_the_iri_index(neo4j_driver, tiny_facts):
     operators = _operators(plan)
     assert not any("AllNodesScan" in o for o in operators), operators
     assert any("NodeUniqueIndexSeek" in o for o in operators), operators
+
+
+def test_material_mileage_output_names(tiny_facts):
+    from phmsa_kg.facts.models import MaterialMileage
+    from phmsa_kg.ids import material_mileage_iri
+
+    unit = material_mileage_iri("hl", 11169, 2020)
+    facts = tiny_facts.model_copy(deep=True)
+    facts.material_mileage.append(MaterialMileage(
+        iri=unit, system="hl", operator_iri=operator_iri(11169), year=2020, miles=10.0, onshore_miles=9.0,
+        by_material={"steel-cp-bare": 4.0, "cast-iron": 1.0, "other": 2.0}))
+    nodes, rels = to_rows(facts, {}, MAPPING)
+    (node,) = nodes["MaterialMileage"]
+    assert {k: v for k, v in node.items() if k.startswith("onshore_miles")} == {
+        "onshore_miles": 9.0, "onshore_miles_steel_cp_bare": 4.0, "onshore_miles_cast_iron": 1.0,
+        "onshore_miles_other_material": 2.0}
+    assert rels["MATERIAL_FOR_OPERATOR"] == [{"from": unit, "to": operator_iri(11169)}]
+    g = to_graph(facts)
+    assert {(p, o.toPython()) for p, o in g.predicate_objects(URIRef(unit)) if str(p).startswith(str(KG.onshoreMiles))} == {
+        (KG.onshoreMiles, Decimal("9.0")), (KG.onshoreMilesSteelCpBare, Decimal("4.0")),
+        (KG.onshoreMilesCastIron, Decimal("1.0")), (KG.onshoreMilesOtherMaterial, Decimal("2.0"))}

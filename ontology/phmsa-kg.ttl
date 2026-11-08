@@ -48,6 +48,10 @@ kg:DecadeMileage a owl:Class ;
     rdfs:label "Decade mileage"@en ;
     rdfs:comment "Miles of pipe an operator reported for one system, year and state, with the onshore miles by decade installed."@en .
 
+kg:MaterialMileage a owl:Class ;
+    rdfs:label "Material mileage"@en ;
+    rdfs:comment "Miles of pipe an operator reported for one system and year (Part D of the annual report, which has no state), with the onshore miles by pipe material."@en .
+
 # ---------------------------------------------------------------- object properties
 
 kg:reportedBy a owl:ObjectProperty , owl:FunctionalProperty ;
@@ -86,6 +90,10 @@ kg:forOperator a owl:ObjectProperty ;
     rdfs:label "for operator"@en ; rdfs:comment "The operator whose miles this record counts."@en ;
     rdfs:domain kg:DecadeMileage ; rdfs:range kg:Operator .
 
+kg:materialMileageFor a owl:ObjectProperty ;
+    rdfs:label "material mileage for"@en ; rdfs:comment "The operator whose miles this material record counts."@en ;
+    rdfs:domain kg:MaterialMileage ; rdfs:range kg:Operator .
+
 kg:inMileageUnit a owl:ObjectProperty ;
     rdfs:label "in mileage unit"@en ; rdfs:comment "The mileage record the incident belongs to: its system's miles for the operator, state and year. Only line-pipe incidents have one."@en ;
     rdfs:domain kg:Incident ; rdfs:range kg:DecadeMileage .
@@ -110,9 +118,9 @@ kg:part a owl:DatatypeProperty ; rdfs:label "part"@en ; rdfs:comment "The CFR pa
 kg:subpart a owl:DatatypeProperty ; rdfs:label "subpart"@en ; rdfs:comment "The subpart letter, for example H."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
 kg:subpartTitle a owl:DatatypeProperty ; rdfs:label "subpart title"@en ; rdfs:comment "For example Corrosion Control."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .
 kg:stub a owl:DatatypeProperty ; rdfs:label "stub"@en ; rdfs:comment "True for a section the graph knows only by number and title."@en ; rdfs:domain kg:Section ; rdfs:range xsd:boolean .
-kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:integer .
-kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
-kg:onshoreMiles a owl:DatatypeProperty ; rdfs:label "onshore miles"@en ; rdfs:comment "Miles of the reported pipe that are onshore."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
+kg:year a owl:DatatypeProperty ; rdfs:label "year"@en ; rdfs:comment "The report year of a mileage record, by decade or by material."@en ; rdfs:range xsd:integer .
+kg:miles a owl:DatatypeProperty ; rdfs:label "miles"@en ; rdfs:comment "Miles of pipe reported."@en ; rdfs:range xsd:decimal .
+kg:onshoreMiles a owl:DatatypeProperty ; rdfs:label "onshore miles"@en ; rdfs:comment "Miles of the reported pipe that are onshore."@en ; rdfs:range xsd:decimal .
 kg:onshoreMilesUnknownDecade a owl:DatatypeProperty ; rdfs:label "onshore miles, decade unknown"@en ; rdfs:comment "Onshore miles whose decade of installation is unknown. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
 kg:onshoreMilesPre1940 a owl:DatatypeProperty ; rdfs:label "onshore miles installed before 1940"@en ; rdfs:comment "Onshore miles installed before 1940. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
 kg:onshoreMiles1940s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 1940s"@en ; rdfs:comment "Onshore miles installed from 1940 to 1949. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
@@ -126,6 +134,15 @@ kg:onshoreMiles2010s a owl:DatatypeProperty ; rdfs:label "onshore miles installe
 kg:onshoreMiles2020s a owl:DatatypeProperty ; rdfs:label "onshore miles installed in the 2020s"@en ; rdfs:comment "Onshore miles installed from 2020 on. Zero buckets are left out."@en ; rdfs:domain kg:DecadeMileage ; rdfs:range xsd:decimal .
 kg:gatheringType a owl:DatatypeProperty ; rdfs:label "gathering type"@en ; rdfs:comment "For a gas gathering incident: a, b, c or offshore."@en ; rdfs:domain kg:GasIncident ; rdfs:range xsd:string .
 kg:offshore a owl:DatatypeProperty ; rdfs:label "offshore"@en ; rdfs:comment "True when PHMSA's file puts the incident offshore."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .
+kg:onshoreMilesSteelCpBare a owl:DatatypeProperty ; rdfs:label "onshore miles, cathodically protected, bare steel"@en ; rdfs:comment "Onshore miles of cathodically protected, bare steel pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesSteelCpCoated a owl:DatatypeProperty ; rdfs:label "onshore miles, cathodically protected, coated steel"@en ; rdfs:comment "Onshore miles of cathodically protected, coated steel pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesSteelUnprotectedBare a owl:DatatypeProperty ; rdfs:label "onshore miles, unprotected, bare steel"@en ; rdfs:comment "Onshore miles of unprotected, bare steel pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesSteelUnprotectedCoated a owl:DatatypeProperty ; rdfs:label "onshore miles, unprotected, coated steel"@en ; rdfs:comment "Onshore miles of unprotected, coated steel pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesCastIron a owl:DatatypeProperty ; rdfs:label "onshore miles, cast iron"@en ; rdfs:comment "Onshore miles of cast iron pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesWroughtIron a owl:DatatypeProperty ; rdfs:label "onshore miles, wrought iron"@en ; rdfs:comment "Onshore miles of wrought iron pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesPlastic a owl:DatatypeProperty ; rdfs:label "onshore miles, plastic"@en ; rdfs:comment "Onshore miles of plastic pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesComposite a owl:DatatypeProperty ; rdfs:label "onshore miles, composite"@en ; rdfs:comment "Onshore miles of composite pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
+kg:onshoreMilesOtherMaterial a owl:DatatypeProperty ; rdfs:label "onshore miles, other material"@en ; rdfs:comment "Onshore miles of other material pipe. Zero buckets are left out."@en ; rdfs:domain kg:MaterialMileage ; rdfs:range xsd:decimal .
 kg:installationYear a owl:DatatypeProperty ; rdfs:label "installation year"@en ; rdfs:comment "The year the pipe was installed, when PHMSA's file gives one."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:integer .
 kg:pipeMaterial a owl:DatatypeProperty ; rdfs:label "pipe material"@en ; rdfs:comment "The material involved, as PHMSA's file writes it."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:string .
 kg:onLinePipe a owl:DatatypeProperty ; rdfs:label "on line pipe"@en ; rdfs:comment "True when the incident was on onshore line pipe, not at a station or tank."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:boolean .

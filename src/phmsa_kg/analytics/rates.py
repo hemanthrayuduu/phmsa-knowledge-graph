@@ -5,6 +5,10 @@ An incident belongs to a decade by its own installation year, which is when the 
 valve, pig trap, flange or fitting rather than the pipe. A mile-year is one onshore mile of pipe reported in one report
 year, in the decade that pipe was installed (the annual reports' Part I and Part J). So the newer decades set equipment
 installed then against pipe installed then, and their rates are not the pipe's own.
+
+The same goes for the material: the incident's MATERIAL_INVOLVED describes the item involved, which isn't always the
+pipe, while the miles (Part D) are pipe only. And the hazardous liquid file's value for anything that isn't carbon steel
+has no separate plastic, so for that system the plastic group has miles but no incidents.
 """
 
 from __future__ import annotations
@@ -57,5 +61,36 @@ def decade_rates(facts: FactSet, system: Literal["hl", "gt"], state: str | None 
     frame = pd.DataFrame({"incidents": [incidents[d] for d in DECADES_KNOWN],
                           "mile_years": [mile_years[d] for d in DECADES_KNOWN]},
                          index=pd.Index(DECADES_KNOWN, name="decade"))
+    frame["rate"] = 1000 * frame["incidents"] / frame["mile_years"].where(frame["mile_years"] > 0)
+    return frame
+
+
+MATERIAL_GROUPS = ("steel", "plastic", "other")
+GROUP_MATERIALS = {"steel": ("steel-cp-bare", "steel-cp-coated", "steel-unprotected-bare", "steel-unprotected-coated"),
+                   "plastic": ("plastic",), "other": ("cast-iron", "wrought-iron", "composite", "other")}
+INCIDENT_MATERIALS = {"CARBON STEEL": "steel", "PLASTIC": "plastic", "MATERIAL OTHER THAN CARBON STEEL": "other",
+                      "MATERIAL OTHER THAN CARBON STEEL OR PLASTIC": "other"}  # MATERIAL_INVOLVED, by group
+MATERIAL_CAVEAT = ("Note: the material is that of the item involved, often a valve, fitting or other equipment and "
+                   "not the pipe, so read the rates with care")
+
+
+def material_rates(facts: FactSet, system: Literal["hl", "gt"], first_year: int = FIRST_YEAR,
+                   last_year: int = LATEST_YEAR) -> pd.DataFrame:
+    """Incidents, mile-years and incidents per 1,000 mile-years, by material group (steel, plastic or other), and
+    the incidents with no material (`unknown`, with no mile-years and no rate).
+
+    Incidents are the window's line-pipe incidents. Mile-years are the system's onshore miles of each group over the
+    report years in the window. Part D has no state, so there is no state view."""
+    incidents = Counter(INCIDENT_MATERIALS.get(i.material or "", "unknown")
+                        for i in _line_pipe(facts, system, None, first_year, last_year))
+    mile_years = dict.fromkeys(MATERIAL_GROUPS, 0.0)
+    for m in facts.material_mileage:
+        if m.system == system and first_year <= m.year <= last_year:
+            for group, materials in GROUP_MATERIALS.items():
+                mile_years[group] += sum(m.by_material.get(material, 0.0) for material in materials)
+    groups = (*MATERIAL_GROUPS, "unknown")
+    frame = pd.DataFrame({"incidents": [incidents[g] for g in groups],
+                          "mile_years": [mile_years.get(g, 0.0) for g in groups]},
+                         index=pd.Index(groups, name="material"))
     frame["rate"] = 1000 * frame["incidents"] / frame["mile_years"].where(frame["mile_years"] > 0)
     return frame

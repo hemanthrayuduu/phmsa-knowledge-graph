@@ -15,6 +15,7 @@ def test_slice_answers(raw_dir, tmp_path):
     r = build_slice(build_dir=tmp_path, load_neo4j=False)
     assert r.counts["incidents"] == 803 and r.counts["cases"] == 146 and r.counts["alleged_violations"] == 452
     assert r.counts["mileage"] == 563 and not r.neo4j_loaded  # 554 liquid records, and Buckeye's 9 gas transmission ones
+    assert r.counts["material_mileage"] == 73
     assert r.counts["quarantined"] == 0 and (r.out_dir / "quarantine.txt").read_text() == ""
     g = latest_graph(tmp_path)
     cq1 = ask("cq1", g)

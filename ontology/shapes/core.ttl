@@ -40,6 +40,13 @@ kg:DecadeMileageShape a sh:NodeShape ;
     sh:property [ sh:path kg:miles ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 ;
                   sh:message "Mileage must be one non-negative decimal." ] .
 
+kg:MaterialMileageShape a sh:NodeShape ;
+    sh:targetClass kg:MaterialMileage ;
+    sh:property [ sh:path kg:materialMileageFor ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Operator ] ;
+    sh:property [ sh:path kg:year ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path kg:miles ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 ;
+                  sh:message "Mileage must be one non-negative decimal." ] .
+
 kg:SectionShape a sh:NodeShape ;
     sh:targetClass kg:Section ;
     sh:property [ sh:path kg:sectionNumber ; sh:minCount 1 ; sh:maxCount 1 ] ;

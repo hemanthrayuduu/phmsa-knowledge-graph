@@ -8,7 +8,7 @@ from datetime import date
 
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.ids import community_iri, operator_iri
-from phmsa_kg.ingest.mileage import BUCKET_NAMES
+from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
 
 BATCH = 1000
 PROJECT = "phmsa-kg"
@@ -41,7 +41,8 @@ def mark_build(driver, build_id: str) -> None:
 
 
 def _snake(name: str) -> str:
-    """`Pre1940` becomes `pre_1940`, `UnknownDecade` becomes `unknown_decade`, `1940s` stays."""
+    """`Pre1940` becomes `pre_1940`, `UnknownDecade` becomes `unknown_decade`, `SteelCpBare` becomes `steel_cp_bare`,
+    `1940s` stays."""
     return re.sub(r"(?<=[a-z])(?=[A-Z0-9])", "_", name).lower()
 
 
@@ -110,6 +111,11 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
                                         **{f"onshore_miles_{_snake(BUCKET_NAMES[decade])}": miles
                                            for decade, miles in m.by_decade.items()}})
         link("forOperator", m.iri, m.operator_iri)
+    for m in facts.material_mileage:
+        nodes[label["material_mileage"]].append({
+            "iri": m.iri, "system": m.system, "year": m.year, "miles": m.miles, "onshore_miles": m.onshore_miles,
+            **{f"onshore_miles_{_snake(MATERIAL_NAMES[material])}": miles for material, miles in m.by_material.items()}})
+        link("materialMileageFor", m.iri, m.operator_iri)
     return nodes, rels
 
 

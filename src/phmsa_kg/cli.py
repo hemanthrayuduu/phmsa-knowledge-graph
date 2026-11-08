@@ -48,10 +48,10 @@ from phmsa_kg.analytics.graph import (
     similarities,
 )
 from phmsa_kg.analytics.metrics import SCORED_SYSTEMS
-from phmsa_kg.analytics.rates import decade_coverage
+from phmsa_kg.analytics.rates import MATERIAL_CAVEAT, decade_coverage
 from phmsa_kg.analytics.score import MODEL_VERSION, assessments, rank
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR, latest_dir, load_facts
-from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, latest_graph
+from phmsa_kg.ask import ask, ask_neo4j_cq3, ask_neo4j_cq4, ask_neo4j_cq4_material, latest_graph
 from phmsa_kg.build import SignificanceMismatch, build_slice
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
@@ -84,6 +84,8 @@ QUESTIONS = {
     "cq3": "Which rule sections are cited most often in enforcement cases linked to corrosion incidents?",
     "cq4": "How do line-pipe incident rates per 1,000 mile-years vary with the decade the item involved was installed?",
 }
+CQ4_BY = {"decade": QUESTIONS["cq4"],
+          "material": "How do line-pipe incident rates per 1,000 mile-years vary with the material of the item involved?"}
 
 
 def print_table(rows: list[dict]) -> None:
@@ -247,13 +249,18 @@ def cq4_command(args: argparse.Namespace) -> int:
         with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
             if not holds_latest_build(driver):
                 return 1
-            rows = ask_neo4j_cq4(driver, args.system, args.state)
+            rows = (ask_neo4j_cq4_material(driver, args.system) if args.by == "material"
+                    else ask_neo4j_cq4(driver, args.system, args.state))
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         print(f"Neo4j didn't answer at {uri} ({exc}). Start it with make up, then load it with make build.",
               file=sys.stderr)
         return 1
-    print_table([{"decade": row["decade"], "incidents": row["incidents"], "mile_years": f"{row['mile_years']:,.0f}",
+    key = "material" if args.by == "material" else "decade"
+    print_table([{key: row[key], "incidents": row["incidents"], "mile_years": f"{row['mile_years']:,.0f}",
                   "rate": "n/a" if row["rate"] is None else f"{row['rate']:.3f}"} for row in rows])
+    if args.by == "material":
+        print(MATERIAL_CAVEAT)
+        return 0
     known, total = decade_coverage(facts, args.system, args.state)
     print(f"{known:,} of {total:,} line-pipe incidents have an installation year")
     print("Note: the year is when the item involved was installed, often a valve, fitting or other equipment and not "
@@ -426,6 +433,9 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
     question.add_argument("--system", choices=["hl", "gt"], help="for cq4 (required): hazardous liquid or gas transmission")
     question.add_argument("--state", type=str.upper, help="for cq4: two-letter state, like TX (default: national)")
+    question.add_argument("--by", choices=sorted(CQ4_BY), default="decade",
+                          help="for cq4: group the rates by installation decade (default) or by material "
+                               "(national: the material miles have no state)")
     commands.add_parser("backtest", help="run test 1, the risk-ranking backtest, and write its report")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
@@ -525,8 +535,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cq == "cq4" and args.system is None:
         parser.error("cq4 needs --system hl or --system gt")
-    print(f"{args.cq.upper()}: {QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else "")
-          + (f"  [{args.system}, {args.state or 'national'}, {FIRST_YEAR}-{LATEST_YEAR}]" if args.cq == "cq4" else ""))
+    if args.cq == "cq4" and args.by == "material" and args.state:
+        parser.error("cq4 --by material is national: the annual reports give material miles with no state")
+    print(f"{args.cq.upper()}: {CQ4_BY[args.by] if args.cq == 'cq4' else QUESTIONS[args.cq]}" + (f"  [incident {args.incident}]" if args.cq == "cq2" else "")
+          + (f"  [{args.system}, {args.state or 'national'}, by {args.by}, {FIRST_YEAR}-{LATEST_YEAR}]"
+             if args.cq == "cq4" else ""))
     if args.cq == "cq4":  # only Cypher answers it, whatever --store says
         return cq4_command(args)
     if args.store == "neo4j":

@@ -42,3 +42,12 @@ def ask_neo4j_cq4(driver, system: str, state: str | None = None, first_year: int
     with driver.session() as session:
         return [record.data() for record in session.run(query, system=system, state=state, first_year=first_year,
                                                          last_year=last_year)]
+
+
+def ask_neo4j_cq4_material(driver, system: str, first_year: int = FIRST_YEAR, last_year: int = LATEST_YEAR) -> list[dict]:
+    """Incidents, mile-years and the rate per 1,000 mile-years by material group (steel, plastic, other), then the
+    incidents with no material (unknown, with no rate), for one system. Part D has no state."""
+    query = (config.QUERIES_DIR / "cq4-material.cypher").read_text()
+    with driver.session() as session:
+        return [record.data() for record in session.run(query, system=system, first_year=first_year,
+                                                         last_year=last_year)]

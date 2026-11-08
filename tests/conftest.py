@@ -126,6 +126,16 @@ ANNUAL_GT_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEME
                      "PARTA2NAMEOFCOMP", "PARTA5COMMODITY", "INTER_INTRA", "STATE_NAME", "PARTJTTOTAL",
                      *[f"{part}{suffix}" for part in ("PARTJTON", "PARTJGONA", "PARTJGONB", "PARTJGONC", "PARTJGOFF")
                        for suffix in [*_DECADE_SUFFIXES, "TOTAL"]]]  # the Part J columns the reader uses
+_MATERIAL_CODES = ["CPB", "CPC", "CUB", "CUC", "CI", "WI", "P", "C", "O"]
+_ANNUAL_IDENTITY = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID",
+                    "PARTA2NAMEOFCOMP", "PARTA5COMMODITY"]
+ANNUAL_HL_D_COLUMNS = [*_ANNUAL_IDENTITY, *[f"PARTDON{code}" for code in ["CPB", "CPC", "CUB", "CUC", "CUP", "CUO"]],
+                       "PARTDONTOTAL", "PARTDTOTALMILES"]  # the Part D columns the reader uses, in Parts A to E
+TYPE_C_COLUMNS = [*[f"PARTDGONTC{code}" for code in _MATERIAL_CODES], "PARTDGONCTOTAL"]  # may be missing before 2022
+ANNUAL_GT_D_COLUMNS = [*_ANNUAL_IDENTITY, "PARTDTTOTAL",
+                       *[f"PARTDTON{code}" for code in _MATERIAL_CODES], "PARTDTONTOTAL",
+                       *[f"PARTDGONT{kind}{code}" for kind in "ABC" for code in _MATERIAL_CODES],
+                       *[f"PARTDGON{kind}TOTAL" for kind in "AB"], "PARTDGONCTOTAL", "PARTDGOFFTOTAL"]  # Parts A to D
 ANNUAL_PEOPLE_COLUMNS = ["DATAFILE_AS_OF", "REPORT_YEAR", "REPORT_NUMBER", "SUPPLEMENTAL_NUMBER", "OPERATOR_ID",
                          "PARTNPREPNAME", "PARTNPREPTITLE", "PARTNPREPEMAIL", "PARTNPREPPHONE", "PARTOPREPSENAME",
                          "PARTOPREPSETITLE", "PARTOPREPSEEMAIL", "PARTOPREPSETELE"]  # Part N to O: who filed and signed
@@ -148,25 +158,45 @@ def j_row(operator: int | None, state: str, **cells) -> dict:
     return _annual_row(ANNUAL_GT_COLUMNS, operator, state, cells)
 
 
-def write_annual(directory: Path, year: int, hl: list[dict] | None = None, gt: list[dict] | None = None) -> None:
+def hl_d_row(operator: int | None, **cells) -> dict:
+    """One row of a hazardous liquid annual report's Parts A to E: miles by material (Part D has no state)."""
+    return _annual_row(ANNUAL_HL_D_COLUMNS, operator, "", cells)
+
+
+def gt_d_row(operator: int | None, **cells) -> dict:
+    """One row of a gas annual report's Parts A to D: miles by material (Part D has no state)."""
+    return _annual_row(ANNUAL_GT_D_COLUMNS, operator, "", cells)
+
+
+def write_annual(directory: Path, year: int, hl: list[dict] | None = None, gt: list[dict] | None = None,
+                 hl_d: list[dict] | None = None, gt_d: list[dict] | None = None,
+                 gt_d_without: list[str] = ()) -> None:
     """Both annual-report workbooks for one year, laid out as PHMSA's are: two title rows, then the header row. Each
-    also has its Part N to O sheet, with no rows: the people columns are empty."""
+    has the sheets the readers use (Part I or J, Part D, and Part N to O, whose people columns are empty), with no
+    rows unless given. `gt_d_without` leaves columns out of the gas Part D header, as before 2022 some were."""
     import openpyxl
 
-    for name, prefix, sheet, columns, rows in (
-            (f"annual_hazardous_liquid_{year}.xlsx", "HL AR", "HL AR Part I", ANNUAL_HL_COLUMNS, hl or []),
-            (f"annual_gas_transmission_gathering_{year}.xlsx", "GT AR", "GT AR Part J", ANNUAL_GT_COLUMNS, gt or [])):
+    for name, prefix, sheets in (
+            (f"annual_hazardous_liquid_{year}.xlsx", "HL AR", (("HL AR Part I", ANNUAL_HL_COLUMNS, hl or []),
+                                                               ("HL AR Part A to E", ANNUAL_HL_D_COLUMNS, hl_d or []))),
+            (f"annual_gas_transmission_gathering_{year}.xlsx", "GT AR",
+             (("GT AR Part J", ANNUAL_GT_COLUMNS, gt or []),
+              ("GT AR Part A to D", [c for c in ANNUAL_GT_D_COLUMNS if c not in gt_d_without], gt_d or [])))):
         workbook = openpyxl.Workbook()
-        worksheet = workbook.active
-        worksheet.title = sheet
+        worksheets = []
+        for sheet, columns, rows in sheets:
+            worksheet = workbook.active if not worksheets else workbook.create_sheet()
+            worksheet.title = sheet
+            worksheets.append((worksheet, columns, rows))
         people = workbook.create_sheet(f"{prefix} Part N to O")
-        for part, header in ((worksheet, columns), (people, ANNUAL_PEOPLE_COLUMNS)):
+        for part, header, _ in (*worksheets, (people, ANNUAL_PEOPLE_COLUMNS, [])):
             part.append(["One Report can have both Interstate and Intrastate and multiple States"])
             part.append(["Records sorted by REPORT_YEAR, OPERATOR_ID, PARTA5COMMODITY, REPORT_NUMBER."])
             part.append(header)
-        for row in rows:
-            worksheet.append([year if column == "REPORT_YEAR" and row[column] is None else row[column]
-                              for column in columns])
+        for worksheet, columns, rows in worksheets:
+            for row in rows:
+                worksheet.append([year if column == "REPORT_YEAR" and row[column] is None else row[column]
+                                  for column in columns])
         workbook.save(Path(directory) / name)
 
 

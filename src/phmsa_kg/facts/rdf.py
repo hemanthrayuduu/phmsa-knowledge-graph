@@ -9,7 +9,7 @@ from rdflib import RDF, RDFS, SKOS, XSD, Graph, Literal, Namespace, URIRef
 from phmsa_kg.config import ID, ONT
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.ids import scheme_iri, section_iri
-from phmsa_kg.ingest.mileage import BUCKET_NAMES
+from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
 
 KG = Namespace(ONT)
 
@@ -151,4 +151,15 @@ def to_graph(facts: FactSet) -> Graph:
         g.add((s, KG.onshoreMiles, _decimal(m.onshore_miles)))
         for decade, miles in m.by_decade.items():
             g.add((s, KG["onshoreMiles" + BUCKET_NAMES[decade]], _decimal(miles)))
+
+    for m in facts.material_mileage:
+        s = URIRef(m.iri)
+        g.add((s, RDF.type, KG.MaterialMileage))
+        g.add((s, KG.system, Literal(m.system)))
+        g.add((s, KG.materialMileageFor, URIRef(m.operator_iri)))
+        g.add((s, KG.year, Literal(m.year, datatype=XSD.integer)))
+        g.add((s, KG.miles, _decimal(m.miles)))
+        g.add((s, KG.onshoreMiles, _decimal(m.onshore_miles)))
+        for material, miles in m.by_material.items():
+            g.add((s, KG["onshoreMiles" + MATERIAL_NAMES[material]], _decimal(miles)))
     return g

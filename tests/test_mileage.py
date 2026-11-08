@@ -4,12 +4,12 @@ from collections import Counter
 
 import openpyxl
 import pytest
-from conftest import i_row, j_row, make_incident, write_annual
+from conftest import TYPE_C_COLUMNS, gt_d_row, hl_d_row, i_row, j_row, make_incident, write_annual
 
 from phmsa_kg import config
-from phmsa_kg.ids import mileage_iri
+from phmsa_kg.ids import material_mileage_iri, mileage_iri
 from phmsa_kg.ingest.incidents import ContactDetailsPresent, read_incidents
-from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, state_code
+from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage, state_code
 
 
 def test_state_code_and_blank_rows(tmp_path):
@@ -132,3 +132,35 @@ def test_read_all_mileage(raw_dir):
     assert by_key[mileage_iri("hl", 11169, 2010, "MI")].miles == pytest.approx(839)
     incidents = read_incidents(config.INCIDENT_FILES["hl"][0], "hl")[0] + read_incidents(config.INCIDENT_FILES["gt"][0], "gt")[0]
     assert sum(mileage_unit(i, set(by_key)) is not None for i in incidents if i.line_pipe) == 2794
+
+
+def test_material_rows_that_dont_fit(tmp_path):
+    write_annual(tmp_path, 2021, gt_d=[gt_d_row(2, PARTDTTOTAL=4)], gt_d_without=TYPE_C_COLUMNS)
+    read_material_mileage(years=range(2021, 2022), dirs=(tmp_path, tmp_path))  # Type C may be absent before 2022
+    write_annual(tmp_path, 2022, gt_d=[gt_d_row(2, PARTDTTOTAL=4)], gt_d_without=TYPE_C_COLUMNS)
+    with pytest.raises(ValueError, match="no column PARTDGONCTOTAL, PARTDGONTCC,"):  # but not from 2022
+        read_material_mileage(years=range(2022, 2023), dirs=(tmp_path, tmp_path))
+
+
+def test_material_miles_by_system_and_year(tmp_path):
+    write_annual(tmp_path, 2020,
+                 hl_d=[hl_d_row(1, PARTDTOTALMILES=10, PARTDONTOTAL=9, PARTDONCPB=4, PARTDONCUP=3, PARTDONCUO=2),
+                       hl_d_row(1, PARTDTOTALMILES=1, PARTDONTOTAL=1, PARTDONCPB=1, REPORT_NUMBER="B")],
+                 gt_d=[gt_d_row(2, PARTDTTOTAL=8, PARTDTONTOTAL=8, PARTDTONCPC=5, PARTDTONCI=3, PARTDGONCTOTAL=2,
+                                PARTDGONTCCUB=2, PARTDGOFFTOTAL=6, PARTDGONATOTAL=0)])
+    found = {r.iri: r for r in read_material_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))}
+    assert set(found) == {material_mileage_iri("hl", 1, 2020), material_mileage_iri("gt", 2, 2020),
+                          material_mileage_iri("gg-c", 2, 2020), material_mileage_iri("gg-offshore", 2, 2020)}
+    hl = found[material_mileage_iri("hl", 1, 2020)]
+    assert (hl.miles, hl.onshore_miles, hl.reports) == (11, 10, ["1", "B"])
+    assert hl.by_material == {"steel-cp-bare": 5, "plastic": 3, "other": 2}
+    assert found[material_mileage_iri("gt", 2, 2020)].by_material == {"steel-cp-coated": 5, "cast-iron": 3}
+    gg_c = found[material_mileage_iri("gg-c", 2, 2020)]
+    assert gg_c.by_material == {"steel-unprotected-bare": 2} and found[material_mileage_iri("gg-offshore", 2, 2020)].onshore_miles == 0
+
+
+@pytest.mark.data
+def test_read_all_material_mileage(raw_dir):
+    material = read_material_mileage()
+    assert Counter(r.system for r in material) == {"gt": 16536, "hl": 7817, "gg-a": 3914, "gg-b": 2723, "gg-c": 1424, "gg-offshore": 800}
+    assert len(material) == 33214

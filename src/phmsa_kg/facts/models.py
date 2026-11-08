@@ -107,6 +107,19 @@ class DecadeMileage(BaseModel):
     reports: list[str] = []  # the report numbers the miles come from
 
 
+class MaterialMileage(BaseModel):
+    """One operator's miles of pipe in one system and year (no state), and the material the onshore miles are."""
+
+    iri: str
+    system: str  # hl, gt, gg-a, gg-b, gg-c or gg-offshore
+    operator_iri: str
+    year: int
+    miles: float
+    onshore_miles: float
+    by_material: dict[str, float] = {}  # onshore miles by material; zero buckets are left out
+    reports: list[str] = []  # the report numbers the miles come from
+
+
 class FactSet(BaseModel):
     operators: list[Operator] = []
     causes: list[Cause] = []
@@ -115,3 +128,4 @@ class FactSet(BaseModel):
     cases: list[Case] = []
     sections: list[Section] = []
     mileage: list[DecadeMileage] = []
+    material_mileage: list[MaterialMileage] = []

@@ -191,3 +191,18 @@ def test_central_rules_takes_any_of_the_three_parts(latest_build, monkeypatch, c
     with pytest.raises(SystemExit) as stop:
         main(["central-rules", "--part", "193"])  # a part the graph doesn't hold
     assert stop.value.code == 2
+
+
+def test_ask_cq4_by_material_gives_the_groups_and_the_caveat(latest_build, monkeypatch, capsys):
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: MarkedDriver(latest_build))
+    monkeypatch.setattr(cli, "ask_neo4j_cq4_material", lambda driver, system: [
+        {"material": "steel", "incidents": 3, "mile_years": 1000.0, "rate": 3.0},
+        {"material": "unknown", "incidents": 2, "mile_years": 0.0, "rate": None}])
+
+    assert main(["ask", "cq4", "--system", "gt", "--by", "material"]) == 0
+
+    out = capsys.readouterr().out
+    assert "material of the item involved" in out and "steel" in out and "n/a" in out
+    assert out.splitlines()[-1].startswith("Note: the material is that of the item involved")
+    with pytest.raises(SystemExit):  # the material miles have no state
+        main(["ask", "cq4", "--system", "gt", "--by", "material", "--state", "TX"])
