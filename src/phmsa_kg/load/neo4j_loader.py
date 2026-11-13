@@ -30,7 +30,9 @@ def clear_database(driver, mapping: dict) -> None:
             what = ", ".join(foreign) if foreign else "nodes without labels"
             raise ForeignDatabase(f"Neo4j holds data this project didn't create ({what}), so it wasn't cleared")
         # In batches, so a full graph goes in many small transactions, not one that has to fit in memory.
-        session.run("MATCH (n) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS").consume()
+        # Saved investigations are kept: they're work the build can't recreate.
+        session.run("MATCH (n) WHERE NOT n:Investigation CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS"
+                    ).consume()
 
 
 def mark_build(driver, build_id: str) -> None:
@@ -132,8 +134,16 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
     return nodes, rels
 
 
+def expected_counts(nodes: dict[str, list[dict]], rels: dict[str, list[dict]]) -> dict[str, int]:
+    """What a load should leave in the store: each label's node count, and each relationship type's count of distinct
+    (from, to) pairs, since MERGE stores a repeated pair once."""
+    return {**{label: len(rows) for label, rows in nodes.items()},
+            **{kind: len({(row["from"], row["to"]) for row in rows}) for kind, rows in rels.items()}}
+
+
 def reconcile(expected: dict[str, int], actual: dict[str, int], store: str) -> list[str]:
-    """One line for each label whose count in the build differs from the count read back from the store."""
+    """One line for each label or relationship type whose count in the build differs from the count read back from the
+    store."""
     return [f"{label}: {expected.get(label, 0)} in the build, {actual.get(label, 0)} in {store}"
             for label in [*expected, *(label for label in actual if label not in expected)]
             if expected.get(label, 0) != actual.get(label, 0)]
@@ -151,7 +161,9 @@ def relationship_query(kind: str, start: str, end: str) -> str:
 
 
 def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapping: dict) -> dict[str, int]:
-    """MERGE every node by IRI, then every relationship. Returns the node count per label, read back."""
+    """MERGE every node by IRI, then every relationship. Returns the node count per label and the relationship count
+    per type, read back. A relationship row whose endpoint has no node is dropped by the MATCH, so it shows as a
+    shortfall against `expected_counts`."""
     labels = list(nodes)
     with driver.session() as session:
         for name in labels:
@@ -165,7 +177,9 @@ def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapp
             start, end = mapping["endpoints"][kind]
             for chunk in _chunks(rows):
                 session.run(relationship_query(kind, start, end), rows=chunk).consume()
-        return {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}
+        found = {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}
+        found |= {kind: session.run(f"MATCH ()-[r:{kind}]->() RETURN count(r) AS c").single()["c"] for kind in rels}
+        return found
 
 
 def save_assessments(driver, rows: list[dict]) -> int:

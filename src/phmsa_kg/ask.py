@@ -41,8 +41,9 @@ def ask(cq: str, graph: Graph, incident: str | None = None) -> list[dict]:
 
 def ask_neo4j_cq3(driver) -> list[dict]:
     query = (config.QUERIES_DIR / "cq3.cypher").read_text()
-    with driver.session() as session:
-        return [record.data() for record in session.run(query, corrosion=cause_iri("CORROSION FAILURE"))]
+    corrosion = cause_iri("CORROSION FAILURE")
+    with driver.session() as session:  # a read transaction: a query file can't write by mistake (D41)
+        return session.execute_read(lambda tx: [record.data() for record in tx.run(query, corrosion=corrosion)])
 
 
 def ask_neo4j_cq4(driver, system: str, state: str | None = None, first_year: int = FIRST_YEAR,

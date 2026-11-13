@@ -8,7 +8,7 @@ from phmsa_kg import config
 from phmsa_kg.facts.models import DecadeMileage
 from phmsa_kg.facts.rdf import KG, to_graph
 from phmsa_kg.ids import mileage_iri, operator_iri
-from phmsa_kg.load.neo4j_loader import load, to_rows
+from phmsa_kg.load.neo4j_loader import expected_counts, load, reconcile, to_rows
 
 MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
 
@@ -116,3 +116,48 @@ def test_material_mileage_output_names(tiny_facts):
     assert {(p, o.toPython()) for p, o in g.predicate_objects(URIRef(unit)) if str(p).startswith(str(KG.onshoreMiles))} == {
         (KG.onshoreMiles, Decimal("9.0")), (KG.onshoreMilesSteelCpBare, Decimal("4.0")),
         (KG.onshoreMilesCastIron, Decimal("1.0")), (KG.onshoreMilesOtherMaterial, Decimal("2.0"))}
+
+
+@pytest.mark.neo4j
+def test_clear_keeps_investigations(neo4j_driver):
+    from phmsa_kg.load.neo4j_loader import clear_database
+
+    with neo4j_driver.session() as s:  # an Investigation saved earlier survives, so look at this test's own node
+        s.run("CREATE (:Investigation {iri: 'test-clear-keeps'}), (:Incident {iri: 'x'})").consume()
+    try:
+        clear_database(neo4j_driver, MAPPING)
+        with neo4j_driver.session() as s:
+            assert s.run("MATCH (n:Investigation {iri: 'test-clear-keeps'}) RETURN count(n) AS c").single()["c"] == 1
+            assert s.run("MATCH (n:Incident) RETURN count(n) AS c").single()["c"] == 0
+    finally:
+        with neo4j_driver.session() as s:
+            s.run("MATCH (n:Investigation {iri: 'test-clear-keeps'}) DELETE n").consume()
+
+
+@pytest.mark.neo4j
+def test_load_counts_relationships_and_reconciles(neo4j_driver, tiny_facts):
+    nodes, rels = to_rows(tiny_facts, {}, MAPPING)
+    counts = load(nodes, rels, neo4j_driver, MAPPING)
+    assert counts["REPORTED_BY"] == len(tiny_facts.incidents)
+    assert reconcile(expected_counts(nodes, rels), counts, "Neo4j") == []
+
+
+@pytest.mark.neo4j
+def test_missing_endpoint_is_a_mismatch(neo4j_driver, tiny_facts):
+    nodes, rels = to_rows(tiny_facts, {}, MAPPING)
+    rels["REPORTED_BY"].append({"from": tiny_facts.incidents[0].iri, "to": "urn:no-such-operator"})
+    counts = load(nodes, rels, neo4j_driver, MAPPING)
+    assert reconcile(expected_counts(nodes, rels), counts, "Neo4j") == [
+        f"REPORTED_BY: {len(tiny_facts.incidents) + 1} in the build, {len(tiny_facts.incidents)} in Neo4j"]
+
+
+@pytest.mark.neo4j
+def test_cq3_query_runs_read_only(neo4j_driver, monkeypatch, tmp_path):
+    import neo4j
+
+    from phmsa_kg.ask import ask_neo4j_cq3
+
+    (tmp_path / "cq3.cypher").write_text("CREATE (:Probe) RETURN 1 AS number")
+    monkeypatch.setattr(config, "QUERIES_DIR", tmp_path)
+    with pytest.raises(neo4j.exceptions.ClientError):
+        ask_neo4j_cq3(neo4j_driver)

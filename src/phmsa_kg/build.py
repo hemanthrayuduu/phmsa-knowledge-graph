@@ -24,7 +24,15 @@ from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
-from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
+from phmsa_kg.load.neo4j_loader import (
+    ForeignDatabase,
+    clear_database,
+    expected_counts,
+    load,
+    mark_build,
+    reconcile,
+    to_rows,
+)
 from phmsa_kg.report import build_report
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
 from phmsa_kg.validate.gate import GateFailed, apply_rules, run_gate, significance
@@ -172,13 +180,13 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
         try:
             nodes, rels = to_rows(facts, reasons, mapping)
             counts = load(nodes, rels, driver, mapping)
-            mismatches = reconcile({label: len(rows) for label, rows in nodes.items()}, counts, "Neo4j")
+            mismatches = reconcile(expected_counts(nodes, rels), counts, "Neo4j")
             if mismatches:
                 return False, "failed: Neo4j doesn't hold what was built (" + "; ".join(mismatches) + ")"
             mark_build(driver, build_id)
         except errors as exc:
             return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run the build again"
-    return True, f"loaded {sum(counts.values())} nodes"
+    return True, f"loaded {sum(len(rows) for rows in nodes.values())} nodes"
 
 
 def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD_DIR,
