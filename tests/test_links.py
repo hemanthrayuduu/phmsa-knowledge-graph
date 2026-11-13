@@ -34,3 +34,9 @@ def test_accept_links_writes_the_baselines(tmp_path, tiny_facts_with_cases):
     saved = json.loads(target.read_text())
     assert saved["citation_to_section"]["build"] == build_dir.name and saved["citation_to_section"]["note"] == "first"
     assert check_links(rates, saved) == []
+
+
+def test_link_gate_fails_a_rate_with_nothing_to_measure():
+    baselines = {"case_to_incident": {"value": "0.6517"}}
+    nothing = {"case_to_incident": Rate(name="case_to_incident", numerator=0, denominator=0)}
+    assert check_links(nothing, baselines) == ["case_to_incident: nothing to measure, against its baseline 65.17%"]

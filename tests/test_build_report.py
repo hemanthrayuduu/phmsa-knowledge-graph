@@ -11,6 +11,7 @@ from phmsa_kg.validate.gate import GateFailed
 
 
 def test_failed_build_keeps_latest(tmp_path, monkeypatch, tiny_facts_with_cases):
+    monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "none.json")  # independent of the repository's baselines
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
     good = build_slice(build_dir=tmp_path, load_neo4j=False)

@@ -68,14 +68,16 @@ def percent(value: Decimal) -> str:
 
 def check_links(rates: dict[str, Rate], baselines: dict[str, dict],
                 tolerance_points: Decimal = Decimal("0.5")) -> list[str]:
-    """A failure for each rate more than `tolerance_points` percentage points below its baseline. A rate with no
-    baseline is no failure (see `unaccepted`)."""
+    """A failure for each rate more than `tolerance_points` percentage points below its baseline, or with a baseline
+    but nothing to measure. A rate with no baseline is no failure (see `unaccepted`)."""
     failures = []
     for name, rate in rates.items():
-        if name not in baselines or not rate.denominator:
+        if name not in baselines:
             continue
         baseline = Decimal(baselines[name]["value"])
-        if (baseline - rate.value) * 100 > tolerance_points:
+        if not rate.denominator:  # a source that read nothing must not pass the gate
+            failures.append(f"{name}: nothing to measure, against its baseline {percent(baseline)}")
+        elif (baseline - rate.value) * 100 > tolerance_points:
             failures.append(f"{name}: {percent(rate.value)} is more than {tolerance_points} points below its "
                             f"baseline {percent(baseline)}")
     return failures
