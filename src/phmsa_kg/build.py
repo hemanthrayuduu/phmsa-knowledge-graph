@@ -24,7 +24,7 @@ from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
-from phmsa_kg.load.graphdb import GraphDBError, graphdb_unavailable, load_graphdb, mcp_answers
+from phmsa_kg.load.graphdb import GraphDBError, graphdb_unavailable, load_graphdb, mcp_answers, setup_graphdb
 from phmsa_kg.load.neo4j_loader import (
     ForeignDatabase,
     clear_database,
@@ -198,6 +198,7 @@ def _load_graphdb(out_dir: Path) -> str:
     if reason:
         return f"GraphDB skipped: {reason}"
     try:
+        setup_graphdb()  # safe to repeat: a fresh GraphDB gets its security, repository and reader on the first build
         loaded = load_graphdb(out_dir)
         wanted = {info["iri"]: info["triples"] for info in json.loads((out_dir / "graphs.json").read_text()).values()
                   if info["graphdb"]}

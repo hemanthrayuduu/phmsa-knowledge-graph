@@ -17,7 +17,6 @@ from pathlib import Path
 from phmsa_kg import config
 
 READER = "phmsa-reader"
-EXPLICIT = "http://www.ontotext.com/explicit"  # GraphDB's name for the statements that were loaded, not inferred
 
 
 class GraphDBError(Exception):
@@ -78,11 +77,25 @@ def setup_graphdb() -> None:
     """Security on, the admin password set, the repository created if it is missing, and a user that can only read it.
     Safe to run again."""
     _, admin_password, reader_password = config.graphdb_settings()
-    try:  # a new GraphDB has the admin password `root`; once it is set, only the new one works
-        _request("GET", "/rest/repositories", user="admin")
-    except urllib.error.HTTPError:
-        _json("PATCH", "/rest/security/users/admin", {"password": admin_password}, password="root")
-    _json("POST", "/rest/security", True)
+    if not admin_password or not reader_password:
+        raise GraphDBError("set GRAPHDB_ADMIN_PASSWORD and GRAPHDB_READER_PASSWORD in .env first")
+    try:
+        enabled = json.loads(_request("GET", "/rest/security", user=None, accept="application/json")[1])
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            raise
+        enabled = True
+    if not enabled:  # a new GraphDB lets every request through and still has the admin password `root`:
+        # set the password before security is on, or the next admin request is refused
+        _json("PATCH", "/rest/security/users/admin", {"password": admin_password}, user=None)
+        _json("POST", "/rest/security", True, user=None)
+    else:
+        try:
+            _request("GET", "/rest/repositories", user="admin")
+        except urllib.error.HTTPError as exc:  # security went on before the password was set: it is still `root`
+            if exc.code != 401:
+                raise
+            _json("PATCH", "/rest/security/users/admin", {"password": admin_password}, password="root")
     repositories = json.loads(_request("GET", "/rest/repositories", accept="application/json")[1])
     if config.GRAPHDB_REPOSITORY not in {r["id"] for r in repositories}:
         body, content_type = _multipart("config", "repository.ttl", config.GRAPHDB_REPOSITORY_FILE.read_bytes())
@@ -116,7 +129,9 @@ def load_graphdb(build_dir: Path) -> dict[str, int]:
         path = f"/repositories/{config.GRAPHDB_REPOSITORY}/rdf-graphs/service?" + urllib.parse.urlencode(
             {"graph": info["iri"]})
         _request("PUT", path, (build_dir / info["file"]).read_bytes(), "application/n-triples")
-        rows = _sparql(f"SELECT (COUNT(*) AS ?n) FROM <{EXPLICIT}> WHERE {{ GRAPH <{info['iri']}> {{ ?s ?p ?o }} }}")
+        # inferred statements carry no graph, so a named graph holds only what was loaded (a FROM clause here would
+        # empty the dataset's named graphs, and the count would be 0)
+        rows = _sparql(f"SELECT (COUNT(*) AS ?n) WHERE {{ GRAPH <{info['iri']}> {{ ?s ?p ?o }} }}")
         loaded[info["iri"]] = int(rows[0]["n"]["value"])
     return loaded
 
