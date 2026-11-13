@@ -389,3 +389,27 @@ def analytics_facts(system: str = "hl", enforcement: bool = False):
                     if enforcement],
         sections=[Section(iri=section_iri(number), number=number, part=195, title=f"Section {number}",
                           refers_to=targets) for number, targets in refers.items()])
+
+
+@pytest.fixture
+def tiny_facts_with_cases(tiny_facts):
+    """tiny_facts plus sections 195.452 and 195.402 and one case with three alleged violations: 195.452(h), 195.402(a)
+    and 49 U.S.C. 60118 (which names no section)."""
+    from datetime import date
+
+    from phmsa_kg.facts.models import AllegedViolation, Case, Section
+    from phmsa_kg.ids import case_iri, section_iri, violation_iri
+
+    facts = tiny_facts.model_copy(deep=True)
+    facts.sections = [Section(iri=section_iri("195.452"), number="195.452", part=195, title="Pipeline integrity."),
+                      Section(iri=section_iri("195.402"), number="195.402", part=195, title="Procedures manual.")]
+    cpf = "3-2020-5001"
+    facts.cases = [Case(
+        iri=case_iri(cpf), cpf=cpf, operator_iri=facts.operators[0].iri, case_type="Notice of Probable Violation",
+        opened=date(2020, 2, 3),
+        violations=[AllegedViolation(iri=violation_iri(cpf, citation), case_iri=case_iri(cpf), citation=citation,
+                                     section_number=number, paragraph=paragraph, category_iri=None)
+                    for citation, number, paragraph in (("195.452(h)", "195.452", "(h)"),
+                                                        ("195.402(a)", "195.402", "(a)"),
+                                                        ("49 U.S.C. 60118", None, None))])]
+    return facts

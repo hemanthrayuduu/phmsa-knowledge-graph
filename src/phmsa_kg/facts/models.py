@@ -92,6 +92,7 @@ class Case(BaseModel):
     assessed_penalty: float | None = None
     final_order: date | None = None
     names: list[str] = []
+    reports_named: int = 0  # the liquid and gas report numbers the case names, whether or not an incident resolves
     violations: list[AllegedViolation] = []
 
 

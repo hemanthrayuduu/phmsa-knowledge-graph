@@ -145,10 +145,12 @@ def read_cases(path: Path, operator_ids: Iterable[int] | None, incident_iris: se
                 quarantine.append(f"case {cpf}: {problem}")
             continue
         names: list[str] = []
+        named: set[str] = set()
         for item in split_list(row.Report_Number):
             match = _REPORT.fullmatch(item)
             if match and match.group(1) in _SYSTEM:
                 iri = incident_iri(_SYSTEM[match.group(1)], match.group(2))
+                named.add(iri)
                 if iri in incident_iris and iri not in names:
                     names.append(iri)
         case_categories = split_list(row.Violation_Category)
@@ -167,6 +169,7 @@ def read_cases(path: Path, operator_ids: Iterable[int] | None, incident_iris: se
             operator_name=row.Operator_Name or None, case_type=row.Case_Type, opened=opened,
             region=row.Region or None, status=_STATUS.get(row.Case_Status.upper()), closed=closed,
             proposed_penalty=proposed, assessed_penalty=assessed, final_order=final_order, names=names,
+            reports_named=len(named),
             violations=violations,
         ))
     return cases, list(categories.values())

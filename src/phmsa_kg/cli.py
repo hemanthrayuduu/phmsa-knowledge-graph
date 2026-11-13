@@ -60,7 +60,7 @@ from phmsa_kg.ask import (
     ask_neo4j_cq4_material,
     latest_graph,
 )
-from phmsa_kg.build import SignificanceMismatch, build_slice
+from phmsa_kg.build import LinksBelowBaseline, SignificanceMismatch, build_slice
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, write_lookup
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
@@ -86,6 +86,7 @@ from phmsa_kg.snapshot.scrub import (
 from phmsa_kg.snapshot.stage import stage
 from phmsa_kg.snapshot.verify import SnapshotMismatch, load_snapshot
 from phmsa_kg.validate.gate import GateFailed
+from phmsa_kg.validate.links import accept_links
 
 QUESTIONS = {
     "cq1": "Which Part 195 sections govern corrosion control, and which sections do they cross-reference?",
@@ -461,6 +462,10 @@ def main(argv: list[str] | None = None) -> int:
     builds.add_argument("--no-neo4j", action="store_true", help="build the RDF graph only")
     build = commands.add_parser("build", parents=[builds], help="build the slice, or every operator, and load Neo4j")
     build.add_argument("--all", action="store_true", help="build every operator, not just the slice's four")
+    links = commands.add_parser("links", help="the join-rate baselines")
+    links.add_argument("action", choices=["accept"], help="write the latest (or --build) build's rates as baselines")
+    links.add_argument("--build", help="a build ID in data/build (default: the latest)")
+    links.add_argument("--note", required=True, help="why these rates are accepted")
     commands.add_parser("slice", parents=[builds], help="build the first slice and load it (build without --all)")
     question = commands.add_parser("ask", help="answer a competency question")
     question.add_argument("cq", choices=sorted(QUESTIONS))
@@ -554,6 +559,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "brief":
         return brief_command(args)
 
+    if args.command == "links":
+        latest = config.BUILD_DIR / "latest.txt"
+        build_id = args.build or (latest.read_text().strip() if latest.exists() else "")
+        if not build_id.startswith("all-"):  # only full builds are gated, so a slice's rates can't be the baseline
+            print("Baselines come from a full build: run make build, or pass --build with an all-… build ID.",
+                  file=sys.stderr)
+            return 1
+        if not (config.BUILD_DIR / build_id / "links.json").exists():
+            print(f"No links.json in build {build_id}.", file=sys.stderr)
+            return 1
+        accept_links(config.BUILD_DIR / build_id, config.LINK_BASELINES, args.note)
+        print(f"Baselines from {build_id} written to {config.LINK_BASELINES}")
+        return 0
+
     if args.command in ("build", "slice"):
         try:
             result = build_slice(operators=None if getattr(args, "all", False) else config.SLICE_OPERATORS,
@@ -562,8 +581,12 @@ def main(argv: list[str] | None = None) -> int:
             print(failure, file=sys.stderr)
             return 1
         except SignificanceMismatch as failure:
-            print(f"{failure} Nothing was written. The incidents:", file=sys.stderr)
+            print(f"{failure} The graphs weren't written (see build-report.md in the build folder). The incidents:",
+                  file=sys.stderr)
             print("\n".join(failure.iris), file=sys.stderr)
+            return 1
+        except LinksBelowBaseline as failure:
+            print(f"{failure} The graphs weren't written; the reports are in the build folder.", file=sys.stderr)
             return 1
         except GateFailed as failure:
             print(failure.report)

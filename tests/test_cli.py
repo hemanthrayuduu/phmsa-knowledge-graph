@@ -206,3 +206,13 @@ def test_ask_cq4_by_material_gives_the_groups_and_the_caveat(latest_build, monke
     assert out.splitlines()[-1].startswith("Note: the material is that of the item involved")
     with pytest.raises(SystemExit):  # the material miles have no state
         main(["ask", "cq4", "--system", "gt", "--by", "material", "--state", "TX"])
+
+
+def test_links_accept_takes_only_a_full_build(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "BUILD_DIR", tmp_path)
+    monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "link-baselines.json")
+    (tmp_path / "slice-20260101T000000Z").mkdir()
+    (tmp_path / "slice-20260101T000000Z" / "links.json").write_text("{}")
+    (tmp_path / "latest.txt").write_text("slice-20260101T000000Z")  # the last build was the slice
+    assert main(["links", "accept", "--note", "first"]) == 1
+    assert "full build" in capsys.readouterr().err and not (tmp_path / "link-baselines.json").exists()

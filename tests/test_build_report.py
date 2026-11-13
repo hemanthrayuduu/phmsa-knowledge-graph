@@ -1,0 +1,44 @@
+import json
+
+import pytest
+
+from phmsa_kg import build as build_module
+from phmsa_kg import config
+from phmsa_kg.build import LinksBelowBaseline, build_slice
+from phmsa_kg.ids import operator_iri
+from phmsa_kg.snapshot.verify import load_snapshot
+from phmsa_kg.validate.gate import GateFailed
+
+
+def test_failed_build_keeps_latest(tmp_path, monkeypatch, tiny_facts_with_cases):
+    monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
+    good = build_slice(build_dir=tmp_path, load_neo4j=False)
+    assert (good.out_dir / "build-report.md").exists()
+    broken = tiny_facts_with_cases.model_copy(deep=True)
+    broken.incidents[0].operator_iri = operator_iri(999999)  # an operator with no node fails the SHACL gate
+    monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: broken)
+    with pytest.raises(GateFailed):
+        build_slice(build_dir=tmp_path, load_neo4j=False)
+    assert (tmp_path / "latest.txt").read_text() == good.build_id
+    failed = [d for d in tmp_path.iterdir() if d.is_dir() and d.name != good.build_id]
+    assert len(failed) == 1
+    assert all((failed[0] / name).exists() for name in ("gate-report.txt", "quarantine.txt", "build-report.md"))
+
+
+def test_link_gate_applies_to_the_full_build_only(tmp_path, monkeypatch, tiny_facts_with_cases):
+    baselines = tmp_path / "link-baselines.json"
+    baselines.write_text(json.dumps({"citation_to_section": {"value": "0.9900"}}))  # tiny facts link 2 of 3
+    monkeypatch.setattr(config, "LINK_BASELINES", baselines)
+    monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
+    builds = tmp_path / "build"
+    partial = build_slice(build_dir=builds, load_neo4j=False)  # a slice's rates are reported, not gated
+    assert "Not gated" in (partial.out_dir / "build-report.md").read_text()
+    with pytest.raises(LinksBelowBaseline):
+        build_slice(build_dir=builds, operators=None, load_neo4j=False)
+    assert (builds / "latest.txt").read_text() == partial.build_id
+    failed = next(d for d in builds.iterdir() if d.name.startswith("all-"))
+    report = (failed / "build-report.md").read_text()
+    assert "## Failed" in report and "citation_to_section: 66.67% is more than 0.5 points below" in report
+    assert (failed / "links.json").exists() and not (failed / "graphs").exists()

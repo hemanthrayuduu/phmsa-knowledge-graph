@@ -16,6 +16,7 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 STAGING_DIR = DATA_DIR / "staging"
 BUILD_DIR = DATA_DIR / "build"
+LINK_BASELINES = DATA_DIR / "link-baselines.json"  # written by `phmsa-kg links accept`
 PRIVATE_DIR = ROOT / "private"  # gitignored: the name review list lives here
 
 # The first slice: Enbridge, Enterprise Crude, Buckeye and Mid-Valley (hazardous liquid only).

@@ -25,8 +25,10 @@ from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
 from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database, load, mark_build, reconcile, to_rows
+from phmsa_kg.report import build_report
 from phmsa_kg.snapshot.verify import code_commit, verify_snapshot
-from phmsa_kg.validate.gate import apply_rules, run_gate, significance
+from phmsa_kg.validate.gate import GateFailed, apply_rules, run_gate, significance
+from phmsa_kg.validate.links import Rate, check_links, link_rates, read_baselines
 
 
 @dataclass
@@ -36,6 +38,15 @@ class BuildResult:
     counts: dict[str, int | str]
     neo4j_loaded: bool
     neo4j_message: str = ""
+    links: dict[str, Rate] | None = None
+
+
+class LinksBelowBaseline(Exception):
+    """A join rate fell more than half a point below its accepted baseline."""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("A link rate fell below its baseline: " + "; ".join(problems))
+        self.problems = problems
 
 
 class SignificanceMismatch(Exception):
@@ -183,17 +194,27 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
     reasons = significance(graph)
     checked, disagree = significance_agreement(facts, reasons)
-    if disagree:  # raised before anything is written, so latest.txt keeps the last good build
-        raise SignificanceMismatch(disagree)
-    report = run_gate(graph, config.SHAPES_FILE)  # raises GateFailed: nothing unvalidated is written or loaded
+    failures: list[Exception] = []  # every gate runs, so the report lists each failure; the first is raised
+    try:
+        report = run_gate(graph, config.SHAPES_FILE)
+    except GateFailed as gate:
+        failures.append(gate)
+        report = gate.report
+    if disagree:
+        failures.append(SignificanceMismatch(disagree))
+    rates = link_rates(facts)
+    baselines = read_baselines(config.LINK_BASELINES)
+    gated = operators is None  # the baselines are measured on the full build: a slice's rates are only reported
+    problems = check_links(rates, baselines) if gated else []
+    if problems:
+        failures.append(LinksBelowBaseline(problems))
 
     build_id = ("slice-" if operators is not None else "all-") + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(build_dir) / build_id
-    out_dir.mkdir(parents=True, exist_ok=True)
-    write_graphs(graph, snapshot, build_id, out_dir, commit=commit, started=started)  # graphs/*.nt, graphs.json
-    (out_dir / "facts.json").write_text(facts.model_dump_json())
-    (out_dir / "significance.json").write_text(json.dumps(reasons))  # incident IRI -> the rule's reasons
-    (out_dir / "gate-report.txt").write_text(report)
+    while out_dir.exists():  # two builds in one second: never write over the earlier one
+        build_id += "x"
+        out_dir = Path(build_dir) / build_id
+    out_dir.mkdir(parents=True)
     counts: dict[str, int | str] = {
         "operators": len(facts.operators),
         "manufacturers": len(facts.manufacturers),
@@ -213,9 +234,23 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "quarantined": len(quarantine),
         "significance_agreement": f"{checked - len(disagree)}/{checked}",
     }
+    reasons_text = [problem for failure in failures
+                    for problem in (failure.problems if isinstance(failure, LinksBelowBaseline) else [str(failure)])]
+    (out_dir / "gate-report.txt").write_text(report)
+    (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
+    (out_dir / "links.json").write_text(json.dumps({n: r.model_dump(mode="json") for n, r in rates.items()}, indent=2))
+    (out_dir / "build-report.md").write_text(build_report(
+        build_id=build_id, snapshot_tag=snapshot.tag, commit=commit, counts=counts, facts=facts, rates=rates,
+        baselines=baselines, failures=reasons_text, quarantine=quarantine,
+        significance_note=str(counts["significance_agreement"]), started=started, finished=datetime.now(UTC),
+        rules_notes=_rules_notes(facts), gated=gated))
+    if failures:  # the reports are written so the failure can be diagnosed; latest.txt keeps the last good build
+        raise failures[0]
+    write_graphs(graph, snapshot, build_id, out_dir, commit=commit, started=started)  # graphs/*.nt, graphs.json
+    (out_dir / "facts.json").write_text(facts.model_dump_json())
+    (out_dir / "significance.json").write_text(json.dumps(reasons))  # incident IRI -> the rule's reasons
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
     (out_dir / "rules-notes.txt").write_text(_rules_notes(facts))
-    (out_dir / "quarantine.txt").write_text("".join(line + "\n" for line in quarantine))
     record = {"build_id": build_id, "snapshot": snapshot.tag, "code_commit": commit,
               "started": started.isoformat(timespec="seconds"),
               "finished": datetime.now(UTC).isoformat(timespec="seconds"), "operators": operators}
@@ -224,4 +259,4 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
 
     loaded, message = (_load_neo4j(facts, reasons, build_id) if load_neo4j
                        else (False, "skipped (--no-neo4j)"))
-    return BuildResult(build_id, out_dir, counts, loaded, message)
+    return BuildResult(build_id, out_dir, counts, loaded, message, links=rates)
