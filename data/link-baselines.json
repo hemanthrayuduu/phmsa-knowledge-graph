@@ -1,0 +1,50 @@
+{
+  "incident_to_mileage": {
+    "value": "0.9901",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "incident_to_reporting_operator": {
+    "value": "0.9907",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "case_to_incident": {
+    "value": "0.6517",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "case_to_reporting_operator": {
+    "value": "0.9049",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "citation_to_section": {
+    "value": "0.9882",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "citation_to_paragraph": {
+    "value": "0.8654",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "citation_to_category": {
+    "value": "0.9574",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  },
+  "citation_to_version": {
+    "value": "0.7930",
+    "build": "all-20261113T033201Z",
+    "accepted_on": "2026-11-13",
+    "note": "first full build on data-2026-11"
+  }
+}
