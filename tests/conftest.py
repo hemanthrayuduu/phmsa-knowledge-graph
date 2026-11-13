@@ -41,6 +41,17 @@ def neo4j_driver(neo4j_reader):
 
 
 @pytest.fixture
+def graphdb():
+    """Sets GraphDB up and leaves it running. Skips without a license key, or when GraphDB isn't reachable."""
+    from phmsa_kg.load.graphdb import graphdb_unavailable, setup_graphdb
+
+    reason = graphdb_unavailable()
+    if reason:
+        pytest.skip(reason)
+    setup_graphdb()
+
+
+@pytest.fixture
 def tiny_facts():
     """Marshall (significant by cost and by volume) plus a small leak that isn't significant."""
     from datetime import date

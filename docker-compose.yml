@@ -15,5 +15,17 @@ services:
     volumes:
       - neo4j-data:/data
 
+  graphdb:  # the rules graph; needs secrets/graphdb.license, so it sits under its own profile (make up adds it when the key exists)
+    profiles: ["graphdb"]
+    image: ontotext/graphdb:11.5.2
+    ports:
+      - "127.0.0.1:7200:7200"
+    environment:
+      GDB_JAVA_OPTS: "-Xmx1536m -Dgraphdb.license.file=/opt/graphdb/secrets/graphdb.license"
+    volumes:
+      - graphdb-data:/opt/graphdb/home
+      - ./secrets:/opt/graphdb/secrets:ro
+
 volumes:
   neo4j-data:
+  graphdb-data:

@@ -209,9 +209,12 @@ make ask CQ="cq4 --system gt --by manufacturer"  # incident counts and shares by
 .venv/bin/phmsa-kg central-rules -k 10                  # the most central rule sections
 .venv/bin/phmsa-kg lookalikes --penalized --seeds 10    # the look-alike check, over ten random starts
 .venv/bin/phmsa-kg lookalikes --operator 11169          # the companies most like one company (--save keeps everyone's)
+make ask CQ="cq1 --store graphdb"            # the same in GraphDB, once it is set up (see below)
 make demo-db                                 # restore the database after the Neo4j tests clear it (build, backtest, rank, analytics)
 make test                                    # tests; data and Neo4j tests skip when unavailable
 ```
+
+**GraphDB (optional).** The rules graph can also be loaded into GraphDB, which needs a license key: save it as `secrets/graphdb.license` (gitignored), set `GRAPHDB_ADMIN_PASSWORD` and `GRAPHDB_READER_PASSWORD` in `.env`, run `make up` (it starts GraphDB only when the key exists), then `.venv/bin/python -c "from phmsa_kg.load.graphdb import setup_graphdb; setup_graphdb()"` once to turn security on, create the repository and add the read-only user `phmsa-reader`. Every `make build` after that loads each graph flagged for GraphDB and checks its statement count. Without the key the build prints `GraphDB skipped: no license key at secrets/graphdb.license` and rdflib answers every SPARQL question. The GraphDB loader has not run against a live GraphDB yet, and whether `GET /mcp` answers is not yet recorded.
 
 The one test that calls the Anthropic API (it spends under $0.10 of the LLM budget) is left out of `make test` and CI. Run it on purpose with `.venv/bin/pytest -m llm`.
 

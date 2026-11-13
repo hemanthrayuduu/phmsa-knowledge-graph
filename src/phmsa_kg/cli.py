@@ -63,6 +63,7 @@ from phmsa_kg.ask import (
 from phmsa_kg.build import LinksBelowBaseline, SignificanceMismatch, build_slice
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, write_lookup
+from phmsa_kg.load.graphdb import GraphDBError, ask_graphdb
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.http import FetchFailed
@@ -471,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
     question.add_argument("cq", choices=sorted(QUESTIONS))
     question.add_argument("--incident", type=incident_id, default="hl/20100181",
                           help="for cq2: system/report number")
-    question.add_argument("--store", choices=["rdf", "neo4j"], default="rdf")
+    question.add_argument("--store", choices=["rdf", "neo4j", "graphdb"], default="rdf")
     question.add_argument("--system", choices=["hl", "gt"], help="for cq4 (required): hazardous liquid or gas transmission")
     question.add_argument("--state", type=str.upper, help="for cq4: two-letter state, like TX (default: national)")
     question.add_argument("--by", choices=sorted(CQ4_BY), default="decade",
@@ -595,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  " + ", ".join(f"{k} {v:,}" if isinstance(v, int) else f"{k} {v}" for k, v in result.counts.items()))
         print("  SHACL gate: conforms")
         print(f"  Neo4j: {result.neo4j_message}")
+        if result.graphdb_message:
+            print(f"  {result.graphdb_message}")
         # The load was asked for and didn't happen: the build is on disk, but Neo4j isn't current.
         return 1 if not args.no_neo4j and result.neo4j_message.startswith(("failed:", "skipped:")) else 0
 
@@ -607,6 +610,14 @@ def main(argv: list[str] | None = None) -> int:
              if args.cq == "cq4" else ""))
     if args.cq == "cq4":  # only Cypher answers it, whatever --store says
         return cq4_command(args)
+    if args.store == "graphdb":
+        try:
+            rows = ask_graphdb(args.cq, incident=args.incident if args.cq == "cq2" else None)
+        except (OSError, GraphDBError) as exc:
+            print(f"GraphDB didn't answer ({exc}). It needs secrets/graphdb.license and make up.", file=sys.stderr)
+            return 1
+        print_table(rows)
+        return 0
     if args.store == "neo4j":
         if args.cq != "cq3":
             parser.error("only cq3 has a Cypher version in this slice")

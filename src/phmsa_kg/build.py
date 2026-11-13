@@ -24,6 +24,7 @@ from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
 from phmsa_kg.ingest.operators import Observation, collect_operators
+from phmsa_kg.load.graphdb import GraphDBError, graphdb_unavailable, load_graphdb, mcp_answers
 from phmsa_kg.load.neo4j_loader import (
     ForeignDatabase,
     clear_database,
@@ -47,6 +48,7 @@ class BuildResult:
     neo4j_loaded: bool
     neo4j_message: str = ""
     links: dict[str, Rate] | None = None
+    graphdb_message: str = ""
 
 
 class LinksBelowBaseline(Exception):
@@ -189,6 +191,24 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
     return True, f"loaded {sum(len(rows) for rows in nodes.values())} nodes"
 
 
+def _load_graphdb(out_dir: Path) -> str:
+    """Load the build's rules graph into GraphDB when it can be used, and say what happened. Never raises: GraphDB is
+    optional, and rdflib answers every SPARQL question without it."""
+    reason = graphdb_unavailable()
+    if reason:
+        return f"GraphDB skipped: {reason}"
+    try:
+        loaded = load_graphdb(out_dir)
+        wanted = {info["iri"]: info["triples"] for info in json.loads((out_dir / "graphs.json").read_text()).values()
+                  if info["graphdb"]}
+    except (OSError, GraphDBError) as exc:
+        return f"GraphDB failed: {exc}"
+    mismatches = reconcile(wanted, loaded, "GraphDB")
+    if mismatches:
+        return "GraphDB failed: it doesn't hold what was built (" + "; ".join(mismatches) + ")"
+    return f"GraphDB loaded {sum(loaded.values())} statements (GET /mcp {'answers' if mcp_answers() else 'does not answer'})"
+
+
 def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD_DIR,
                 operators: Iterable[int] | None = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
     """Build the slice, or every operator when `operators` is None (the build ID then starts `all-`, not `slice-`)."""
@@ -267,4 +287,5 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
 
     loaded, message = (_load_neo4j(facts, reasons, build_id) if load_neo4j
                        else (False, "skipped (--no-neo4j)"))
-    return BuildResult(build_id, out_dir, counts, loaded, message, links=rates)
+    graphdb_message = _load_graphdb(out_dir) if load_neo4j else ""  # --no-neo4j builds the RDF graph only
+    return BuildResult(build_id, out_dir, counts, loaded, message, links=rates, graphdb_message=graphdb_message)

@@ -19,8 +19,9 @@ test:
 test-fast:
 	.venv/bin/pytest -q -m "not data and not neo4j and not graphdb and not llm"
 
-up:
+up:  # GraphDB starts too, but only when its license key is present
 	docker compose up -d neo4j
+	@if [ -f secrets/graphdb.license ]; then docker compose --profile graphdb up -d graphdb; fi
 
 down:
 	docker compose down

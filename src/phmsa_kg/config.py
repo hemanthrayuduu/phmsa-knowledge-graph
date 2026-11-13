@@ -92,3 +92,19 @@ SHAPES_FILE = ONTOLOGY_DIR / "shapes" / "core.ttl"
 RULES_FILE = ONTOLOGY_DIR / "shapes" / "significance.ttl"
 MAPPING_FILE = ONTOLOGY_DIR / "mapping" / "neo4j.yaml"
 QUERIES_DIR = ROOT / "queries"
+
+
+GRAPHDB_URL = "http://localhost:7200"
+GRAPHDB_REPOSITORY = "phmsa-kg"
+GRAPHDB_LICENSE = ROOT / "secrets" / "graphdb.license"  # absent until the license key is obtained: GraphDB is then skipped
+GRAPHDB_REPOSITORY_FILE = ONTOLOGY_DIR / "graphdb" / "repository.ttl"
+
+
+def graphdb_settings() -> tuple[str, str, str]:
+    """URL, admin password and reader password for the local GraphDB. The environment wins over `.env`."""
+    dotenv = _dotenv(ROOT / ".env")
+
+    def value(key: str) -> str:
+        return os.environ.get(key) or dotenv.get(key, "")
+
+    return GRAPHDB_URL, value("GRAPHDB_ADMIN_PASSWORD"), value("GRAPHDB_READER_PASSWORD")
