@@ -23,9 +23,9 @@ RATE_NOTES = {
                         "this build; the profile gives no rate",
     "case_to_reporting_operator": "as for incidents, a case's operator counts when the annual reports, which begin in "
                                   "2010, give it pipe mileage; the profile counted any operator that files a report",
-    "citation_to_section": "a section of Parts 191, 192 or 195, a title-only stub counting; whole-part and US Code "
-                           "citations, removed sections and other parts' sections link to none; the profile's "
-                           "definition",
+    "citation_to_section": "a section of Parts 191, 192 or 195, or a title-only stub for another part's section; "
+                           "whole-part and US Code citations, and sections no longer in the CFR, link to none; the "
+                           "profile's definition",
     "citation_to_paragraph": "Part 192 and 195 citations whose whole paragraph path is in the parsed text; a citation "
                              "of a whole section has none, as in the profile, and so has one naming a paragraph the "
                              "parsed text lacks: mistyped or since removed",
@@ -36,7 +36,8 @@ RATE_NOTES = {
     "citation_to_version": "Part 191, 192 and 195 citations linked to a section that have the version in force when "
                            "the case opened; above the profile, which counted cases opened after the section's last "
                            "amendment or since 2017, because an earlier case also takes the 2017 text when the "
-                           "amendment dates show no change between its opening and 2017",
+                           "section's notes list every amendment and none was published between a year before its "
+                           "opening and 2017",
 }
 
 

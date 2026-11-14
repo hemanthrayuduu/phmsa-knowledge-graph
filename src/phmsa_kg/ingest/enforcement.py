@@ -77,7 +77,7 @@ def link_citations(cases: Iterable[Case], sections: Iterable[Section], versions:
     sections = list(sections)
     numbers = {s.number for s in sections if not s.stub}
     paragraphs = {p.iri for s in sections for p in s.paragraphs}
-    amended = {s.number: s.amended for s in sections}
+    amended = {s.number: s.amended if s.amendments_complete else None for s in sections}  # None: the record is partial
     by_section: dict[str, list[SectionVersion]] = {}
     for version in sorted(versions, key=lambda v: v.in_force_from):
         by_section.setdefault(version.section_number, []).append(version)

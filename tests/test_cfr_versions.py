@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from phmsa_kg import config
 from phmsa_kg.cfr.versions import amendment_dates, read_versions, version_in_force
 from phmsa_kg.facts.models import AllegedViolation, Case, Paragraph, Section, SectionVersion
 from phmsa_kg.ids import case_iri, operator_iri, paragraph_iri, section_iri, version_iri, violation_iri
@@ -23,7 +24,8 @@ def test_version_edges():
 
     assert pick(date(2018, 3, 1)) == versions[0].iri and pick(date(2020, 1, 1)) == versions[1].iri
     assert pick(date(2023, 1, 1)) is None  # removed since
-    assert pick(date(2016, 1, 1)) == versions[0].iri  # before the history, unchanged since
+    assert pick(date(2016, 6, 1)) == versions[0].iri  # before the history, unchanged since
+    assert pick(date(2015, 6, 1)) is None  # a rule published five months earlier may not have taken effect yet
     assert pick(date(2014, 1, 1)) is None  # before the history, amended in 2015
     late = [_v(date(2020, 6, 1))]
     assert version_in_force(date(2019, 1, 1), late, []) is None  # the case is older than the section
@@ -83,3 +85,32 @@ def test_real_versions(raw_dir):
     assert [(v.section_number, v.in_force_from) for v in versions["195"] if not v.removed and not v.text] == [
         ("195.591", date(2017, 1, 23))]
     assert next(v for v in versions["195"] if v.section_number == "195.415" and not v.removed).text.endswith("[Reserved]")
+
+
+def test_a_partial_amendment_record_gives_no_version_before_the_history():
+    versions = [_v(date(2016, 12, 19))]
+
+    def section(complete):
+        return Section(iri=section_iri("195.999"), number="195.999", part=195, title="T",
+                       amended=[date(2000, 12, 1)], amendments_complete=complete)
+
+    def version_for(complete):
+        case = Case(iri=case_iri("1"), cpf="1", operator_iri="o", case_type="NOPV", opened=date(2005, 3, 1),
+                    violations=[AllegedViolation(iri=violation_iri("1", "195.999"), case_iri=case_iri("1"),
+                                                 citation="195.999", section_number="195.999", paragraph=None,
+                                                 category_iri=None)])
+        link_citations([case], [section(complete)], versions)
+        return case.violations[0]
+
+    assert version_for(True).version_iri == versions[0].iri  # the notes list every amendment: unchanged since 2000
+    partial = version_for(False)  # "see the List of CFR Sections Affected": later amendments aren't listed
+    assert partial.version_iri is None and partial.wording_may_differ
+
+
+@pytest.mark.data
+def test_sections_whose_notes_point_to_the_list_of_sections_affected():
+    from phmsa_kg.cfr.parse import parse_part
+
+    partial = {s.number for path in (config.ECFR_DIR / "part-192.xml", config.ECFR_DIR / "part-195.xml")
+               for s in parse_part(path) if not s.amendments_complete}
+    assert partial == {"192.3", "192.619", "192.625", "195.1", "195.2", "195.452"}

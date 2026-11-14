@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from phmsa_kg import config
@@ -13,6 +13,7 @@ from phmsa_kg.facts.models import SectionVersion
 from phmsa_kg.ids import version_iri
 
 BASELINE = date(2016, 12, 19)  # the date of every part's oldest version: a section first dated later is newer than that
+EFFECT_LAG = timedelta(days=365)  # amendment notes give publication dates, and a rule can take effect up to a year later
 _MONTHS = {name: number for number, name in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), start=1)}
 _DATE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),\s+(\d{4})")
@@ -62,14 +63,16 @@ def read_versions(part: str, raw_dir: Path = config.RAW_DIR) -> list[SectionVers
 def version_in_force(opened: date, versions: Sequence[SectionVersion], amended: Sequence[date] | None) -> str | None:
     """The IRI of the version in force on `opened`, or None when the wording may differ from every version held.
 
-    A case that predates the eCFR's history still gets the oldest version when its section was not amended since.
-    `amended` None means the amendment record is unknown (the section has no current text), which counts as amended.
+    A case that predates the eCFR's history still gets the oldest version when its section was not amended since, nor
+    in the year before the case opened (a rule published then may not have taken effect yet). `amended` None means the
+    amendment record is unknown or partial (no current text, or a note that points to the List of CFR Sections
+    Affected), which counts as amended.
     """
     for v in versions:
         if v.in_force_from <= opened and (v.in_force_until is None or opened < v.in_force_until):
             return None if v.removed else v.iri
     if (versions and amended is not None and not versions[0].removed
             and opened < versions[0].in_force_from <= BASELINE
-            and not any(opened < day <= versions[0].in_force_from for day in amended)):
+            and not any(opened - EFFECT_LAG < day <= versions[0].in_force_from for day in amended)):
         return versions[0].iri
     return None

@@ -68,6 +68,9 @@ def parse_part(xml_path: Path) -> list[Section]:
                     subpart_title=subpart_title, text=text, refers_to=sorted(section_refs(text, number)),
                     paragraphs=parse_paragraphs(element, number),
                     amended=amendment_dates(source + " " + _plain(element.find("CITA"))),
+                    # "see the List of CFR Sections Affected": the notes list only some of the amendments
+                    amendments_complete=not any("Sections Affected" in "".join(note.itertext())
+                                                for note in element.iter("EDNOTE")),
                 ))
             return
         for child in element:

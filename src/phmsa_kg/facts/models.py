@@ -143,6 +143,7 @@ class Section(BaseModel):
     refers_to: list[str] = []  # section numbers
     paragraphs: list[Paragraph] = []
     amended: list[date] = []  # the dates in its amendment notes, and in the notes of the part or subpart it is in
+    amendments_complete: bool = True  # False when a note sends the reader to the List of CFR Sections Affected
 
 
 class DecadeMileage(BaseModel):

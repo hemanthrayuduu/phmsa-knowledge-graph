@@ -245,12 +245,16 @@ def expected_counts(facts: dict) -> dict[str, int]:
 def check_counts(build_dir: Path, build_id: str, driver) -> Check:
     """Neo4j holds this build, with each label's nodes and each relationship type's links as facts.json gives them."""
     expected = expected_counts(json.loads((Path(build_dir) / "facts.json").read_text()))
-    with driver.session() as session:
-        marker = session.run("MATCH (b:Build {project: $project}) RETURN b.id AS id", project=PROJECT).data()
+    def read(tx) -> tuple[list[dict], dict[str, int]]:
+        marker = tx.run("MATCH (b:Build {project: $project}) RETURN b.id AS id", project=PROJECT).data()
         found = {}
         for name in expected:
             pattern = f"(n:{name})" if name in LABELS else f"()-[n:{name}]->()"
-            found[name] = session.run(f"MATCH {pattern} RETURN count(n) AS c").single()["c"]
+            found[name] = tx.run(f"MATCH {pattern} RETURN count(n) AS c").single()["c"]
+        return marker, found
+
+    with driver.session() as session:  # a read transaction (D41)
+        marker, found = session.execute_read(read)
     held = marker[0]["id"] if marker else None
     problems = [f"Neo4j holds build {held}, not {build_id}"] if held != build_id else []
     problems += [f"{name}: {count} in the build, {found[name]} in Neo4j" for name, count in expected.items()

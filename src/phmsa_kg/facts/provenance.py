@@ -18,7 +18,7 @@ SOURCES: dict[str, tuple[str, ...]] = {
     "phmsa-incidents": ("phmsa-incidents",),
     "phmsa-enforcement": ("phmsa-enforcement",),
     "phmsa-annual-reports": ("phmsa-annual-reports",),
-    "ecfr": ("ecfr",),
+    "ecfr": ("ecfr", "ecfr-versions"),  # today's text, and the dated wordings of each section
     "ids": ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports"),  # operators are named from all three
     "vocabularies": ("phmsa-incidents", "phmsa-enforcement"),  # the causes, and the violation categories
     "derived": ("phmsa-incidents",),  # the significance rules read the incidents
