@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: the full incident network is built, the risk ranking is backtested, and the first graph analytics are done.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules graph (GraphDB, paragraphs, dated versions and provenance) is still to come. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: the full incident network is built, the risk ranking is backtested, and the first graph analytics are done.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates; loading the rules graph into GraphDB waits on a license key. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -50,10 +50,15 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 | Enforcement cases | 5,089 |
 | Alleged violations (rule citations in those cases) | 17,852 |
 | Pipe-mileage records, by installation decade | 50,937 |
-| RDF triples | 839,344 |
-| Neo4j | 85,482 nodes plus a build marker, 128,771 relationships |
+| Pipe-mileage records, by material | 33,214 |
+| Operators (named from their latest filing, other names kept as aliases) | 2,942 |
+| Pipe manufacturers (from a draft lookup awaiting review) | 270 |
+| Rule sections of Parts 191, 192 and 195, with their paragraphs | 419 sections, 3,687 paragraphs |
+| Defined terms, and dated versions of the sections | 169 terms, 1,163 versions |
+| RDF triples, in one named graph per source with PROV-O provenance | 1,157,114 |
+| Neo4j | 118,966 nodes plus a build marker, 163,239 relationships |
 
-PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. The full build took 5 min 20 s and peaked at 1.78 GB of memory on an 8 GB laptop.
+PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. Every build also measures eight join rates (incidents to mileage, citations to sections, paragraphs and rule versions, and others) and fails when one drops more than half a point below its accepted baseline; `build-report.md` explains each rate's difference from the data profile. The full build took 100 s and peaked at 937 MB of memory on an 8 GB laptop.
 
 ### The risk ranking, backtested
 
@@ -184,7 +189,7 @@ Three queries in [queries/browser/](queries/browser/) draw the results as graphs
 
 A first agent is built to draft a cited inspection brief for a state and system, and it is tested with a stand-in client but has not run live yet. Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, including two that read the saved communities and look-alikes, and every tool result gets an evidence ID before the model sees it. Code then checks each unit's header against the saved ranking, that each reason and rule cites evidence, and that the numbers and rule sections in them appear in that evidence. It removes whatever fails (a unit whose header fails goes whole) and logs every call's spend against a cap. The caveats are not checked. The agent works from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
 
-Still to come, as the [roadmap](ROADMAP.md) lists: rule paragraphs, defined terms and dated section versions, GraphDB, provenance, the narrative pilot, mileage by material, the manufacturer table, the MCP server, and a supervisor with specialist agents.
+Still to come, as the [roadmap](ROADMAP.md) lists: GraphDB (once a license key is in place), the narrative pilot, the reviewed manufacturer table, the MCP server, and a supervisor with specialist agents.
 
 ## Run it
 

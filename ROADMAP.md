@@ -50,14 +50,16 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 *Components ② to ⑦ for all the data. Target Nov 9.*
 
 - [x] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums, and the snapshot tag and code commit recorded in each build
-- [ ] CI on small sample fixtures
+- [x] CI on small sample fixtures: two operators' data, built and checked in CI, and `make verify`, which re-derives the answers from the raw files
 - [x] Snapshot `data-2026-11`: Part 191, the earlier wording of changed sections, the final-order sample, and names scrubbed from narratives
 - [x] All incidents (hazardous liquid and gas), all cases and alleged violations, and mileage by installation decade: 8,062 incidents, 5,089 cases and 50,937 mileage records in RDF and Neo4j, and the project's significance rule agrees with PHMSA's flag on every incident
-- [x] CQ4 by installation decade: incidents per 1,000 mile-years, in Cypher and checked against the facts (the material and manufacturer parts wait for the two items below)
-- [ ] Mileage by material
-- [ ] Paragraphs, defined terms with their scope, and dated section versions
-- [ ] GraphDB Free as the rules store, and the link checks as a build gate
-- [ ] Provenance on every fact, operator aliases and the reviewed manufacturer table
+- [x] CQ4 by installation decade: incidents per 1,000 mile-years, in Cypher and checked against the facts (and by material, and by manufacturer as counts and shares)
+- [x] Mileage by material
+- [x] Paragraphs, defined terms with their scope, and dated section versions
+- [x] The link checks as a build gate, with accepted baselines
+- [ ] GraphDB Free as the rules store (the loader is written; it runs once a license key is in `secrets/graphdb.license`)
+- [x] Provenance on every fact (a named graph per source, with PROV-O) and operator aliases
+- [ ] The manufacturer table, reviewed (a draft lookup is in place)
 - [x] Per-mile rates, as-of features, an interpretable risk score and the risk-ranking backtest (test 1, [report](docs/evaluation/test-1-backtest.md))
 - [x] Graph analytics in Neo4j Graph Data Science: communities of companies with similar failure causes (CQ5), look-alike companies and the large-penalty check (CQ6), and the most central rule sections
 - [ ] The 200-narrative pilot (test 2) and the read-all decision
