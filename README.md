@@ -195,6 +195,7 @@ cp .env.example .env                         # then set NEO4J_PASSWORD
 make setup                                   # virtual environment and dependencies, including the agent's
 make up                                      # Neo4j in Docker, with Graph Data Science (downloaded when the container is created)
 make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
+make verify                                  # check the answers against the raw files without the pipeline's code (and Neo4j's counts)
 .venv/bin/phmsa-kg backtest                  # test 1: choose the weights, score the test window, write the report
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
 .venv/bin/phmsa-kg brief --state TX --system hl         # the agent's brief; needs ANTHROPIC_API_KEY
@@ -231,6 +232,7 @@ src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader,
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
 queries/                   SPARQL and Cypher for the competency questions; browser/ has Neo4j Browser queries
 tests/                     unit tests, plus data and Neo4j tests that skip when unavailable
+  fixtures/data/           two operators' rows of every source (Enbridge and Equitrans Midstream), so CI builds and verifies
 docs/
   business-overview.md     the problem and the proposed solution in plain English
   architecture/            architecture document and its figures

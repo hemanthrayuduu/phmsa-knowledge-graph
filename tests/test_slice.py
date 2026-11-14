@@ -43,7 +43,9 @@ def test_build_without_neo4j(raw_dir, tmp_path, monkeypatch):
 @pytest.mark.neo4j
 def test_cq3_same_in_neo4j(raw_dir, tmp_path, neo4j_driver):
     build_slice(build_dir=tmp_path, load_neo4j=True)
-    assert [(r["number"], r["count"]) for r in ask_neo4j_cq3(neo4j_driver)][:1] == [("195.446", 4)]
+    cypher = [(r["number"], r["count"]) for r in ask_neo4j_cq3(neo4j_driver)]
+    sparql = [(r["number"], r["count"]) for r in ask("cq3", latest_graph(tmp_path, names=QUESTION_GRAPHS["cq3"]))]
+    assert cypher == sparql and cypher[0] == ("195.446", 4)  # every row, not just the first
 
 
 @pytest.mark.data

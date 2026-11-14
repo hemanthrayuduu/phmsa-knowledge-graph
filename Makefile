@@ -1,4 +1,4 @@
-.PHONY: setup lock typecheck test test-fast up down build demo-db slice ask
+.PHONY: setup lock typecheck test test-fast up down build verify demo-db slice ask
 
 setup:
 	python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e .
@@ -28,6 +28,9 @@ down:
 
 build:
 	.venv/bin/phmsa-kg build --all
+
+verify:  # check the latest build's answers against the raw files, and Neo4j when it holds that build
+	.venv/bin/phmsa-kg verify
 
 demo-db:  # restore the demo database after the Neo4j tests clear it: the build, the backtest, the saved ranking, communities and look-alikes
 	.venv/bin/phmsa-kg build --all

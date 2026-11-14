@@ -1,9 +1,13 @@
 # CQ1: Which Part 195 sections govern corrosion control, and which sections do they cross-reference?
 PREFIX kg: <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 SELECT ?number ?title ?refers_to WHERE {
   ?section kg:part 195 ; kg:subpart "H" ; kg:sectionNumber ?number ; rdfs:label ?title .
   OPTIONAL { ?section kg:refersTo ?target . ?target kg:sectionNumber ?refers_to }
 }
-ORDER BY ?number ?refers_to
+# Section numbers in numeric order, part then section: 195.5 comes before 195.401. A section that refers to nothing
+# has no ?refers_to, which COALESCE puts first.
+ORDER BY xsd:integer(STRBEFORE(?number, ".")) xsd:integer(STRAFTER(?number, "."))
+         COALESCE(xsd:integer(STRBEFORE(?refers_to, ".")), 0) COALESCE(xsd:integer(STRAFTER(?refers_to, ".")), 0)

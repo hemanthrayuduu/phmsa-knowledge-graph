@@ -1,0 +1,130 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DIV5 N="192" TYPE="PART" VOLUME="3" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192&amp;quot;}">
+<HEAD>PART 192 - TRANSPORTATION OF NATURAL AND OTHER GAS BY PIPELINE: MINIMUM FEDERAL SAFETY STANDARDS
+</HEAD>
+<AUTH>
+<HED>Authority:</HED><PSPACE>49 U.S.C. 5103, 60102, 60104, 60108, 60109, 60110, 60113, 60116, 60118, 60137, 60141; and 49 CFR 1.97.
+</PSPACE></AUTH>
+<SOURCE>
+<HED>Source:</HED><PSPACE>35 FR 13257, Aug. 19, 1970, unless otherwise noted.
+</PSPACE></SOURCE>
+<EDNOTE>
+<HED>Editorial Note:</HED><PSPACE>Nomenclature changes to part 192 appear at 71 FR 33406, June 9, 2006.</PSPACE></EDNOTE>
+<DIV6 N="A" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-A&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart A&amp;quot;}">
+<HEAD>Subpart A - General</HEAD>
+</DIV6>
+<DIV6 N="B" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-B&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart B&amp;quot;}">
+<HEAD>Subpart B - Materials</HEAD>
+</DIV6>
+<DIV6 N="C" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-C&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart C&amp;quot;}">
+<HEAD>Subpart C - Pipe Design</HEAD>
+</DIV6>
+<DIV6 N="D" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-D&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart D&amp;quot;}">
+<HEAD>Subpart D - Design of Pipeline Components</HEAD>
+</DIV6>
+<DIV6 N="E" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-E&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart E&amp;quot;}">
+<HEAD>Subpart E - Welding of Steel in Pipelines</HEAD>
+</DIV6>
+<DIV6 N="F" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-F&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart F&amp;quot;}">
+<HEAD>Subpart F - Joining of Materials Other Than by Welding</HEAD>
+</DIV6>
+<DIV6 N="G" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-G&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart G&amp;quot;}">
+<HEAD>Subpart G - General Construction Requirements for Transmission Lines and Mains</HEAD>
+</DIV6>
+<DIV6 N="H" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-H&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart H&amp;quot;}">
+<HEAD>Subpart H - Customer Meters, Service Regulators, and Service Lines</HEAD>
+</DIV6>
+<DIV6 N="I" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-I&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart I&amp;quot;}">
+<HEAD>Subpart I - Requirements for Corrosion Control</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-4, 36 FR 12302, June 30, 1971, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="J" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-J&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart J&amp;quot;}">
+<HEAD>Subpart J - Test Requirements</HEAD>
+</DIV6>
+<DIV6 N="K" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-K&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart K&amp;quot;}">
+<HEAD>Subpart K - Uprating</HEAD>
+</DIV6>
+<DIV6 N="L" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-L&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart L&amp;quot;}">
+<HEAD>Subpart L - Operations</HEAD>
+<DIV8 N="192.631" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.631&quot;,&quot;citation&quot;:&quot;49 CFR 192.631&quot;}">
+<HEAD>§ 192.631 Control room management.</HEAD>
+<P>(a) <I>General.</I> (1) This section applies to each operator of a pipeline facility with a controller working in a control room who monitors and controls all or part of a pipeline facility through a SCADA system. Each operator must have and follow written control room management procedures that implement the requirements of this section, except that for each control room where an operator's activities are limited to either or both of:</P>
+<P>(i) Distribution with less than 250,000 services, or</P>
+<P>(ii) Transmission without a compressor station, the operator must have and follow written procedures that implement only paragraphs (d) (regarding fatigue), (i) (regarding compliance validation), and (j) (regarding compliance and deviations) of this section.</P>
+<P>(2) The procedures required by this section must be integrated, as appropriate, with operating and emergency procedures required by §§ 192.605 and 192.615. An operator must develop the procedures no later than August 1, 2011, and must implement the procedures according to the following schedule. The procedures required by paragraphs (b), (c)(5), (d)(2) and (d)(3), (f) and (g) of this section must be implemented no later than October 1, 2011. The procedures required by paragraphs (c)(1) through (4), (d)(1), (d)(4), and (e) must be implemented no later than August 1, 2012. The training procedures required by paragraph (h) must be implemented no later than August 1, 2012, except that any training required by another paragraph of this section must be implemented no later than the deadline for that paragraph.</P>
+<P>(b) <I>Roles and responsibilities.</I> Each operator must define the roles and responsibilities of a controller during normal, abnormal, and emergency operating conditions. To provide for a controller's prompt and appropriate response to operating conditions, an operator must define each of the following:</P>
+<P>(1) A controller's authority and responsibility to make decisions and take actions during normal operations;</P>
+<P>(2) A controller's role when an abnormal operating condition is detected, even if the controller is not the first to detect the condition, including the controller's responsibility to take specific actions and to communicate with others;</P>
+<P>(3) A controller's role during an emergency, even if the controller is not the first to detect the emergency, including the controller's responsibility to take specific actions and to communicate with others;</P>
+<P>(4) A method of recording controller shift-changes and any hand-over of responsibility between controllers; and</P>
+<P>(5) The roles, responsibilities and qualifications of others with the authority to direct or supersede the specific technical actions of a controller.</P>
+<P>(c) <I>Provide adequate information.</I> Each operator must provide its controllers with the information, tools, processes and procedures necessary for the controllers to carry out the roles and responsibilities the operator has defined by performing each of the following:</P>
+<P>(1) Implement sections 1, 4, 8, 9, 11.1, and 11.3 of API RP 1165 (incorporated by reference, see § 192.7) whenever a SCADA system is added, expanded or replaced, unless the operator demonstrates that certain provisions of sections 1, 4, 8, 9, 11.1, and 11.3 of API RP 1165 are not practical for the SCADA system used;</P>
+<P>(2) Conduct a point-to-point verification between SCADA displays and related field equipment when field equipment is added or moved and when other changes that affect pipeline safety are made to field equipment or SCADA displays;</P>
+<P>(3) Test and verify an internal communication plan to provide adequate means for manual operation of the pipeline safely, at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Test any backup SCADA systems at least once each calendar year, but at intervals not to exceed 15 months; and</P>
+<P>(5) Establish and implement procedures for when a different controller assumes responsibility, including the content of information to be exchanged.</P>
+<P>(d) <I>Fatigue mitigation.</I> Each operator must implement the following methods to reduce the risk associated with controller fatigue that could inhibit a controller's ability to carry out the roles and responsibilities the operator has defined:</P>
+<P>(1) Establish shift lengths and schedule rotations that provide controllers off-duty time sufficient to achieve eight hours of continuous sleep;</P>
+<P>(2) Educate controllers and supervisors in fatigue mitigation strategies and how off-duty activities contribute to fatigue;</P>
+<P>(3) Train controllers and supervisors to recognize the effects of fatigue; and</P>
+<P>(4) Establish a maximum limit on controller hours-of-service, which may provide for an emergency deviation from the maximum limit if necessary for the safe operation of a pipeline facility.</P>
+<P>(e) <I>Alarm management.</I> Each operator using a SCADA system must have a written alarm management plan to provide for effective controller response to alarms. An operator's plan must include provisions to:</P>
+<P>(1) Review SCADA safety-related alarm operations using a process that ensures alarms are accurate and support safe pipeline operations;</P>
+<P>(2) Identify at least once each calendar month points affecting safety that have been taken off scan in the SCADA host, have had alarms inhibited, generated false alarms, or that have had forced or manual values for periods of time exceeding that required for associated maintenance or operating activities;</P>
+<P>(3) Verify the correct safety-related alarm set-point values and alarm descriptions at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Review the alarm management plan required by this paragraph at least once each calendar year, but at intervals not exceeding 15 months, to determine the effectiveness of the plan;</P>
+<P>(5) Monitor the content and volume of general activity being directed to and required of each controller at least once each calendar year, but at intervals not to exceed 15 months, that will assure controllers have sufficient time to analyze and react to incoming alarms; and</P>
+<P>(6) Address deficiencies identified through the implementation of paragraphs (e)(1) through (e)(5) of this section.</P>
+<P>(f) <I>Change management.</I> Each operator must assure that changes that could affect control room operations are coordinated with the control room personnel by performing each of the following:</P>
+<P>(1) Establish communications between control room representatives, operator's management, and associated field personnel when planning and implementing physical changes to pipeline equipment or configuration;</P>
+<P>(2) Require its field personnel to contact the control room when emergency conditions exist and when making field changes that affect control room operations; and</P>
+<P>(3) Seek control room or control room management participation in planning prior to implementation of significant pipeline hydraulic or configuration changes.</P>
+<P>(g) <I>Operating experience.</I> Each operator must assure that lessons learned from its operating experience are incorporated, as appropriate, into its control room management procedures by performing each of the following:</P>
+<P>(1) Review incidents that must be reported pursuant to 49 CFR part 191 to determine if control room actions contributed to the event and, if so, correct, where necessary, deficiencies related to:</P>
+<P>(i) Controller fatigue;</P>
+<P>(ii) Field equipment;</P>
+<P>(iii) The operation of any relief device;</P>
+<P>(iv) Procedures;</P>
+<P>(v) SCADA system configuration; and</P>
+<P>(vi) SCADA system performance.</P>
+<P>(2) Include lessons learned from the operator's experience in the training program required by this section.</P>
+<P>(h) <I>Training.</I> Each operator must establish a controller training program and review the training program content to identify potential improvements at least once each calendar year, but at intervals not to exceed 15 months. An operator's program must provide for training each controller to carry out the roles and responsibilities defined by the operator. In addition, the training program must include the following elements:</P>
+<P>(1) Responding to abnormal operating conditions likely to occur simultaneously or in sequence;</P>
+<P>(2) Use of a computerized simulator or non-computerized (tabletop) method for training controllers to recognize abnormal operating conditions;</P>
+<P>(3) Training controllers on their responsibilities for communication under the operator's emergency response procedures;</P>
+<P>(4) Training that will provide a controller a working knowledge of the pipeline system, especially during the development of abnormal operating conditions;</P>
+<P>(5) For pipeline operating setups that are periodically, but infrequently used, providing an opportunity for controllers to review relevant procedures in advance of their application; and</P>
+<P>(6) Control room team training and exercises that include both controllers and other individuals, defined by the operator, who would reasonably be expected to operationally collaborate with controllers (control room personnel) during normal, abnormal or emergency situations. Operators must comply with the team training requirements under this paragraph by no later than January 23, 2018.</P>
+<P>(i) <I>Compliance validation.</I> Upon request, operators must submit their procedures to PHMSA or, in the case of an intrastate pipeline facility regulated by a State, to the appropriate State agency.</P>
+<P>(j) <I>Compliance and deviations.</I> An operator must maintain for review during inspection:</P>
+<P>(1) Records that demonstrate compliance with the requirements of this section; and</P>
+<P>(2) Documentation to demonstrate that any deviation from the procedures required by this section was necessary for the safe operation of a pipeline facility.</P>
+<CITA TYPE="N">[Amdt. 192-112, 74 FR 63327, Dec. 3, 2009, as amended at 75 FR 5537, Feb. 3, 2010; 76 FR 35135, June 16, 2011; Amdt. 192-123, 82 FR 7997, Jan. 23, 2017]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="M" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-M&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart M&amp;quot;}">
+<HEAD>Subpart M - Maintenance</HEAD>
+</DIV6>
+<DIV6 N="N" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-N&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart N&amp;quot;}">
+<HEAD>Subpart N - Qualification of Pipeline Personnel</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-86, 64 FR 46865, Aug. 27, 1999, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="O" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-O&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart O&amp;quot;}">
+<HEAD>Subpart O - Gas Transmission Pipeline Integrity Management</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>68 FR 69817, Dec. 15, 2003, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="P" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-P&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart P&amp;quot;}">
+<HEAD>Subpart P - Gas Distribution Pipeline Integrity Management (IM)</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>74 FR 63934, Dec. 4, 2009, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6></DIV5>

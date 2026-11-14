@@ -1,0 +1,85 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DIV5 N="192" TYPE="PART" VOLUME="3" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192&amp;quot;}">
+<HEAD>PART 192 - TRANSPORTATION OF NATURAL AND OTHER GAS BY PIPELINE: MINIMUM FEDERAL SAFETY STANDARDS
+</HEAD>
+<AUTH>
+<HED>Authority:</HED><PSPACE>49 U.S.C. 5103, 60102, 60104, 60108, 60109, 60110, 60113, 60116, 60118, 60137, and 60141; and 49 CFR 1.97.
+</PSPACE></AUTH>
+<SOURCE>
+<HED>Source:</HED><PSPACE>35 FR 13257, Aug. 19, 1970, unless otherwise noted.
+</PSPACE></SOURCE>
+<EDNOTE>
+<HED>Editorial Note:</HED><PSPACE>Nomenclature changes to part 192 appear at 71 FR 33406, June 9, 2006.</PSPACE></EDNOTE>
+<DIV6 N="A" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-A&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart A&amp;quot;}">
+<HEAD>Subpart A - General</HEAD>
+<DIV8 N="192.12" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.12&quot;,&quot;citation&quot;:&quot;49 CFR 192.12&quot;}">
+<HEAD>§ 192.12 Underground natural gas storage facilities.</HEAD>
+<P>Underground natural gas storage facilities must meet the following requirements:</P>
+<P>(a) Each underground natural gas storage facility that uses a solution-mined salt cavern reservoir for gas storage constructed after July 18, 2017 must meet all requirements and recommendations of API RP 1170 (incorporated by reference, see § 192.7).</P>
+<P>(b) Each underground natural gas storage facility that uses a solution-mined salt cavern reservoir for storage including those constructed not later than July 18, 2017 must meet the operations, maintenance, integrity demonstration and verification, monitoring, threat and hazard identification, assessment, remediation, site security, emergency response and preparedness, and recordkeeping requirements and recommendations of API RP 1170, sections 9, 10, and 11 (incorporated by reference, see § 192.7) by January 18, 2018.</P>
+<P>(c) Each underground natural gas storage facility that uses a depleted hydrocarbon reservoir or an aquifer reservoir for storage constructed after July 18, 2017 must meet all requirements and recommendations of API RP 1171 (incorporated by reference, see § 192.7).</P>
+<P>(d) Each underground natural gas storage facility that uses a depleted hydrocarbon reservoir or an aquifer reservoir for gas storage, including those constructed not later than July 18, 2017 must meet the operations, maintenance, integrity demonstration and verification, monitoring, threat and hazard identification, assessment, remediation, site security, emergency response and preparedness, and recordkeeping requirements and recommendations of API RP 1171, sections 8, 9, 10, and 11 (incorporated by reference, see § 192.7) by January 18, 2018.</P>
+<P>(e) Operators of underground gas storage facilities must establish and follow written procedures for operations, maintenance, and emergencies implementing the requirements of API RP 1170 and API RP 1171, as required under this section, including the effective dates as applicable, and incorporate such procedures into their written procedures for operations, maintenance, and emergencies established pursuant to § 192.605.</P>
+<P>(f) With respect to the incorporation by reference of API RP 1170 and API RP 1171 in this section, the non-mandatory provisions (<I>i.e.,</I> provisions containing the word “should” or other non-mandatory language) are adopted as mandatory provisions under the authority of the pipeline safety laws except when the operator includes or references written technical justifications in its program or procedural manual, described in paragraph (a)(5) of this section, as to why compliance with a provision of the recommended practice is not practicable and not necessary for safety with respect to specified underground storage facilities or equipment. The justifications for any deviation from any provision of API RP 1170 and API RP 1171 must be technically reviewed and documented by a subject matter expert to ensure there will be no adverse impact on design, construction, operations, maintenance, integrity, emergency preparedness and response, and overall safety and must be dated and approved by a senior executive officer, vice president, or higher office with responsibility of the underground natural gas storage facility. An operator must discontinue use of any variance where PHMSA determines and provides notice that the variance adversely impacts design, construction, operations, maintenance, integrity, emergency preparedness and response, or overall safety.</P>
+<CITA TYPE="N">[Amdt. 192-122, 81 FR 91873, Dec. 19, 2016]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="B" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-B&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart B&amp;quot;}">
+<HEAD>Subpart B - Materials</HEAD>
+</DIV6>
+<DIV6 N="C" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-C&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart C&amp;quot;}">
+<HEAD>Subpart C - Pipe Design</HEAD>
+</DIV6>
+<DIV6 N="D" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-D&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart D&amp;quot;}">
+<HEAD>Subpart D - Design of Pipeline Components</HEAD>
+</DIV6>
+<DIV6 N="E" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-E&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart E&amp;quot;}">
+<HEAD>Subpart E - Welding of Steel in Pipelines</HEAD>
+</DIV6>
+<DIV6 N="F" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-F&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart F&amp;quot;}">
+<HEAD>Subpart F - Joining of Materials Other Than by Welding</HEAD>
+</DIV6>
+<DIV6 N="G" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-G&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart G&amp;quot;}">
+<HEAD>Subpart G - General Construction Requirements for Transmission Lines and Mains</HEAD>
+</DIV6>
+<DIV6 N="H" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-H&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart H&amp;quot;}">
+<HEAD>Subpart H - Customer Meters, Service Regulators, and Service Lines</HEAD>
+</DIV6>
+<DIV6 N="I" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-I&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart I&amp;quot;}">
+<HEAD>Subpart I - Requirements for Corrosion Control</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-4, 36 FR 12302, June 30, 1971, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="J" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-J&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart J&amp;quot;}">
+<HEAD>Subpart J - Test Requirements</HEAD>
+</DIV6>
+<DIV6 N="K" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-K&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart K&amp;quot;}">
+<HEAD>Subpart K - Uprating</HEAD>
+</DIV6>
+<DIV6 N="L" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-L&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart L&amp;quot;}">
+<HEAD>Subpart L - Operations</HEAD>
+</DIV6>
+<DIV6 N="M" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-M&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart M&amp;quot;}">
+<HEAD>Subpart M - Maintenance</HEAD>
+</DIV6>
+<DIV6 N="N" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-N&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart N&amp;quot;}">
+<HEAD>Subpart N - Qualification of Pipeline Personnel</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-86, 64 FR 46865, Aug. 27, 1999, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="O" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-O&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart O&amp;quot;}">
+<HEAD>Subpart O - Gas Transmission Pipeline Integrity Management</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>68 FR 69817, Dec. 15, 2003, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="P" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-P&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart P&amp;quot;}">
+<HEAD>Subpart P - Gas Distribution Pipeline Integrity Management (IM)</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>74 FR 63934, Dec. 4, 2009, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6></DIV5>

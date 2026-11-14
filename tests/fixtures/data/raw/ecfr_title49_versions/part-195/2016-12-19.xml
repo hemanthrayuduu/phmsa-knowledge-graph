@@ -1,0 +1,757 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DIV5 N="195" TYPE="PART" VOLUME="3" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195&amp;quot;}">
+<HEAD>PART 195 - TRANSPORTATION OF HAZARDOUS LIQUIDS BY PIPELINE
+</HEAD>
+<AUTH>
+<HED>Authority:</HED><PSPACE>49 U.S.C. 5103, 60102, 60104, 60108, 60109, 60116, 60118, 60132, 60137, and 49 CFR 1.97.
+</PSPACE></AUTH>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-22, 46 FR 38360, July 27, 1981, unless otherwise noted.
+</PSPACE></SOURCE>
+<EDNOTE>
+<HED>Editorial Note:</HED><PSPACE>Nomenclature changes to part 195 appear at 71 FR 33409, June 9, 2006.</PSPACE></EDNOTE>
+<DIV6 N="A" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-A&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart A&amp;quot;}">
+<HEAD>Subpart A - General</HEAD>
+</DIV6>
+<DIV6 N="B" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-B&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart B&amp;quot;}">
+<HEAD>Subpart B - Annual, Accident, and Safety-Related Condition Reporting</HEAD>
+<DIV8 N="195.49" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.49&quot;,&quot;citation&quot;:&quot;49 CFR 195.49&quot;}">
+<HEAD>§ 195.49 Annual report.</HEAD>
+<P>Each operator must annually complete and submit DOT Form PHMSA F 7000-1.1 for each type of hazardous liquid pipeline facility operated at the end of the previous year. An operator must submit the annual report by June 15 each year, except that for the 2010 reporting year the report must be submitted by August 15, 2011. A separate report is required for crude oil, HVL (including anhydrous ammonia), petroleum products, carbon dioxide pipelines, and fuel grade ethanol pipelines. For each state a pipeline traverses, an operator must separately complete those sections on the form requiring information to be reported for each state.</P>
+<CITA TYPE="N">[75 FR 72907, Nov. 26, 2010]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.52" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.52&quot;,&quot;citation&quot;:&quot;49 CFR 195.52&quot;}">
+<HEAD>§ 195.52 Immediate notice of certain accidents.</HEAD>
+<P>(a) Notice requirements. At the earliest practicable moment following discovery of a release of the hazardous liquid or carbon dioxide transported resulting in an event described in § 195.50, the operator of the system must give notice, in accordance with paragraph (b) of this section, of any failure that:</P>
+<P>(1) Caused a death or a personal injury requiring hospitalization;</P>
+<P>(2) Resulted in either a fire or explosion not intentionally set by the operator;</P>
+<P>(3) Caused estimated property damage, including cost of cleanup and recovery, value of lost product, and damage to the property of the operator or others, or both, exceeding $50,000;</P>
+<P>(4) Resulted in pollution of any stream, river, lake, reservoir, or other similar body of water that violated applicable water quality standards, caused a discoloration of the surface of the water or adjoining shoreline, or deposited a sludge or emulsion beneath the surface of the water or upon adjoining shorelines; or</P>
+<P>(5) In the judgment of the operator was significant even though it did not meet the criteria of any other paragraph of this section.</P>
+<P>(b) Information required. Each notice required by paragraph (a) of this section must be made to the National Response Center either by telephone to 800-424-8802 (in Washington, DC, 202-267-2675) or electronically at <I>http://www.nrc.uscg.mil</I> and must include the following information:</P>
+<P>(1) Name, address and identification number of the operator.</P>
+<P>(2) Name and telephone number of the reporter.</P>
+<P>(3) The location of the failure.</P>
+<P>(4) The time of the failure.</P>
+<P>(5) The fatalities and personal injuries, if any.</P>
+<P>(6) Initial estimate of amount of product released in accordance with paragraph (c) of this section.</P>
+<P>(7) All other significant facts known by the operator that are relevant to the cause of the failure or extent of the damages.</P>
+<P>(c) Calculation. A pipeline operator must have a written procedure to calculate and provide a reasonable initial estimate of the amount of released product.</P>
+<P>(d) New information. An operator must provide an additional telephonic report to the NRC if significant new information becomes available during the emergency response phase of a reported event at the earliest practicable moment after such additional information becomes known.</P>
+<CITA TYPE="N">[75 FR 72907, Nov. 26, 2010]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.54" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.54&quot;,&quot;citation&quot;:&quot;49 CFR 195.54&quot;}">
+<HEAD>§ 195.54 Accident reports.</HEAD>
+<P>(a) Each operator that experiences an accident that is required to be reported under § 195.50 must, as soon as practicable, but not later than 30 days after discovery of the accident, file an accident report on DOT Form 7000-1.</P>
+<P>(b) Whenever an operator receives any changes in the information reported or additions to the original report on DOT Form 7000-1, it shall file a supplemental report within 30 days.</P>
+<CITA TYPE="N">[Amdt. 195-39, 53 FR 24950, July 1, 1988, as amended by Amdt. 195-95, 75 FR 72907, Nov. 26, 2010]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="C" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-C&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart C&amp;quot;}">
+<HEAD>Subpart C - Design Requirements</HEAD>
+<DIV8 N="195.116" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.116&quot;,&quot;citation&quot;:&quot;49 CFR 195.116&quot;}">
+<HEAD>§ 195.116 Valves.</HEAD>
+<P>Each valve installed in a pipeline system must comply with the following:</P>
+<P>(a) The valve must be of a sound engineering design.</P>
+<P>(b) Materials subject to the internal pressure of the pipeline system, including welded and flanged ends, must be compatible with the pipe or fittings to which the valve is attached.</P>
+<P>(c) Each part of the valve that will be in contact with the carbon dioxide or hazardous liquid stream must be made of materials that are compatible with carbon dioxide or each hazardous liquid that it is anticipated will flow through the pipeline system.</P>
+<P>(d) Each valve must be both hydrostatically shell tested and hydrostatically seat tested without leakage to at least the requirements set forth in Section 11 of ANSI/API Spec 6D (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(e) Each valve other than a check valve must be equipped with a means for clearly indicating the position of the valve (open, closed, etc.).</P>
+<P>(f) Each valve must be marked on the body or the nameplate, with at least the following:</P>
+<P>(1) Manufacturer's name or trademark.</P>
+<P>(2) Class designation or the maximum working pressure to which the valve may be subjected.</P>
+<P>(3) Body material designation (the end connection material, if more than one type is used).</P>
+<P>(4) Nominal valve size.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-45, 56 FR 26926, June 12, 1991; Amdt. 195-86, 71 FR 33410, June 9, 2006; Amdt. 195-94, 75 FR 48606, Aug. 11, 2010; Amdt. 195-99, 80 FR 186, Jan. 5, 2015]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="D" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-D&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart D&amp;quot;}">
+<HEAD>Subpart D - Construction</HEAD>
+<DIV8 N="195.202" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.202&quot;,&quot;citation&quot;:&quot;49 CFR 195.202&quot;}">
+<HEAD>§ 195.202 Compliance with specifications or standards.</HEAD>
+<P>Each pipeline system must be constructed in accordance with comprehensive written specifications or standards that are consistent with the requirements of this part.</P>
+</DIV8>
+
+<DIV8 N="195.204" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.204&quot;,&quot;citation&quot;:&quot;49 CFR 195.204&quot;}">
+<HEAD>§ 195.204 Inspection—general.</HEAD>
+<P>Inspection must be provided to ensure that the installation of pipe or pipeline systems is in accordance with the requirements of this subpart. Any operator personnel used to perform the inspection must be trained and qualified in the phase of construction to be inspected. An operator must not use operator personnel to perform a required inspection if the operator personnel performed the construction task requiring inspection. Nothing in this section prohibits the operator from inspecting construction tasks with operator personnel who are involved in other construction tasks.</P>
+<CITA TYPE="N">[Amdt. 195-100, 80 FR 12780, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.222" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.222&quot;,&quot;citation&quot;:&quot;49 CFR 195.222&quot;}">
+<HEAD>§ 195.222 Welders and welding operators: Qualification of welders and welding operators.</HEAD>
+<P>(a) Each welder or welding operator must be qualified in accordance with section 6, section 12 or Appendix A of API Std 1104 (incorporated by reference, <I>see</I> § 195.3), or section IX of ASME Boiler and Pressure Vessel Code (BPVC), (incorporated by reference, <I>see</I> § 195.3), except that a welder or welding operator qualified under an earlier edition than an edition listed in § 195.3, may weld but may not re-qualify under that earlier edition.</P>
+<P>(b) No welder or welding operator may weld with a welding process unless, within the preceding 6 calendar months, the welder or welding operator has -</P>
+<P>(1) Engaged in welding with that process; and</P>
+<P>(2) Had one weld tested and found acceptable under section 9 or Appendix A of API Std 1104 (incorporated by reference, <I>see</I> § 195.3).</P>
+<CITA TYPE="N">[Amdt. 195-81, 69 FR 54593, Sept. 9, 2004, as amended by Amdt. 195-86, 71 FR 33409, June 9, 2006; Amdt. 195-99, 80 FR 186, Jan. 5, 2015; Amdt. 195-100, 80 FR 12780, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="E" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-E&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart E&amp;quot;}">
+<HEAD>Subpart E - Pressure Testing</HEAD>
+<DIV8 N="195.310" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.310&quot;,&quot;citation&quot;:&quot;49 CFR 195.310&quot;}">
+<HEAD>§ 195.310 Records.</HEAD>
+<P>(a) A record must be made of each pressure test required by this subpart, and the record of the latest test must be retained as long as the facility tested is in use.</P>
+<P>(b) The record required by paragraph (a) of this section must include:</P>
+<P>(1) The pressure recording charts;</P>
+<P>(2) Test instrument calibration data;</P>
+<P>(3) The name of the operator, the name of the person responsible for making the test, and the name of the test company used, if any;</P>
+<P>(4) The date and time of the test;</P>
+<P>(5) The minimum test pressure;</P>
+<P>(6) The test medium;</P>
+<P>(7) A description of the facility tested and the test apparatus;</P>
+<P>(8) An explanation of any pressure discontinuities, including test failures, that appear on the pressure recording charts;</P>
+<P>(9) Where elevation differences in the section under test exceed 100 feet (30 meters), a profile of the pipeline that shows the elevation and test sites over the entire length of the test section; and</P>
+<P>(10) Temperature of the test medium or pipe during the test period.</P>
+<CITA TYPE="N">[Amdt. 195-34, 50 FR 34474, Aug. 26, 1985, as amended by Amdt. 195-51, 59 FR 29385, June 7, 1994; Amdt. 195-63, 63 FR 37506, July 13, 1998; Amdt. 195-78, 68 FR 53528, Sept. 11, 2003]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="F" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-F&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F&amp;quot;}">
+<HEAD>Subpart F - Operation and Maintenance</HEAD>
+<DIV8 N="195.401" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.401&quot;,&quot;citation&quot;:&quot;49 CFR 195.401&quot;}">
+<HEAD>§ 195.401 General requirements.</HEAD>
+<P>(a) No operator may operate or maintain its pipeline systems at a level of safety lower than that required by this subpart and the procedures it is required to establish under § 195.402(a) of this subpart.</P>
+<P>(b) An operator must make repairs on its pipeline system according to the following requirements:</P>
+<P>(1) <I>Non Integrity management repairs.</I> Whenever an operator discovers any condition that could adversely affect the safe operation of its pipeline system, it must correct the condition within a reasonable time. However, if the condition is of such a nature that it presents an immediate hazard to persons or property, the operator may not operate the affected part of the system until it has corrected the unsafe condition.</P>
+<P>(2) <I>Integrity management repairs.</I> When an operator discovers a condition on a pipeline covered under § 195.452, the operator must correct the condition as prescribed in § 195.452(h).</P>
+<P>(c) Except as provided in § 195.5, no operator may operate any part of any of the following pipelines unless it was designed and constructed as required by this part:</P>
+<P>(1) An interstate pipeline, other than a low-stress pipeline, on which construction was begun after March 31, 1970, that transports hazardous liquid.</P>
+<P>(2) An interstate offshore gathering line, other than a low-stress pipeline, on which construction was begun after July 31, 1977, that transports hazardous liquid.</P>
+<P>(3) An intrastate pipeline, other than a low-stress pipeline, on which construction was begun after October 20, 1985, that transports hazardous liquid.</P>
+<P>(4) A pipeline on which construction was begun after July 11, 1991, that transports carbon dioxide.</P>
+<P>(5) A low-stress pipeline on which construction was begun after August 10, 1994.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-33, 50 FR 15899, Apr. 23, 1985; Amdt. 195-33A, 50 FR 39008, Sept. 26, 1985; Amdt. 195-36, 51 FR 15008, Apr. 22, 1986; Amdt. 195-45, 56 FR 26926, June 12, 1991; Amdt. 195-53, 59 FR 35471, July 12, 1994; Amdt. 195-94, 75 FR 48607, Aug. 11, 2010]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.402" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.402&quot;,&quot;citation&quot;:&quot;49 CFR 195.402&quot;}">
+<HEAD>§ 195.402 Procedural manual for operations, maintenance, and emergencies.</HEAD>
+<P>(a) <I>General.</I> Each operator shall prepare and follow for each pipeline system a manual of written procedures for conducting normal operations and maintenance activities and handling abnormal operations and emergencies. This manual shall be reviewed at intervals not exceeding 15 months, but at least once each calendar year, and appropriate changes made as necessary to insure that the manual is effective. This manual shall be prepared before initial operations of a pipeline system commence, and appropriate parts shall be kept at locations where operations and maintenance activities are conducted.</P>
+<P>(b) The Associate Administrator or the State Agency that has submitted a current certification under the pipeline safety laws (49 U.S.C. 60101 <I>et seq.</I>) with respect to the pipeline facility governed by an operator's plans and procedures may, after notice and opportunity for hearing as provided in 49 CFR 190.206 or the relevant State procedures, require the operator to amend its plans and procedures as necessary to provide a reasonable level of safety.</P>
+<P>(c) <I>Maintenance and normal operations.</I> The manual required by paragraph (a) of this section must include procedures for the following to provide safety during maintenance and normal operations:</P>
+<P>(1) Making construction records, maps, and operating history available as necessary for safe operation and maintenance.</P>
+<P>(2) Gathering of data needed for reporting accidents under subpart B of this part in a timely and effective manner.</P>
+<P>(3) Operating, maintaining, and repairing the pipeline system in accordance with each of the requirements of this subpart and subpart H of this part.</P>
+<P>(4) Determining which pipeline facilities are located in areas that would require an immediate response by the operator to prevent hazards to the public if the facilities failed or malfunctioned.</P>
+<P>(5) Analyzing pipeline accidents to determine their causes.</P>
+<P>(6) Minimizing the potential for hazards identified under paragraph (c)(4) of this section and the possibility of recurrence of accidents analyzed under paragraph (c)(5) of this section.</P>
+<P>(7) Starting up and shutting down any part of the pipeline system in a manner designed to assure operation within the limits prescribed by § 195.406, consider the hazardous liquid or carbon dioxide in transportation, variations in altitude along the pipeline, and pressure monitoring and control devices.</P>
+<P>(8) In the case of a pipeline that is not equipped to fail safe, monitoring from an attended location pipeline pressure during startup until steady state pressure and flow conditions are reached and during shut-in to assure operation within limits prescribed by § 195.406.</P>
+<P>(9) In the case of facilities not equipped to fail safe that are identified under paragraph 195.402(c)(4) or that control receipt and delivery of the hazardous liquid or carbon dioxide, detecting abnormal operating conditions by monitoring pressure, temperature, flow or other appropriate operational data and transmitting this data to an attended location.</P>
+<P>(10) Abandoning pipeline facilities, including safe disconnection from an operating pipeline system, purging of combustibles, and sealing abandoned facilities left in place to minimize safety and environmental hazards. For each abandoned offshore pipeline facility or each abandoned onshore pipeline facility that crosses over, under or through commercially navigable waterways the last operator of that facility must file a report upon abandonment of that facility in accordance with § 195.59 of this part.</P>
+<P>(11) Minimizing the likelihood of accidental ignition of vapors in areas near facilities identified under paragraph (c)(4) of this section where the potential exists for the presence of flammable liquids or gases.</P>
+<P>(12) Establishing and maintaining liaison with fire, police, and other appropriate public officials to learn the responsibility and resources of each government organization that may respond to a hazardous liquid or carbon dioxide pipeline emergency and acquaint the officials with the operator's ability in responding to a hazardous liquid or carbon dioxide pipeline emergency and means of communication.</P>
+<P>(13) Periodically reviewing the work done by operator personnel to determine the effectiveness of the procedures used in normal operation and maintenance and taking corrective action where deficiencies are found.</P>
+<P>(14) Taking adequate precautions in excavated trenches to protect personnel from the hazards of unsafe accumulations of vapor or gas, and making available when needed at the excavation, emergency rescue equipment, including a breathing apparatus and, a rescue harness and line.</P>
+<P>(15) Implementing the applicable control room management procedures required by § 195.446.</P>
+<P>(d) <I>Abnormal operation.</I> The manual required by paragraph (a) of this section must include procedures for the following to provide safety when operating design limits have been exceeded:</P>
+<P>(1) Responding to, investigating, and correcting the cause of:</P>
+<P>(i) Unintended closure of valves or shutdowns;</P>
+<P>(ii) Increase or decrease in pressure or flow rate outside normal operating limits;</P>
+<P>(iii) Loss of communications;</P>
+<P>(iv) Operation of any safety device;</P>
+<P>(v) Any other malfunction of a component, deviation from normal operation, or personnel error which could cause a hazard to persons or property.</P>
+<P>(2) Checking variations from normal operation after abnormal operation has ended at sufficient critical locations in the system to determine continued integrity and safe operation.</P>
+<P>(3) Correcting variations from normal operation of pressure and flow equipment and controls.</P>
+<P>(4) Notifying responsible operator personnel when notice of an abnormal operation is received.</P>
+<P>(5) Periodically reviewing the response of operator personnel to determine the effectiveness of the procedures controlling abnormal operation and taking corrective action where deficiencies are found.</P>
+<P>(e) <I>Emergencies.</I> The manual required by paragraph (a) of this section must include procedures for the following to provide safety when an emergency condition occurs:</P>
+<P>(1) Receiving, identifying, and classifying notices of events which need immediate response by the operator or notice to fire, police, or other appropriate public officials and communicating this information to appropriate operator personnel for corrective action.</P>
+<P>(2) Prompt and effective response to a notice of each type emergency, including fire or explosion occurring near or directly involving a pipeline facility, accidental release of hazardous liquid or carbon dioxide from a pipeline facility, operational failure causing a hazardous condition, and natural disaster affecting pipeline facilities.</P>
+<P>(3) Having personnel, equipment, instruments, tools, and material available as needed at the scene of an emergency.</P>
+<P>(4) Taking necessary action, such as emergency shutdown or pressure reduction, to minimize the volume of hazardous liquid or carbon dioxide that is released from any section of a pipeline system in the event of a failure.</P>
+<P>(5) Control of released hazardous liquid or carbon dioxide at an accident scene to minimize the hazards, including possible intentional ignition in the cases of flammable highly volatile liquid.</P>
+<P>(6) Minimization of public exposure to injury and probability of accidental ignition by assisting with evacuation of residents and assisting with halting traffic on roads and railroads in the affected area, or taking other appropriate action.</P>
+<P>(7) Notifying fire, police, and other appropriate public officials of hazardous liquid or carbon dioxide pipeline emergencies and coordinating with them preplanned and actual responses during an emergency, including additional precautions necessary for an emergency involving a pipeline system transporting a highly volatile liquid.</P>
+<P>(8) In the case of failure of a pipeline system transporting a highly volatile liquid, use of appropriate instruments to assess the extent and coverage of the vapor cloud and determine the hazardous areas.</P>
+<P>(9) Providing for a post accident review of employee activities to determine whether the procedures were effective in each emergency and taking corrective action where deficiencies are found.</P>
+<P>(10) Actions required to be taken by a controller during an emergency, in accordance with § 195.446.</P>
+<P>(f) <I>Safety-related condition reports.</I> The manual required by paragraph (a) of this section must include instructions enabling personnel who perform operation and maintenance activities to recognize conditions that potentially may be safety-related conditions that are subject to the reporting requirements of § 195.55.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981; 47 FR 32721, July 29, 1982, as amended by Amdt. 195-24, 47 FR 46852, Oct. 21, 1982; Amdt. 195-39, 53 FR 24951, July 1, 1988; Amdt. 195-45, 56 FR 26926, June 12, 1991; Amdt. 195-46, 56 FR 31090, July 9, 1991; Amdt. 195-49, 59 FR 6585, Feb. 11, 1994; Amdt. 195-55, 61 FR 18518, Apr. 26, 1996; Amdt. 195-69, 65 FR 54444, Sept. 8, 2000; Amdt. 195-173, 66 FR 67004, Dec. 27, 2001; Amdt. 195-93, 74 FR 63329, Dec. 3, 2009; Amdt. 195-98, 78 FR 58915, Sept. 25, 2013]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.403" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.403&quot;,&quot;citation&quot;:&quot;49 CFR 195.403&quot;}">
+<HEAD>§ 195.403 Emergency response training.</HEAD>
+<P>(a) Each operator shall establish and conduct a continuing training program to instruct emergency response personnel to:</P>
+<P>(1) Carry out the emergency procedures established under 195.402 that relate to their assignments;</P>
+<P>(2) Know the characteristics and hazards of the hazardous liquids or carbon dioxide transported, including, in case of flammable HVL, flammability of mixtures with air, odorless vapors, and water reactions;</P>
+<P>(3) Recognize conditions that are likely to cause emergencies, predict the consequences of facility malfunctions or failures and hazardous liquids or carbon dioxide spills, and take appropriate corrective action;</P>
+<P>(4) Take steps necessary to control any accidental release of hazardous liquid or carbon dioxide and to minimize the potential for fire, explosion, toxicity, or environmental damage; and</P>
+<P>(5) Learn the potential causes, types, sizes, and consequences of fire and the appropriate use of portable fire extinguishers and other on-site fire control equipment, involving, where feasible, a simulated pipeline emergency condition.</P>
+<P>(b) At the intervals not exceeding 15 months, but at least once each calendar year, each operator shall:</P>
+<P>(1) Review with personnel their performance in meeting the objectives of the emergency response training program set forth in paragraph (a) of this section; and</P>
+<P>(2) Make appropriate changes to the emergency response training program as necessary to ensure that it is effective.</P>
+<P>(c) Each operator shall require and verify that its supervisors maintain a thorough knowledge of that portion of the emergency response procedures established under 195.402 for which they are responsible to ensure compliance.</P>
+<CITA TYPE="N">[Amdt. 195-67, 64 FR 46866, Aug. 27, 1999, as amended at Amdt. 195-78, 68 FR 53528, Sept. 11, 2003]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.404" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.404&quot;,&quot;citation&quot;:&quot;49 CFR 195.404&quot;}">
+<HEAD>§ 195.404 Maps and records.</HEAD>
+<P>(a) Each operator shall maintain current maps and records of its pipeline systems that include at least the following information:</P>
+<P>(1) Location and identification of the following pipeline facilities:</P>
+<P>(i) Breakout tanks;</P>
+<P>(ii) Pump stations;</P>
+<P>(iii) Scraper and sphere facilities;</P>
+<P>(iv) Pipeline valves;</P>
+<P>(v) Facilities to which § 195.402(c)(9) applies;</P>
+<P>(vi) Rights-of-way; and</P>
+<P>(vii) Safety devices to which § 195.428 applies.</P>
+<P>(2) All crossings of public roads, railroads, rivers, buried utilities, and foreign pipelines.</P>
+<P>(3) The maximum operating pressure of each pipeline.</P>
+<P>(4) The diameter, grade, type, and nominal wall thickness of all pipe.</P>
+<P>(b) Each operator shall maintain for at least 3 years daily operating records that indicate—</P>
+<P>(1) The discharge pressure at each pump station; and</P>
+<P>(2) Any emergency or abnormal operation to which the procedures under § 195.402 apply.</P>
+<P>(c) Each operator shall maintain the following records for the periods specified:</P>
+<P>(1) The date, location, and description of each repair made to pipe shall be maintained for the useful life of the pipe.</P>
+<P>(2) The date, location, and description of each repair made to parts of the pipeline system other than pipe shall be maintained for at least 1 year.</P>
+<P>(3) A record of each inspection and test required by this subpart shall be maintained for at least 2 years or until the next inspection or test is performed, whichever is longer.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-34, 50 FR 34474, Aug. 26, 1985; Amdt. 195-173, 66 FR 67004, Dec. 27, 2001]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.406" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.406&quot;,&quot;citation&quot;:&quot;49 CFR 195.406&quot;}">
+<HEAD>§ 195.406 Maximum operating pressure.</HEAD>
+<P>(a) Except for surge pressures and other variations from normal operations, no operator may operate a pipeline at a pressure that exceeds any of the following:</P>
+<P>(1) The internal design pressure of the pipe determined in accordance with § 195.106. However, for steel pipe in pipelines being converted under § 195.5, if one or more factors of the design formula (§ 195.106) are unknown, one of the following pressures is to be used as design pressure:</P>
+<P>(i) Eighty percent of the first test pressure that produces yield under section N5.0 of appendix N of ASME/ANSI B31.8 (incorporated by reference, <I>see</I> § 195.3), reduced by the appropriate factors in §§ 195.106 (a) and (e); or</P>
+<P>(ii) If the pipe is 12
+<FR>3/4</FR> inch (324 mm) or less outside diameter and is not tested to yield under this paragraph, 200 p.s.i. (1379 kPa) gage.</P>
+<P>(2) The design pressure of any other component of the pipeline.</P>
+<P>(3) Eighty percent of the test pressure for any part of the pipeline which has been pressure tested under subpart E of this part.</P>
+<P>(4) Eighty percent of the factory test pressure or of the prototype test pressure for any individually installed component which is excepted from testing under § 195.305.</P>
+<P>(5) For pipelines under §§ 195.302(b)(1) and (b)(2)(i) that have not been pressure tested under subpart E of this part, 80 percent of the test pressure or highest operating pressure to which the pipeline was subjected for 4 or more continuous hours that can be demonstrated by recording charts or logs made at the time the test or operations were conducted.</P>
+<P>(b) No operator may permit the pressure in a pipeline during surges or other variations from normal operations to exceed 110 percent of the operating pressure limit established under paragraph (a) of this section. Each operator must provide adequate controls and protective equipment to control the pressure within this limit.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-33, 50 FR 15899, Apr. 23, 1985; 50 FR 38660, Sept. 24, 1985; Amdt. 195-51, 59 FR 29385, June 7, 1994; Amdt. 195-52, 59 FR 33397, June 28, 1994; Amdt. 195-63, 63 FR 37506, July 13, 1998; Amdt. 195-65, 63 FR 59480, Nov. 4, 1998; Amdt. 195-99, 80 FR 184, Jan. 5, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.408" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.408&quot;,&quot;citation&quot;:&quot;49 CFR 195.408&quot;}">
+<HEAD>§ 195.408 Communications.</HEAD>
+<P>(a) Each operator must have a communication system to provide for the transmission of information needed for the safe operation of its pipeline system.</P>
+<P>(b) The communication system required by paragraph (a) of this section must, as a minimum, include means for:</P>
+<P>(1) Monitoring operational data as required by § 195.402(c)(9);</P>
+<P>(2) Receiving notices from operator personnel, the public, and public authorities of abnormal or emergency conditions and sending this information to appropriate personnel or government agencies for corrective action;</P>
+<P>(3) Conducting two-way vocal communication between a control center and the scene of abnormal operations and emergencies; and</P>
+<P>(4) Providing communication with fire, police, and other appropriate public officials during emergency conditions, including a natural disaster.</P>
+</DIV8>
+
+<DIV8 N="195.410" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.410&quot;,&quot;citation&quot;:&quot;49 CFR 195.410&quot;}">
+<HEAD>§ 195.410 Line markers.</HEAD>
+<P>(a) Except as provided in paragraph (b) of this section, each operator shall place and maintain line markers over each buried pipeline in accordance with the following:</P>
+<P>(1) Markers must be located at each public road crossing, at each railroad crossing, and in sufficient number along the remainder of each buried line so that its location is accurately known.</P>
+<P>(2) The marker must state at least the following on a background of sharply contrasting color:</P>
+<P>(i) The word “Warning,” “Caution,” or “Danger” followed by the words “Petroleum (or the name of the hazardous liquid transported) Pipeline”, or “Carbon Dioxide Pipeline,” all of which, except for markers in heavily developed urban areas, must be in letters at least 1 inch (25 millimeters) high with an approximate stroke of
+<FR>1/4</FR> inch (6.4 millimeters).</P>
+<P>(ii) The name of the operator and a telephone number (including area code) where the operator can be reached at all times.</P>
+<P>(b) Line markers are not required for buried pipelines located—</P>
+<P>(1) Offshore or at crossings of or under waterways and other bodies of water; or</P>
+<P>(2) In heavily developed urban areas such as downtown business centers where—</P>
+<P>(i) The placement of markers is impractical and would not serve the purpose for which markers are intended; and</P>
+<P>(ii) The local government maintains current substructure records.</P>
+<P>(c) Each operator shall provide line marking at locations where the line is above ground in areas that are accessible to the public.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-27, 48 FR 25208, June 6, 1983; Amdt. 195-54, 60 FR 14650, Mar. 20, 1995; Amdt. 195-63, 63 FR 37506, July 13, 1998]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.412" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.412&quot;,&quot;citation&quot;:&quot;49 CFR 195.412&quot;}">
+<HEAD>§ 195.412 Inspection of rights-of-way and crossings under navigable waters.</HEAD>
+<P>(a) Each operator shall, at intervals not exceeding 3 weeks, but at least 26 times each calendar year, inspect the surface conditions on or adjacent to each pipeline right-of-way. Methods of inspection include walking, driving, flying or other appropriate means of traversing the right-of-way.</P>
+<P>(b) Except for offshore pipelines, each operator shall, at intervals not exceeding 5 years, inspect each crossing under a navigable waterway to determine the condition of the crossing.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-24, 47 FR 46852, Oct. 21, 1982; Amdt. 195-52, 59 FR 33397, June 28, 1994]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.420" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.420&quot;,&quot;citation&quot;:&quot;49 CFR 195.420&quot;}">
+<HEAD>§ 195.420 Valve maintenance.</HEAD>
+<P>(a) Each operator shall maintain each valve that is necessary for the safe operation of its pipeline systems in good working order at all times.</P>
+<P>(b) Each operator shall, at intervals not exceeding 7
+<FR>1/2</FR> months, but at least twice each calendar year, inspect each mainline valve to determine that it is functioning properly.</P>
+<P>(c) Each operator shall provide protection for each valve from unauthorized operation and from vandalism.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981; 47 FR 32721, July 29, 1982, as amended by Amdt. 195-24, 47 FR 46852, Oct. 21, 1982]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.422" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.422&quot;,&quot;citation&quot;:&quot;49 CFR 195.422&quot;}">
+<HEAD>§ 195.422 Pipeline repairs.</HEAD>
+<P>(a) Each operator shall, in repairing its pipeline systems, insure that the repairs are made in a safe manner and are made so as to prevent damage to persons or property.</P>
+<P>(b) No operator may use any pipe, valve, or fitting, for replacement in repairing pipeline facilities, unless it is designed and constructed as required by this part.</P>
+</DIV8>
+
+<DIV8 N="195.428" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.428&quot;,&quot;citation&quot;:&quot;49 CFR 195.428&quot;}">
+<HEAD>§ 195.428 Overpressure safety devices and overfill protection systems.</HEAD>
+<P>(a) Except as provided in paragraph (b) of this section, each operator shall, at intervals not exceeding 15 months, but at least once each calendar year, or in the case of pipelines used to carry highly volatile liquids, at intervals not to exceed 7
+<FR>1/2</FR> months, but at least twice each calendar year, inspect and test each pressure limiting device, relief valve, pressure regulator, or other item of pressure control equipment to determine that it is functioning properly, is in good mechanical condition, and is adequate from the standpoint of capacity and reliability of operation for the service in which it is used.</P>
+<P>(b) In the case of relief valves on pressure breakout tanks containing highly volatile liquids, each operator shall test each valve at intervals not exceeding 5 years.</P>
+<P>(c) Aboveground breakout tanks that are constructed or significantly altered according to API Std 2510 (incorporated by reference, <I>see</I> § 195.3) after October 2, 2000, must have an overfill protection system installed according to API Std 2510, section 7.1.2. Other aboveground breakout tanks with 600 gallons (2271 liters) or more of storage capacity that are constructed or significantly altered after October 2, 2000, must have an overfill protection system installed according to API RP 2350 (incorporated by reference, <I>see</I> § 195.3). However, an operator need not comply with any part of API RP 2350 for a particular breakout tank if the operator describes in the manual required by § 195.402 why compliance with that part is not necessary for safety of the tank.</P>
+<P>(d) After October 2, 2000, the requirements of paragraphs (a) and (b) of this section for inspection and testing of pressure control equipment apply to the inspection and testing of overfill protection systems.</P>
+<CITA TYPE="N">[Amdt. 195-22, 46 FR 38360, July 27, 1981, as amended by Amdt. 195-24, 47 FR 46852, Oct. 21, 1982; Amdt. 195-66, 64 FR 15936, Apr. 2, 1999, as amended by Amdt. 195-100, 80 FR 12780, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.432" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.432&quot;,&quot;citation&quot;:&quot;49 CFR 195.432&quot;}">
+<HEAD>§ 195.432 Inspection of in-service breakout tanks.</HEAD>
+<P>(a) Except for breakout tanks inspected under paragraphs (b) and (c) of this section, each operator shall, at intervals not exceeding 15 months, but at least once each calendar year, inspect each in-service breakout tank.</P>
+<P>(b) Each operator must inspect the physical integrity of in-service atmospheric and low-pressure steel above-ground breakout tanks according to API Std 653 (except section 6.4.3, <I>Alternative Internal Inspection Interval</I>) (incorporated by reference, <I>see</I> § 195.3). However, if structural conditions prevent access to the tank bottom, its integrity may be assessed according to a plan included in the operations and maintenance manual under § 195.402(c)(3). The risk-based internal inspection procedures in API Std 653, section 6.4.3 cannot be used to determine the internal inspection interval.</P>
+<P>(1) Operators who established internal inspection intervals based on risk-based inspection procedures prior to March 6, 2015 must re-establish internal inspection intervals based on API Std 653, section 6.4.2 (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(i) If the internal inspection interval was determined by the prior risk-based inspection procedure using API Std 653, section 6.4.3 and the resulting calculation exceeded 20 years, and it has been more than 20 years since an internal inspection was performed, the operator must complete a new internal inspection in accordance with § 195.432(b)(1) by January 5, 2017.</P>
+<P>(ii) If the internal inspection interval was determined by the prior risk-based inspection procedure using API Std 653, section 6.4.3 and the resulting calculation was less than or equal to 20 years, and the time since the most recent internal inspection exceeds the re-established inspection interval in accordance with § 195.432(b)(1), the operator must complete a new internal inspection by January 5, 2017.</P>
+<P>(iii) If the internal inspection interval was not based upon current engineering and operational information (<I>i.e.,</I> actual corrosion rate of floor plates, actual remaining thickness of the floor plates, etc.), the operator must complete a new internal inspection by January 5, 2017 and re-establish a new internal inspection interval in accordance with § 195.432(b)(1).</P>
+<P>(2) [Reserved]</P>
+<P>(c) Each operator must inspect the physical integrity of in-service steel aboveground breakout tanks built to API Std 2510 (incorporated by reference, <I>see</I> § 195.3) according to section 6 of API Std 510 (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(d) The intervals of inspection specified by documents referenced in paragraphs (b) and (c) of this section begin on May 3, 1999, or on the operator's last recorded date of the inspection, whichever is earlier.</P>
+<CITA TYPE="N">[Amdt. 195-66, 64 FR 15936, Apr. 2, 1999, as amended by Amdt. 195-94, 75 FR 48607, Aug. 11, 2010, Amdt. 195-99, 80 FR 187, Jan. 5, 2015; 80 FR 46848, Aug. 6, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.434" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.434&quot;,&quot;citation&quot;:&quot;49 CFR 195.434&quot;}">
+<HEAD>§ 195.434 Signs.</HEAD>
+<P>Each operator must maintain signs visible to the public around each pumping station and breakout tank area. Each sign must contain the name of the operator and a telephone number (including area code) where the operator can be reached at all times.</P>
+<CITA TYPE="N">[Amdt. 195-78, 68 FR 53528, Sept. 11, 2003]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.440" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.440&quot;,&quot;citation&quot;:&quot;49 CFR 195.440&quot;}">
+<HEAD>§ 195.440 Public awareness.</HEAD>
+<P>(a) Each pipeline operator must develop and implement a written continuing public education program that follows the guidance provided in the American Petroleum Institute's (API) Recommended Practice (RP) 1162 (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(b) The operator's program must follow the general program recommendations of API RP 1162 and assess the unique attributes and characteristics of the operator's pipeline and facilities.</P>
+<P>(c) The operator must follow the general program recommendations, including baseline and supplemental requirements of API RP 1162, unless the operator provides justification in its program or procedural manual as to why compliance with all or certain provisions of the recommended practice is not practicable and not necessary for safety.</P>
+<P>(d) The operator's program must specifically include provisions to educate the public, appropriate government organizations, and persons engaged in excavation related activities on:</P>
+<P>(1) Use of a one-call notification system prior to excavation and other damage prevention activities;</P>
+<P>(2) Possible hazards associated with unintended releases from a hazardous liquid or carbon dioxide pipeline facility;</P>
+<P>(3) Physical indications that such a release may have occurred;</P>
+<P>(4) Steps that should be taken for public safety in the event of a hazardous liquid or carbon dioxide pipeline release; and</P>
+<P>(5) Procedures to report such an event.</P>
+<P>(e) The program must include activities to advise affected municipalities, school districts, businesses, and residents of pipeline facility locations.</P>
+<P>(f) The program and the media used must be as comprehensive as necessary to reach all areas in which the operator transports hazardous liquid or carbon dioxide.</P>
+<P>(g) The program must be conducted in English and in other languages commonly understood by a significant number and concentration of the non-English speaking population in the operator's area.</P>
+<P>(h) Operators in existence on June 20, 2005, must have completed their written programs no later than June 20, 2006. Upon request, operators must submit their completed programs to PHMSA or, in the case of an intrastate pipeline facility operator, the appropriate State agency.</P>
+<P>(i) The operator's program documentation and evaluation results must be available for periodic review by appropriate regulatory agencies.</P>
+<CITA TYPE="N">[Amdt. 195-84, 70 FR 28843, May 19, 2005]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.442" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.442&quot;,&quot;citation&quot;:&quot;49 CFR 195.442&quot;}">
+<HEAD>§ 195.442 Damage prevention program.</HEAD>
+<P>(a) Except as provided in paragraph (d) of this section, each operator of a buried pipeline must carry out, in accordance with this section, a written program to prevent damage to that pipeline from excavation activities. For the purpose of this section, the term “excavation activities” includes excavation, blasting, boring, tunneling, backfilling, the removal of aboveground structures by either explosive or mechanical means, and other earthmoving operations.</P>
+<P>(b) An operator may comply with any of the requirements of paragraph (c) of this section through participation in a public service program, such as a one-call system, but such participation does not relieve the operator of the responsibility for compliance with this section. However, an operator must perform the duties of paragraph (c)(3) of this section through participation in a one-call system, if that one-call system is a qualified one-call system. In areas that are covered by more than one qualified one-call system, an operator need only join one of the qualified one-call systems if there is a central telephone number for excavators to call for excavation activities, or if the one-call systems in those areas communicate with one another. An operator's pipeline system must be covered by a qualified one-call system where there is one in place. For the purpose of this section, a one-call system is considered a “qualified one-call system” if it meets the requirements of section (b)(1) or (b)(2) or this section.</P>
+<P>(1) The state has adopted a one-call damage prevention program under § 198.37 of this chapter; or</P>
+<P>(2) The one-call system:</P>
+<P>(i) Is operated in accordance with § 198.39 of this chapter;</P>
+<P>(ii) Provides a pipeline operator an opportunity similar to a voluntary participant to have a part in management responsibilities; and</P>
+<P>(iii) Assesses a participating pipeline operator a fee that is proportionate to the costs of the one-call system's coverage of the operator's pipeline.</P>
+<P>(c) The damage prevention program required by paragraph (a) of this section must, at a minimum:</P>
+<P>(1) Include the identity, on a current basis, of persons who normally engage in excavation activities in the area in which the pipeline is located.</P>
+<P>(2) Provides for notification of the public in the vicinity of the pipeline and actual notification of persons identified in paragraph (c)(1) of this section of the following as often as needed to make them aware of the damage prevention program:</P>
+<P>(i) The program's existence and purpose; and</P>
+<P>(ii) How to learn the location of underground pipelines before excavation activities are begun.</P>
+<P>(3) Provide a means of receiving and recording notification of planned excavation activities.</P>
+<P>(4) If the operator has buried pipelines in the area of excavation activity, provide for actual notification of persons who give notice of their intent to excavate of the type of temporary marking to be provided and how to identify the markings.</P>
+<P>(5) Provide for temporary marking of buried pipelines in the area of excavation activity before, as far as practical, the activity begins.</P>
+<P>(6) Provide as follows for inspection of pipelines that an operator has reason to believe could be damaged by excavation activities:</P>
+<P>(i) The inspection must be done as frequently as necessary during and after the activities to verify the integrity of the pipeline; and</P>
+<P>(ii) In the case of blasting, any inspection must include leakage surveys.</P>
+<P>(d) A damage prevention program under this section is not required for the following pipelines:</P>
+<P>(1) Pipelines located offshore.</P>
+<P>(2) Pipelines to which access is physically controlled by the operator.</P>
+<CITA TYPE="N">[Amdt. 195-54, 60 FR 14651, Mar. 20, 1995, as amended by Amdt. 195-60, 62 FR 61699, Nov. 19, 1997]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.446" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.446&quot;,&quot;citation&quot;:&quot;49 CFR 195.446&quot;}">
+<HEAD>§ 195.446 Control room management.</HEAD>
+<P>(a) <I>General.</I> This section applies to each operator of a pipeline facility with a controller working in a control room who monitors and controls all or part of a pipeline facility through a SCADA system. Each operator must have and follow written control room management procedures that implement the requirements of this section. The procedures required by this section must be integrated, as appropriate, with the operator's written procedures required by § 195.402. An operator must develop the procedures no later than August 1, 2011, and must implement the procedures according to the following schedule. The procedures required by paragraphs (b), (c)(5), (d)(2) and (d)(3), (f) and (g) of this section must be implemented no later than October 1, 2011. The procedures required by paragraphs (c)(1) through (4), (d)(1), (d)(4), and (e) must be implemented no later than August 1, 2012. The training procedures required by paragraph (h) must be implemented no later than August 1, 2012, except that any training required by another paragraph of this section must be implemented no later than the deadline for that paragraph.</P>
+<P>(b) <I>Roles and responsibilities.</I> Each operator must define the roles and responsibilities of a controller during normal, abnormal, and emergency operating conditions. To provide for a controller's prompt and appropriate response to operating conditions, an operator must define each of the following:</P>
+<P>(1) A controller's authority and responsibility to make decisions and take actions during normal operations;</P>
+<P>(2) A controller's role when an abnormal operating condition is detected, even if the controller is not the first to detect the condition, including the controller's responsibility to take specific actions and to communicate with others;</P>
+<P>(3) A controller's role during an emergency, even if the controller is not the first to detect the emergency, including the controller's responsibility to take specific actions and to communicate with others; and</P>
+<P>(4) A method of recording controller shift-changes and any hand-over of responsibility between controllers.</P>
+<P>(c) <I>Provide adequate information.</I> Each operator must provide its controllers with the information, tools, processes and procedures necessary for the controllers to carry out the roles and responsibilities the operator has defined by performing each of the following:</P>
+<P>(1) Implement API RP 1165 (incorporated by reference, <I>see</I> § 195.3) whenever a SCADA system is added, expanded or replaced, unless the operator demonstrates that certain provisions of API RP 1165 are not practical for the SCADA system used;</P>
+<P>(2) Conduct a point-to-point verification between SCADA displays and related field equipment when field equipment is added or moved and when other changes that affect pipeline safety are made to field equipment or SCADA displays;</P>
+<P>(3) Test and verify an internal communication plan to provide adequate means for manual operation of the pipeline safely, at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Test any backup SCADA systems at least once each calendar year, but at intervals not to exceed 15 months; and</P>
+<P>(5) Implement section 5 of API RP 1168 (incorporated by reference, <I>see</I> § 195.3) to establish procedures for when a different controller assumes responsibility, including the content of information to be exchanged.</P>
+<P>(d) <I>Fatigue mitigation.</I> Each operator must implement the following methods to reduce the risk associated with controller fatigue that could inhibit a controller's ability to carry out the roles and responsibilities the operator has defined:</P>
+<P>(1) Establish shift lengths and schedule rotations that provide controllers off-duty time sufficient to achieve eight hours of continuous sleep;</P>
+<P>(2) Educate controllers and supervisors in fatigue mitigation strategies and how off-duty activities contribute to fatigue;</P>
+<P>(3) Train controllers and supervisors to recognize the effects of fatigue; and</P>
+<P>(4) Establish a maximum limit on controller hours-of-service, which may provide for an emergency deviation from the maximum limit if necessary for the safe operation of a pipeline facility.</P>
+<P>(e) <I>Alarm management.</I> Each operator using a SCADA system must have a written alarm management plan to provide for effective controller response to alarms. An operator's plan must include provisions to:</P>
+<P>(1) Review SCADA safety-related alarm operations using a process that ensures alarms are accurate and support safe pipeline operations;</P>
+<P>(2) Identify at least once each calendar month points affecting safety that have been taken off scan in the SCADA host, have had alarms inhibited, generated false alarms, or that have had forced or manual values for periods of time exceeding that required for associated maintenance or operating activities;</P>
+<P>(3) Verify the correct safety-related alarm set-point values and alarm descriptions when associated field instruments are calibrated or changed and at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Review the alarm management plan required by this paragraph at least once each calendar year, but at intervals not exceeding 15 months, to determine the effectiveness of the plan;</P>
+<P>(5) Monitor the content and volume of general activity being directed to and required of each controller at least once each calendar year, but at intervals not exceeding 15 months, that will assure controllers have sufficient time to analyze and react to incoming alarms; and</P>
+<P>(6) Address deficiencies identified through the implementation of paragraphs (e)(1) through (e)(5) of this section.</P>
+<P>(f) <I>Change management.</I> Each operator must assure that changes that could affect control room operations are coordinated with the control room personnel by performing each of the following:</P>
+<P>(1) Implement section 7 of API RP 1168 (incorporated by reference, see § 195.3) for control room management change and require coordination between control room representatives, operator's management, and associated field personnel when planning and implementing physical changes to pipeline equipment or configuration; and</P>
+<P>(2) Require its field personnel to contact the control room when emergency conditions exist and when making field changes that affect control room operations.</P>
+<P>(g) <I>Operating experience.</I> Each operator must assure that lessons learned from its operating experience are incorporated, as appropriate, into its control room management procedures by performing each of the following:</P>
+<P>(1) Review accidents that must be reported pursuant to § 195.50 and 195.52 to determine if control room actions contributed to the event and, if so, correct, where necessary, deficiencies related to:</P>
+<P>(i) Controller fatigue;</P>
+<P>(ii) Field equipment;</P>
+<P>(iii) The operation of any relief device;</P>
+<P>(iv) Procedures;</P>
+<P>(v) SCADA system configuration; and</P>
+<P>(vi) SCADA system performance.</P>
+<P>(2) Include lessons learned from the operator's experience in the training program required by this section.</P>
+<P>(h) <I>Training.</I> Each operator must establish a controller training program and review the training program content to identify potential improvements at least once each calendar year, but at intervals not to exceed 15 months. An operator's program must provide for training each controller to carry out the roles and responsibilities defined by the operator. In addition, the training program must include the following elements:</P>
+<P>(1) Responding to abnormal operating conditions likely to occur simultaneously or in sequence;</P>
+<P>(2) Use of a computerized simulator or non-computerized (tabletop) method for training controllers to recognize abnormal operating conditions;</P>
+<P>(3) Training controllers on their responsibilities for communication under the operator's emergency response procedures;</P>
+<P>(4) Training that will provide a controller a working knowledge of the pipeline system, especially during the development of abnormal operating conditions; and</P>
+<P>(5) For pipeline operating setups that are periodically, but infrequently used, providing an opportunity for controllers to review relevant procedures in advance of their application.</P>
+<P>(i) <I>Compliance validation.</I> Upon request, operators must submit their procedures to PHMSA or, in the case of an intrastate pipeline facility regulated by a State, to the appropriate State agency.</P>
+<P>(j) <I>Compliance and deviations.</I> An operator must maintain for review during inspection:</P>
+<P>(1) Records that demonstrate compliance with the requirements of this section; and</P>
+<P>(2) Documentation to demonstrate that any deviation from the procedures required by this section was necessary for the safe operation of the pipeline facility.</P>
+<CITA TYPE="N">[Amdt. 195-93, 74 FR 63329, Dec. 3, 2009, as amended at 75 FR 5537, Feb. 3, 2010; 76 FR 35135, June 16, 2011]
+</CITA>
+</DIV8>
+
+<DIV7 N="ECFR3f96666e5ed91ef" TYPE="SUBJGRP" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subject-group-ECFR3f96666e5ed91ef&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F - High Consequence Areas&amp;quot;}">
+<HEAD>High Consequence Areas</HEAD>
+</DIV7>
+<DIV7 N="ECFRbe0c227f191b36d" TYPE="SUBJGRP" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subject-group-ECFRbe0c227f191b36d&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F - Pipeline Integrity Management&amp;quot;}">
+<HEAD>Pipeline Integrity Management</HEAD>
+<DIV8 N="195.452" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.452&quot;,&quot;citation&quot;:&quot;49 CFR 195.452&quot;}">
+<HEAD>§ 195.452 Pipeline integrity management in high consequence areas.</HEAD>
+<P>(a) <I>Which pipelines are covered by this section?</I> This section applies to each hazardous liquid pipeline and carbon dioxide pipeline that could affect a high consequence area, including any pipeline located in a high consequence area unless the operator effectively demonstrates by risk assessment that the pipeline could not affect the area. (Appendix C of this part provides guidance on determining if a pipeline could affect a high consequence area.) Covered pipelines are categorized as follows:</P>
+<P>(1) Category 1 includes pipelines existing on May 29, 2001, that were owned or operated by an operator who owned or operated a total of 500 or more miles of pipeline subject to this part.</P>
+<P>(2) Category 2 includes pipelines existing on May 29, 2001, that were owned or operated by an operator who owned or operated less than 500 miles of pipeline subject to this part.</P>
+<P>(3) Category 3 includes pipelines constructed or converted after May 29, 2001.</P>
+<P>(b) <I>What program and practices must operators use to manage pipeline integrity?</I> Each operator of a pipeline covered by this section must:</P>
+<P>(1) Develop a written integrity management program that addresses the risks on each segment of pipeline in the first column of the following table not later than the date in the second column:</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">Pipeline
+</TH><TH class="gpotbl_colhed" scope="col">Date
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 1</TD><TD align="left" class="gpotbl_cell">March 31, 2002.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 2</TD><TD align="left" class="gpotbl_cell">February 18, 2003.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 3</TD><TD align="left" class="gpotbl_cell">1 year after the date the pipeline begins operation.</TD></TR></TABLE></DIV></DIV>
+<P>(2) Include in the program an identification of each pipeline or pipeline segment in the first column of the following table not later than the date in the second column:</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">Pipeline
+</TH><TH class="gpotbl_colhed" scope="col">Date
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 1</TD><TD align="left" class="gpotbl_cell">December 31, 2001.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 2</TD><TD align="left" class="gpotbl_cell">November 18, 2002.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 3</TD><TD align="left" class="gpotbl_cell">Date the pipeline begins operation.</TD></TR></TABLE></DIV></DIV>
+<P>(3) Include in the program a plan to carry out baseline assessments of line pipe as required by paragraph (c) of this section.</P>
+<P>(4) Include in the program a framework that -</P>
+<P>(i) Addresses each element of the integrity management program under paragraph (f) of this section, including continual integrity assessment and evaluation under paragraph (j) of this section; and</P>
+<P>(ii) Initially indicates how decisions will be made to implement each element.</P>
+<P>(5) Implement and follow the program.</P>
+<P>(6) Follow recognized industry practices in carrying out this section, unless -</P>
+<P>(i) This section specifies otherwise; or</P>
+<P>(ii) The operator demonstrates that an alternative practice is supported by a reliable engineering evaluation and provides an equivalent level of public safety and environmental protection.</P>
+<P>(c) <I>What must be in the baseline assessment plan?</I> (1) An operator must include each of the following elements in its written baseline assessment plan:</P>
+<P>(i) The methods selected to assess the integrity of the line pipe. An operator must assess the integrity of the line pipe by any of the following methods. The methods an operator selects to assess low frequency electric resistance welded pipe or lap welded pipe susceptible to longitudinal seam failure must be capable of assessing seam integrity and of detecting corrosion and deformation anomalies.</P>
+<P>(A) Internal inspection tool or tools capable of detecting corrosion and deformation anomalies including dents, gouges and grooves;</P>
+<P>(B) Pressure test conducted in accordance with subpart E of this part;</P>
+<P>(C) External corrosion direct assessment in accordance with § 195.588; or</P>
+<P>(D) Other technology that the operator demonstrates can provide an equivalent understanding of the condition of the line pipe. An operator choosing this option must notify the Office of Pipeline Safety (OPS) 90 days before conducting the assessment, by sending a notice to the address or facsimile number specified in paragraph (m) of this section.</P>
+<P>(ii) A schedule for completing the integrity assessment;</P>
+<P>(iii) An explanation of the assessment methods selected and evaluation of risk factors considered in establishing the assessment schedule.</P>
+<P>(2) An operator must document, prior to implementing any changes to the plan, any modification to the plan, and reasons for the modification.</P>
+<P>(d) <I>When must operators complete baseline assessments?</I> Operators must complete baseline assessments as follows:</P>
+<P>(1) <I>Time periods.</I> Complete assessments before the following deadlines:</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">If the pipeline is:
+</TH><TH class="gpotbl_colhed" scope="col">Then complete baseline assessments not later than the following date according to a schedule that prioritizes assessments:
+</TH><TH class="gpotbl_colhed" scope="col">And assess at least 50 percent of the line pipe on an expedited basis, beginning with the highest risk pipe, not later than:
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 1</TD><TD align="left" class="gpotbl_cell">March 31, 2008</TD><TD align="left" class="gpotbl_cell">September 30, 2004.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 2</TD><TD align="left" class="gpotbl_cell">February 17, 2009</TD><TD align="left" class="gpotbl_cell">August 16, 2005.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 3</TD><TD align="left" class="gpotbl_cell">Date the pipeline begins operation</TD><TD align="left" class="gpotbl_cell">Not applicable.</TD></TR></TABLE></DIV></DIV>
+<P>(2) <I>Prior assessment.</I> To satisfy the requirements of paragraph (c)(1)(i) of this section for pipelines in the first column of the following table, operators may use integrity assessments conducted after the date in the second column, if the integrity assessment method complies with this section. However, if an operator uses this prior assessment as its baseline assessment, the operator must reassess the line pipe according to paragraph (j)(3) of this section. The table follows:</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">Pipeline
+</TH><TH class="gpotbl_colhed" scope="col">Date
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 1</TD><TD align="left" class="gpotbl_cell">January 1, 1996.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Category 2</TD><TD align="left" class="gpotbl_cell">February 15, 1997.</TD></TR></TABLE></DIV></DIV>
+<P>(3) <I>Newly-identified areas.</I> (i) When information is available from the information analysis (see paragraph (g) of this section), or from Census Bureau maps, that the population density around a pipeline segment has changed so as to fall within the definition in § 195.450 of a high population area or other populated area, the operator must incorporate the area into its baseline assessment plan as a high consequence area within one year from the date the area is identified. An operator must complete the baseline assessment of any line pipe that could affect the newly-identified high consequence area within five years from the date the area is identified.</P>
+<P>(ii) An operator must incorporate a new unusually sensitive area into its baseline assessment plan within one year from the date the area is identified. An operator must complete the baseline assessment of any line pipe that could affect the newly-identified high consequence area within five years from the date the area is identified.</P>
+<P>(e) <I>What are the risk factors for establishing an assessment schedule (for both the baseline and continual integrity assessments)?</I> (1) An operator must establish an integrity assessment schedule that prioritizes pipeline segments for assessment (see paragraphs (d)(1) and (j)(3) of this section). An operator must base the assessment schedule on all risk factors that reflect the risk conditions on the pipeline segment. The factors an operator must consider include, but are not limited to:</P>
+<P>(i) Results of the previous integrity assessment, defect type and size that the assessment method can detect, and defect growth rate;</P>
+<P>(ii) Pipe size, material, manufacturing information, coating type and condition, and seam type;</P>
+<P>(iii) Leak history, repair history and cathodic protection history;</P>
+<P>(iv) Product transported;</P>
+<P>(v) Operating stress level;</P>
+<P>(vi) Existing or projected activities in the area;</P>
+<P>(vii) Local environmental factors that could affect the pipeline (<I>e.g.,</I> corrosivity of soil, subsidence, climatic);</P>
+<P>(viii) geo-technical hazards; and</P>
+<P>(ix) Physical support of the segment such as by a cable suspension bridge.</P>
+<P>(2) Appendix C of this part provides further guidance on risk factors.</P>
+<P>(f) <I>What are the elements of an integrity management program?</I> An integrity management program begins with the initial framework. An operator must continually change the program to reflect operating experience, conclusions drawn from results of the integrity assessments, and other maintenance and surveillance data, and evaluation of consequences of a failure on the high consequence area. An operator must include, at minimum, each of the following elements in its written integrity management program:</P>
+<P>(1) A process for identifying which pipeline segments could affect a high consequence area;</P>
+<P>(2) A baseline assessment plan meeting the requirements of paragraph (c) of this section;</P>
+<P>(3) An analysis that integrates all available information about the integrity of the entire pipeline and the consequences of a failure (see paragraph (g) of this section);</P>
+<P>(4) Criteria for remedial actions to address integrity issues raised by the assessment methods and information analysis (see paragraph (h) of this section);</P>
+<P>(5) A continual process of assessment and evaluation to maintain a pipeline's integrity (see paragraph (j) of this section);</P>
+<P>(6) Identification of preventive and mitigative measures to protect the high consequence area (see paragraph (i) of this section);</P>
+<P>(7) Methods to measure the program's effectiveness (see paragraph (k) of this section);</P>
+<P>(8) A process for review of integrity assessment results and information analysis by a person qualified to evaluate the results and information (see paragraph (h)(2) of this section).</P>
+<P>(g) <I>What is an information analysis?</I> In periodically evaluating the integrity of each pipeline segment (paragraph (j) of this section), an operator must analyze all available information about the integrity of the entire pipeline and the consequences of a failure. This information includes:</P>
+<P>(1) Information critical to determining the potential for, and preventing, damage due to excavation, including current and planned damage prevention activities, and development or planned development along the pipeline segment;</P>
+<P>(2) Data gathered through the integrity assessment required under this section;</P>
+<P>(3) Data gathered in conjunction with other inspections, tests, surveillance and patrols required by this Part, including, corrosion control monitoring and cathodic protection surveys; and</P>
+<P>(4) Information about how a failure would affect the high consequence area, such as location of the water intake.</P>
+<P>(h) <I>What actions must an operator take to address integrity issues?</I> - (1) <I>General requirements.</I> An operator must take prompt action to address all anomalous conditions the operator discovers through the integrity assessment or information analysis. In addressing all conditions, an operator must evaluate all anomalous conditions and remediate those that could reduce a pipeline's integrity. An operator must be able to demonstrate that the remediation of the condition will ensure the condition is unlikely to pose a threat to the long-term integrity of the pipeline. An operator must comply with § 195.422 when making a repair.</P>
+<P>(i) <I>Temporary pressure reduction.</I> An operator must notify PHMSA, in accordance with paragraph (m) of this section, if the operator cannot meet the schedule for evaluation and remediation required under paragraph (h)(3) of this section and cannot provide safety through a temporary reduction in operating pressure.</P>
+<P>(ii) <I>Long-term pressure reduction.</I> When a pressure reduction exceeds 365 days, the operator must notify PHMSA in accordance with paragraph (m) of this section and explain the reasons for the delay. An operator must also take further remedial action to ensure the safety of the pipeline.</P>
+<P>(2) <I>Discovery of condition.</I> Discovery of a condition occurs when an operator has adequate information about the condition to determine that the condition presents a potential threat to the integrity of the pipeline. An operator must promptly, but no later than 180 days after an integrity assessment, obtain sufficient information about a condition to make that determination, unless the operator can demonstrate that the 180-day period is impracticable.</P>
+<P>(3) <I>Schedule for evaluation and remediation.</I> An operator must complete remediation of a condition according to a schedule prioritizing the conditions for evaluation and remediation. If an operator cannot meet the schedule for any condition, the operator must explain the reasons why it cannot meet the schedule and how the changed schedule will not jeopardize public safety or environmental protection.</P>
+<P>(4) <I>Special requirements for scheduling remediation</I> - (i) <I>Immediate repair conditions.</I> An operator's evaluation and remediation schedule must provide for immediate repair conditions. To maintain safety, an operator must temporarily reduce the operating pressure or shut down the pipeline until the operator completes the repair of these conditions. An operator must calculate the temporary reduction in operating pressure using the formulas referenced in paragraph (h)(4)(i)(B) of this section. If no suitable remaining strength calculation method can be identified, an operator must implement a minimum 20 percent or greater operating pressure reduction, based on actual operating pressure for two months prior to the date of inspection, until the anomaly is repaired. An operator must treat the following conditions as immediate repair conditions:</P>
+<P>(A) Metal loss greater than 80% of nominal wall regardless of dimensions.</P>
+<P>(B) A calculation of the remaining strength of the pipe shows a predicted burst pressure less than the established maximum operating pressure at the location of the anomaly. Suitable remaining strength calculation methods include, but are not limited to, ASME/ANSI B31G (incorporated by reference, see § 195.3) and PRCI PR-3-805 (R-STRENG) (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(C) A dent located on the top of the pipeline (above the 4 and 8 o'clock positions) that has any indication of metal loss, cracking or a stress riser.</P>
+<P>(D) A dent located on the top of the pipeline (above the 4 and 8 o'clock positions) with a depth greater than 6% of the nominal pipe diameter.</P>
+<P>(E) An anomaly that in the judgment of the person designated by the operator to evaluate the assessment results requires immediate action.</P>
+<P>(ii) <I>60-day conditions.</I> Except for conditions listed in paragraph (h)(4)(i) of this section, an operator must schedule evaluation and remediation of the following conditions within 60 days of discovery of condition.</P>
+<P>(A) A dent located on the top of the pipeline (above the 4 and 8 o'clock positions) with a depth greater than 3% of the pipeline diameter (greater than 0.250 inches in depth for a pipeline diameter less than Nominal Pipe Size (NPS) 12).</P>
+<P>(B) A dent located on the bottom of the pipeline that has any indication of metal loss, cracking or a stress riser.</P>
+<P>(iii) <I>180-day conditions.</I> Except for conditions listed in paragraph (h)(4)(i) or (ii) of this section, an operator must schedule evaluation and remediation of the following within 180 days of discovery of the condition:</P>
+<P>(A) A dent with a depth greater than 2% of the pipeline's diameter (0.250 inches in depth for a pipeline diameter less than NPS 12) that affects pipe curvature at a girth weld or a longitudinal seam weld.</P>
+<P>(B) A dent located on the top of the pipeline (above 4 and 8 o'clock position) with a depth greater than 2% of the pipeline's diameter (0.250 inches in depth for a pipeline diameter less than NPS 12).</P>
+<P>(C) A dent located on the bottom of the pipeline with a depth greater than 6% of the pipeline's diameter.</P>
+<P>(D) A calculation of the remaining strength of the pipe shows an operating pressure that is less than the current established maximum operating pressure at the location of the anomaly. Suitable remaining strength calculation methods include, but are not limited to, ASME/ANSI B31G and PRCI PR-3-805 (R-STRENG).</P>
+<P>(E) An area of general corrosion with a predicted metal loss greater than 50% of nominal wall.</P>
+<P>(F) Predicted metal loss greater than 50% of nominal wall that is located at a crossing of another pipeline, or is in an area with widespread circumferential corrosion, or is in an area that could affect a girth weld.</P>
+<P>(G) A potential crack indication that when excavated is determined to be a crack.</P>
+<P>(H) Corrosion of or along a longitudinal seam weld.</P>
+<P>(I) A gouge or groove greater than 12.5% of nominal wall.</P>
+<P>(iv) <I>Other conditions.</I> In addition to the conditions listed in paragraphs (h)(4)(i) through (iii) of this section, an operator must evaluate any condition identified by an integrity assessment or information analysis that could impair the integrity of the pipeline, and as appropriate, schedule the condition for remediation. Appendix C of this part contains guidance concerning other conditions that an operator should evaluate.</P>
+<P>(i) <I>What preventive and mitigative measures must an operator take to protect the high consequence area?</I> - (1) <I>General requirements.</I> An operator must take measures to prevent and mitigate the consequences of a pipeline failure that could affect a high consequence area. These measures include conducting a risk analysis of the pipeline segment to identify additional actions to enhance public safety or environmental protection. Such actions may include, but are not limited to, implementing damage prevention best practices, better monitoring of cathodic protection where corrosion is a concern, establishing shorter inspection intervals, installing EFRDs on the pipeline segment, modifying the systems that monitor pressure and detect leaks, providing additional training to personnel on response procedures, conducting drills with local emergency responders and adopting other management controls.</P>
+<P>(2) <I>Risk analysis criteria.</I> In identifying the need for additional preventive and mitigative measures, an operator must evaluate the likelihood of a pipeline release occurring and how a release could affect the high consequence area. This determination must consider all relevant risk factors, including, but not limited to:</P>
+<P>(i) Terrain surrounding the pipeline segment, including drainage systems such as small streams and other smaller waterways that could act as a conduit to the high consequence area;</P>
+<P>(ii) Elevation profile;</P>
+<P>(iii) Characteristics of the product transported;</P>
+<P>(iv) Amount of product that could be released;</P>
+<P>(v) Possibility of a spillage in a farm field following the drain tile into a waterway;</P>
+<P>(vi) Ditches along side a roadway the pipeline crosses;</P>
+<P>(vii) Physical support of the pipeline segment such as by a cable suspension bridge;</P>
+<P>(viii) Exposure of the pipeline to operating pressure exceeding established maximum operating pressure.</P>
+<P>(3) <I>Leak detection.</I> An operator must have a means to detect leaks on its pipeline system. An operator must evaluate the capability of its leak detection means and modify, as necessary, to protect the high consequence area. An operator's evaluation must, at least, consider, the following factors - length and size of the pipeline, type of product carried, the pipeline's proximity to the high consequence area, the swiftness of leak detection, location of nearest response personnel, leak history, and risk assessment results.</P>
+<P>(4) <I>Emergency Flow Restricting Devices (EFRD).</I> If an operator determines that an EFRD is needed on a pipeline segment to protect a high consequence area in the event of a hazardous liquid pipeline release, an operator must install the EFRD. In making this determination, an operator must, at least, consider the following factors - the swiftness of leak detection and pipeline shutdown capabilities, the type of commodity carried, the rate of potential leakage, the volume that can be released, topography or pipeline profile, the potential for ignition, proximity to power sources, location of nearest response personnel, specific terrain between the pipeline segment and the high consequence area, and benefits expected by reducing the spill size.</P>
+<P>(j) <I>What is a continual process of evaluation and assessment to maintain a pipeline's integrity?</I> - (1) <I>General.</I> After completing the baseline integrity assessment, an operator must continue to assess the line pipe at specified intervals and periodically evaluate the integrity of each pipeline segment that could affect a high consequence area.</P>
+<P>(2) <I>Evaluation.</I> An operator must conduct a periodic evaluation as frequently as needed to assure pipeline integrity. An operator must base the frequency of evaluation on risk factors specific to its pipeline, including the factors specified in paragraph (e) of this section. The evaluation must consider the results of the baseline and periodic integrity assessments, information analysis (paragraph (g) of this section), and decisions about remediation, and preventive and mitigative actions (paragraphs (h) and (i) of this section).</P>
+<P>(3) <I>Assessment intervals.</I> An operator must establish five-year intervals, not to exceed 68 months, for continually assessing the line pipe's integrity. An operator must base the assessment intervals on the risk the line pipe poses to the high consequence area to determine the priority for assessing the pipeline segments. An operator must establish the assessment intervals based on the factors specified in paragraph (e) of this section, the analysis of the results from the last integrity assessment, and the information analysis required by paragraph (g) of this section.</P>
+<P>(4) <I>Variance from the 5-year intervals in limited situations</I> - (i) <I>Engineering basis.</I> An operator may be able to justify an engineering basis for a longer assessment interval on a segment of line pipe. The justification must be supported by a reliable engineering evaluation combined with the use of other technology, such as external monitoring technology, that provides an understanding of the condition of the line pipe equivalent to that which can be obtained from the assessment methods allowed in paragraph (j)(5) of this section. An operator must notify OPS 270 days before the end of the five-year (or less) interval of the justification for a longer interval, and propose an alternative interval. An operator must send the notice to the address specified in paragraph (m) of this section.</P>
+<P>(ii) <I>Unavailable technology.</I> An operator may require a longer assessment period for a segment of line pipe (for example, because sophisticated internal inspection technology is not available). An operator must justify the reasons why it cannot comply with the required assessment period and must also demonstrate the actions it is taking to evaluate the integrity of the pipeline segment in the interim. An operator must notify OPS 180 days before the end of the five-year (or less) interval that the operator may require a longer assessment interval, and provide an estimate of when the assessment can be completed. An operator must send a notice to the address specified in paragraph (m) of this section.</P>
+<P>(5) <I>Assessment methods.</I> An operator must assess the integrity of the line pipe by any of the following methods. The methods an operator selects to assess low frequency electric resistance welded pipe or lap welded pipe susceptible to longitudinal seam failure must be capable of assessing seam integrity and of detecting corrosion and deformation anomalies.</P>
+<P>(i) Internal inspection tool or tools capable of detecting corrosion and deformation anomalies including dents, gouges and grooves;</P>
+<P>(ii) Pressure test conducted in accordance with subpart E of this part;</P>
+<P>(iii) External corrosion direct assessment in accordance with § 195.588; or</P>
+<P>(iv) Other technology that the operator demonstrates can provide an equivalent understanding of the condition of the line pipe. An operator choosing this option must notify OPS 90 days before conducting the assessment, by sending a notice to the address or facsimile number specified in paragraph (m) of this section.</P>
+<P>(k) <I>What methods to measure program effectiveness must be used?</I> An operator's program must include methods to measure whether the program is effective in assessing and evaluating the integrity of each pipeline segment and in protecting the high consequence areas. See Appendix C of this part for guidance on methods that can be used to evaluate a program's effectiveness.</P>
+<P>(l) <I>What records must an operator keep to demonstrate compliance?</I> (1) An operator must maintain, for the useful life of the pipeline, records that demonstrate compliance with the requirements of this subpart. At a minimum, an operator must maintain the following records for review during an inspection:</P>
+<P>(i) A written integrity management program in accordance with paragraph (b) of this section.</P>
+<P>(ii) Documents to support the decisions and analyses, including any modifications, justifications, deviations and determinations made, variances, and actions taken, to implement and evaluate each element of the integrity management program listed in paragraph (f) of this section.</P>
+<P>(2) See Appendix C of this part for examples of records an operator would be required to keep.</P>
+<P>(m) How does an operator notify PHMSA? An operator must provide any notification required by this section by:</P>
+<P>(1) Sending the notification by electronic mail to <I>InformationResourcesManager@dot.gov;</I> or</P>
+<P>(2) Sending the notification by mail to ATTN: Information Resources Manager, DOT/PHMSA/OPS, East Building, 2nd Floor, E22-321, 1200 New Jersey Ave SE., Washington, DC 20590.</P>
+<CITA TYPE="N">[Amdt. 195-70, 65 FR 75406, Dec. 1, 2000, as amended by Amdt. 195-74, 67 FR 1660, 1661, Jan. 14, 2002; Amdt. 195-76, 67 FR 2143, Jan. 16, 2002; 67 FR 46911, July 17, 2002; 70 FR 11140, Mar. 8, 2005; Amdt. 195-85, 70 FR 61576, Oct. 25, 2005; Amdt. 195-87, 72 FR 39017, July 17, 2007; 73 FR 16571, Mar. 28, 2008; 73 FR 31646, June 3, 2008; Amdt. 195-94, 75 FR 48607, Aug. 11, 2010; Amdt. 195-99, 80 FR 188, Jan. 5, 2015; Amdt. 195-100, 80 FR 12781, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+</DIV7>
+</DIV6>
+<DIV6 N="G" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-G&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart G&amp;quot;}">
+<HEAD>Subpart G - Qualification of Pipeline Personnel</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-67, 64 FR 46866, Aug. 27, 1999, unless otherwise noted.
+</PSPACE></SOURCE>
+<DIV8 N="195.505" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.505&quot;,&quot;citation&quot;:&quot;49 CFR 195.505&quot;}">
+<HEAD>§ 195.505 Qualification program.</HEAD>
+<P>Each operator shall have and follow a written qualification program. The program shall include provisions to:</P>
+<P>(a) Identify covered tasks;</P>
+<P>(b) Ensure through evaluation that individuals performing covered tasks are qualified;</P>
+<P>(c) Allow individuals that are not qualified pursuant to this subpart to perform a covered task if directed and observed by an individual that is qualified;</P>
+<P>(d) Evaluate an individual if the operator has reason to believe that the individual's performance of a covered task contributed to an accident as defined in Part 195;</P>
+<P>(e) Evaluate an individual if the operator has reason to believe that the individual is no longer qualified to perform a covered task;</P>
+<P>(f) Communicate changes that affect covered tasks to individuals performing those covered tasks;</P>
+<P>(g) Identify those covered tasks and the intervals at which evaluation of the individual's qualifications is needed;</P>
+<P>(h) After December 16, 2004, provide training, as appropriate, to ensure that individuals performing covered tasks have the necessary knowledge and skills to perform the tasks in a manner that ensures the safe operation of pipeline facilities; and</P>
+<P>(i) After December 16, 2004, notify the Administrator or a state agency participating under 49 U.S.C. Chapter 601 if the operator significantly modifies the program after the administrator or state agency has verified that it complies with this section. Notifications to PHMSA may be submitted by electronic mail to <I>InformationResourcesManager@dot.gov,</I> or by mail to ATTN: Information Resources Manager DOT/PHMSA/OPS, East Building, 2nd Floor, E22-321, New Jersey Avenue SE., Washington, DC 20590.</P>
+<CITA TYPE="N">[Amdt. 195-67, 64 FR 46866, Aug. 27, 1999, as amended by Amdt. 195-84, 70 FR 10336, Mar. 3, 2005; Amdt. 195-100, 80 FR 12780, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="H" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-H&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart H&amp;quot;}">
+<HEAD>Subpart H - Corrosion Control</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-73, 66 FR 67004, Dec. 27, 2001, unless otherwise noted.
+</PSPACE></SOURCE>
+<DIV8 N="195.555" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.555&quot;,&quot;citation&quot;:&quot;49 CFR 195.555&quot;}">
+<HEAD>§ 195.555 What are the qualifications for supervisors?</HEAD>
+<P>You must require and verify that supervisors maintain a thorough knowledge of that portion of the corrosion control procedures established under § 195.402(c)(3) for which they are responsible for insuring compliance.</P>
+</DIV8>
+
+<DIV8 N="195.567" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.567&quot;,&quot;citation&quot;:&quot;49 CFR 195.567&quot;}">
+<HEAD>§ 195.567 Which pipelines must have test leads and what must I do to install and maintain the leads?</HEAD>
+<P>(a) <I>General.</I> Except for offshore pipelines, each buried or submerged pipeline or segment of pipeline under cathodic protection required by this subpart must have electrical test leads for external corrosion control. However, this requirement does not apply until December 27, 2004 to pipelines or pipeline segments on which test leads were not required by regulations in effect before January 28, 2002.</P>
+<P>(b) <I>Installation.</I> You must install test leads as follows:</P>
+<P>(1) Locate the leads at intervals frequent enough to obtain electrical measurements indicating the adequacy of cathodic protection.</P>
+<P>(2) Provide enough looping or slack so backfilling will not unduly stress or break the lead and the lead will otherwise remain mechanically secure and electrically conductive.</P>
+<P>(3) Prevent lead attachments from causing stress concentrations on pipe.</P>
+<P>(4) For leads installed in conduits, suitably insulate the lead from the conduit.</P>
+<P>(5) At the connection to the pipeline, coat each bared test lead wire and bared metallic area with an electrical insulating material compatible with the pipe coating and the insulation on the wire.</P>
+<P>(c) <I>Maintenance.</I> You must maintain the test lead wires in a condition that enables you to obtain electrical measurements to determine whether cathodic protection complies with § 195.571.</P>
+</DIV8>
+
+<DIV8 N="195.571" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.571&quot;,&quot;citation&quot;:&quot;49 CFR 195.571&quot;}">
+<HEAD>§ 195.571 What criteria must I use to determine the adequacy of cathodic protection?</HEAD>
+<P>Cathodic protection required by this subpart must comply with one or more of the applicable criteria and other considerations for cathodic protection contained paragraphs 6.2.2, 6.2.3, 6.2.4, 6.2.5 and 6.3 in NACE SP 0169 (incorporated by reference, <I>see</I> § 195.3).</P>
+<CITA TYPE="N">[Amdt. 195-100, 80 FR 12781, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.573" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.573&quot;,&quot;citation&quot;:&quot;49 CFR 195.573&quot;}">
+<HEAD>§ 195.573 What must I do to monitor external corrosion control?</HEAD>
+<P>(a) <I>Protected pipelines.</I> You must do the following to determine whether cathodic protection required by this subpart complies with § 195.571:</P>
+<P>(1) Conduct tests on the protected pipeline at least once each calendar year, but with intervals not exceeding 15 months. However, if tests at those intervals are impractical for separately protected short sections of bare or ineffectively coated pipelines, testing may be done at least once every 3 calendar years, but with intervals not exceeding 39 months.</P>
+<P>(2) Identify not more than 2 years after cathodic protection is installed, the circumstances in which a close-interval survey or comparable technology is practicable and necessary to accomplish the objectives of paragraph 10.1.1.3 of NACE SP 0169 (incorporated by reference, <I>see</I> § 195.3).</P>
+<P>(b) <I>Unprotected pipe.</I> You must reevaluate your unprotected buried or submerged pipe and cathodically protect the pipe in areas in which active corrosion is found, as follows:</P>
+<P>(1) Determine the areas of active corrosion by electrical survey, or where an electrical survey is impractical, by other means that include review and analysis of leak repair and inspection records, corrosion monitoring records, exposed pipe inspection records, and the pipeline environment.</P>
+<P>(2) For the period in the first column, the second column prescribes the frequency of evaluation.</P>
+<DIV width="100%"><DIV class="gpotbl_div">
+<TABLE border="1" cellpadding="1" cellspacing="1" class="gpo_table" frame="void" width="100%">
+<THEAD>
+<TR>
+<TH class="center border-top-single border-bottom-single border-right-single">Period</TH>
+<TH class="center border-top-single border-bottom-single">Evaluation frequency</TH>
+</TR>
+</THEAD>
+<TBODY>
+<TR>
+<TD class="left border-right-single">Before December 29, 2003</TD>
+<TD class="left">At least once every 5 calendar years, but with intervals not exceeding 63 months.</TD>
+</TR>
+<TR>
+<TD class="left border-bottom-single border-right-single">Beginning December 29, 2003</TD>
+<TD class="left border-bottom-single">At least once every 3 calendar years, but with intervals not exceeding 39 months.</TD>
+</TR>
+</TBODY>
+</TABLE>
+</DIV></DIV>
+<P>(c) <I>Rectifiers and other devices.</I> You must electrically check for proper performance each device in the first column at the frequency stated in the second column.</P>
+<DIV width="100%"><DIV class="gpotbl_div">
+<TABLE border="1" cellpadding="1" cellspacing="1" class="gpo_table" frame="void" width="100%">
+<THEAD>
+<TR>
+<TH class="center border-top-single border-bottom-single border-right-single">Device</TH>
+<TH class="center border-top-single border-bottom-single">Check frequency</TH>
+</TR>
+</THEAD>
+<TBODY>
+<TR>
+<TD class="left border-right-single">Rectifier</TD>
+<TD class="left">At least six times each calendar year, but with intervals not exceeding 2<sup>1</sup>⁄<sub>2</sub> months.</TD>
+</TR>
+<TR>
+<TD class="left border-right-single">Reverse current switch</TD>
+<TD class="left" />
+</TR>
+<TR>
+<TD class="left border-right-single">Diode</TD>
+<TD class="left" />
+</TR>
+<TR>
+<TD class="left border-bottom-single border-right-single">Interference bond whose failure would jeopardize structural protection</TD>
+<TD class="left border-bottom-single" />
+</TR>
+<TR>
+<TD class="left border-bottom-single border-right-single">Other interference bond</TD>
+<TD class="left border-bottom-single">At least once each calendar year, but with intervals not exceeding 15 months.</TD>
+</TR>
+</TBODY>
+</TABLE>
+</DIV></DIV>
+<P>(d) <I>Breakout tanks.</I> You must inspect each cathodic protection system used to control corrosion on the bottom of an aboveground breakout tank to ensure that operation and maintenance of the system are in accordance with API RP 651 (incorporated by reference, <I>see</I> § 195.3). However, this inspection is not required if you note in the corrosion control procedures established under § 195.402(c)(3) why complying with all or certain operation and maintenance provisions of API RP 651 is not necessary for the safety of the tank.</P>
+<P>(e) <I>Corrective action.</I> You must correct any identified deficiency in corrosion control as required by § 195.401(b). However, if the deficiency involves a pipeline in an integrity management program under § 195.452, you must correct the deficiency as required by § 195.452(h).</P>
+<CITA TYPE="N">[Amdt. 195-73, 66 FR 67004, Dec. 27, 2001; 67 FR 70118, Nov. 20, 2002, as amended by Amdt. 195-86, 71 FR 33411, June 9, 2006; Amdt. 195-94, 75 FR 48607, Aug. 11, 2010; Amdt. 195-99, 80 FR 188, Jan. 5, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.575" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.575&quot;,&quot;citation&quot;:&quot;49 CFR 195.575&quot;}">
+<HEAD>§ 195.575 Which facilities must I electrically isolate and what inspections, tests, and safeguards are required?</HEAD>
+<P>(a) You must electrically isolate each buried or submerged pipeline from other metallic structures, unless you electrically interconnect and cathodically protect the pipeline and the other structures as a single unit.</P>
+<P>(b) You must install one or more insulating devices where electrical isolation of a portion of a pipeline is necessary to facilitate the application of corrosion control.</P>
+<P>(c) You must inspect and electrically test each electrical isolation to assure the isolation is adequate.</P>
+<P>(d) If you install an insulating device in an area where a combustible atmosphere is reasonable to foresee, you must take precautions to prevent arcing.</P>
+<P>(e) If a pipeline is in close proximity to electrical transmission tower footings, ground cables, or counterpoise, or in other areas where it is reasonable to foresee fault currents or an unusual risk of lightning, you must protect the pipeline against damage from fault currents or lightning and take protective measures at insulating devices.</P>
+</DIV8>
+
+<DIV8 N="195.579" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.579&quot;,&quot;citation&quot;:&quot;49 CFR 195.579&quot;}">
+<HEAD>§ 195.579 What must I do to mitigate internal corrosion?</HEAD>
+<P>(a) <I>General.</I> If you transport any hazardous liquid or carbon dioxide that would corrode the pipeline, you must investigate the corrosive effect of the hazardous liquid or carbon dioxide on the pipeline and take adequate steps to mitigate internal corrosion.</P>
+<P>(b) <I>Inhibitors.</I> If you use corrosion inhibitors to mitigate internal corrosion, you must—</P>
+<P>(1) Use inhibitors in sufficient quantity to protect the entire part of the pipeline system that the inhibitors are designed to protect;</P>
+<P>(2) Use coupons or other monitoring equipment to determine the effectiveness of the inhibitors in mitigating internal corrosion; and</P>
+<P>(3) Examine the coupons or other monitoring equipment at least twice each calendar year, but with intervals not exceeding 7
+<FR>1/2</FR> months.</P>
+<P>(c) <I>Removing pipe.</I> Whenever you remove pipe from a pipeline, you must inspect the internal surface of the pipe for evidence of corrosion. If you find internal corrosion requiring corrective action under § 195.585, you must investigate circumferentially and longitudinally beyond the removed pipe (by visual examination, indirect method, or both) to determine whether additional corrosion requiring remedial action exists in the vicinity of the removed pipe.</P>
+<P>(d) <I>Breakout tanks.</I> After October 2, 2000, when you install a tank bottom lining in an aboveground breakout tank built to API Spec 12F (incorporated by reference, <I>see</I> § 195.3), API Std 620 (incorporated by reference, <I>see</I> § 195.3), API Std 650 (incorporated by reference, <I>see</I> § 195.3), or API Std 650's predecessor, Standard 12C, you must install the lining in accordance with API RP 652 (incorporated by reference, <I>see</I> § 195.3). However, you don't need to comply with API RP 652 when installing any tank for which you note in the corrosion control procedures established under § 195.402(c)(3) why compliance with all or certain provisions of API RP 652 is not necessary for the safety of the tank.</P>
+<CITA TYPE="N">[Amdt. 195-73, 66 FR 67004, Dec. 27, 2001, as amended by Amdt. 195-99, 80 FR 188, Jan. 5, 2015]
+</CITA>
+</DIV8>
+
+<DIV8 N="195.581" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.581&quot;,&quot;citation&quot;:&quot;49 CFR 195.581&quot;}">
+<HEAD>§ 195.581 Which pipelines must I protect against atmospheric corrosion and what coating material may I use?</HEAD>
+<P>(a) You must clean and coat each pipeline or portion of pipeline that is exposed to the atmosphere, except pipelines under paragraph (c) of this section.</P>
+<P>(b) Coating material must be suitable for the prevention of atmospheric corrosion.</P>
+<P>(c) Except portions of pipelines in offshore splash zones or soil-to-air interfaces, you need not protect against atmospheric corrosion any pipeline for which you demonstrate by test, investigation, or experience appropriate to the environment of the pipeline that corrosion will—</P>
+<P>(1) Only be a light surface oxide; or</P>
+<P>(2) Not affect the safe operation of the pipeline before the next scheduled inspection.</P>
+</DIV8>
+
+<DIV8 N="195.583" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.583&quot;,&quot;citation&quot;:&quot;49 CFR 195.583&quot;}">
+<HEAD>§ 195.583 What must I do to monitor atmospheric corrosion control?</HEAD>
+<P>(a) You must inspect each pipeline or portion of pipeline that is exposed to the atmosphere for evidence of atmospheric corrosion, as follows:</P>
+<DIV width="100%"><DIV class="gpotbl_div">
+<TABLE border="1" cellpadding="1" cellspacing="1" class="gpo_table" frame="void" width="100%">
+<THEAD>
+<TR>
+<TH class="center border-top-single border-bottom-single border-right-single">If the pipeline is<br />located:</TH>
+<TH class="center border-top-single border-bottom-single">Then the frequency of inspection is:</TH>
+</TR>
+</THEAD>
+<TBODY>
+<TR>
+<TD class="left border-right-single">Onshore</TD>
+<TD class="left">At least once every 3 calendar years, but with intervals not exceeding 39 months.</TD>
+</TR>
+<TR>
+<TD class="left border-bottom-single border-right-single">Offshore</TD>
+<TD class="left border-bottom-single">At least once each calendar year, but with intervals not exceeding 15 months.</TD>
+</TR>
+</TBODY>
+</TABLE>
+</DIV></DIV>
+<P>(b) During inspections you must give particular attention to pipe at soil-to-air interfaces, under thermal insulation, under disbonded coatings, at pipe supports, in splash zones, at deck penetrations, and in spans over water.</P>
+<P>(c) If you find atmospheric corrosion during an inspection, you must provide protection against the corrosion as required by § 195.581.</P>
+</DIV8>
+
+<DIV8 N="195.589" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.589&quot;,&quot;citation&quot;:&quot;49 CFR 195.589&quot;}">
+<HEAD>§ 195.589 What corrosion control information do I have to maintain?</HEAD>
+<P>(a) You must maintain current records or maps to show the location of—</P>
+<P>(1) Cathodically protected pipelines;</P>
+<P>(2) Cathodic protection facilities, including galvanic anodes, installed after January 28, 2002; and</P>
+<P>(3) Neighboring structures bonded to cathodic protection systems.</P>
+<P>(b) Records or maps showing a stated number of anodes, installed in a stated manner or spacing, need not show specific distances to each buried anode.</P>
+<P>(c) You must maintain a record of each analysis, check, demonstration, examination, inspection, investigation, review, survey, and test required by this subpart in sufficient detail to demonstrate the adequacy of corrosion control measures or that corrosion requiring control measures does not exist. You must retain these records for at least 5 years, except that records related to §§ 195.569, 195.573(a) and (b), and 195.579(b)(3) and (c) must be retained for as long as the pipeline remains in service.</P>
+</DIV8>
+
+</DIV6></DIV5>

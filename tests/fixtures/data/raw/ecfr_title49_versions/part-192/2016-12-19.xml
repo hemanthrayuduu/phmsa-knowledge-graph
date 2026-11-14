@@ -1,0 +1,357 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DIV5 N="192" TYPE="PART" VOLUME="3" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192&amp;quot;}">
+<HEAD>PART 192 - TRANSPORTATION OF NATURAL AND OTHER GAS BY PIPELINE: MINIMUM FEDERAL SAFETY STANDARDS
+</HEAD>
+<AUTH>
+<HED>Authority:</HED><PSPACE>49 U.S.C. 5103, 60102, 60104, 60108, 60109, 60110, 60113, 60116 and 60118, 60137; and 49 CFR 1.97.
+</PSPACE>
+<XREF ID="20161219" REFID="59">Link to an amendment published at 81 FR 91871, December 19, 2016.</XREF></AUTH>
+<SOURCE>
+<HED>Source:</HED><PSPACE>35 FR 13257, Aug. 19, 1970, unless otherwise noted.
+</PSPACE></SOURCE>
+<EDNOTE>
+<HED>Editorial Note:</HED><PSPACE>Nomenclature changes to part 192 appear at 71 FR 33406, June 9, 2006.</PSPACE></EDNOTE>
+<DIV6 N="A" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-A&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart A&amp;quot;}">
+<HEAD>Subpart A - General</HEAD>
+<DIV8 N="192.13" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.13&quot;,&quot;citation&quot;:&quot;49 CFR 192.13&quot;}">
+<HEAD>§ 192.13 What general requirements apply to pipelines regulated under this part?</HEAD>
+<P>(a) No person may operate a segment of pipeline listed in the first column that is readied for service after the date in the second column, unless:</P>
+<P>(1) The pipeline has been designed, installed, constructed, initially inspected, and initially tested in accordance with this part; or</P>
+<P>(2) The pipeline qualifies for use under this part according to the requirements in § 192.14.</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">Pipeline
+</TH><TH class="gpotbl_colhed" scope="col">Date
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Offshore gathering line</TD><TD align="left" class="gpotbl_cell">July 31, 1977.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Regulated onshore gathering line to which this part did not apply until April 14, 2006</TD><TD align="left" class="gpotbl_cell">March 15 2007.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">All other pipelines</TD><TD align="left" class="gpotbl_cell">March 12, 1971.</TD></TR></TABLE></DIV></DIV>
+<P>(b) No person may operate a segment of pipeline listed in the first column that is replaced, relocated, or otherwise changed after the date in the second column, unless the replacement, relocation or change has been made according to the requirements in this part.</P>
+<DIV width="100%"><DIV class="gpotbl_div"><TABLE border="1" cellpadding="1" cellspacing="1" class="gpotbl_table" frame="void" width="100%"><TR><TH class="gpotbl_colhed" scope="col">Pipeline
+</TH><TH class="gpotbl_colhed" scope="col">Date
+</TH></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Offshore gathering line</TD><TD align="left" class="gpotbl_cell">July 31, 1977.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">Regulated onshore gathering line to which this part did not apply until April 14, 2006</TD><TD align="left" class="gpotbl_cell">March 15, 2007.
+</TD></TR><TR><TD align="left" class="gpotbl_cell" scope="row">All other pipelines</TD><TD align="left" class="gpotbl_cell">November 12, 1970.</TD></TR></TABLE></DIV></DIV>
+<P>(c) Each operator shall maintain, modify as appropriate, and follow the plans, procedures, and programs that it is required to establish under this part.</P>
+<CITA TYPE="N">[35 FR 13257, Aug. 19, 1970, as amended by Amdt. 192-27, 41 FR 34605, Aug. 16, 1976; Amdt. 192-30, 42 FR 60148, Nov. 25, 1977; Amdt. 192-102, 71 FR 13303, Mar. 15, 2006]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="B" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-B&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart B&amp;quot;}">
+<HEAD>Subpart B - Materials</HEAD>
+</DIV6>
+<DIV6 N="C" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-C&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart C&amp;quot;}">
+<HEAD>Subpart C - Pipe Design</HEAD>
+</DIV6>
+<DIV6 N="D" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-D&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart D&amp;quot;}">
+<HEAD>Subpart D - Design of Pipeline Components</HEAD>
+<DIV8 N="192.163" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.163&quot;,&quot;citation&quot;:&quot;49 CFR 192.163&quot;}">
+<HEAD>§ 192.163 Compressor stations: Design and construction.</HEAD>
+<P>(a) <I>Location of compressor building.</I> Except for a compressor building on a platform located offshore or in inland navigable waters, each main compressor building of a compressor station must be located on property under the control of the operator. It must be far enough away from adjacent property, not under control of the operator, to minimize the possibility of fire being communicated to the compressor building from structures on adjacent property. There must be enough open space around the main compressor building to allow the free movement of fire-fighting equipment.</P>
+<P>(b) <I>Building construction.</I> Each building on a compressor station site must be made of noncombustible materials if it contains either—</P>
+<P>(1) Pipe more than 2 inches (51 millimeters) in diameter that is carrying gas under pressure; or</P>
+<P>(2) Gas handling equipment other than gas utilization equipment used for domestic purposes.</P>
+<P>(c) <I>Exits.</I> Each operating floor of a main compressor building must have at least two separated and unobstructed exits located so as to provide a convenient possibility of escape and an unobstructed passage to a place of safety. Each door latch on an exit must be of a type which can be readily opened from the inside without a key. Each swinging door located in an exterior wall must be mounted to swing outward.</P>
+<P>(d) <I>Fenced areas.</I> Each fence around a compressor station must have at least two gates located so as to provide a convenient opportunity for escape to a place of safety, or have other facilities affording a similarly convenient exit from the area. Each gate located within 200 feet (61 meters) of any compressor plant building must open outward and, when occupied, must be openable from the inside without a key.</P>
+<P>(e) <I>Electrical facilities.</I> Electrical equipment and wiring installed in compressor stations must conform to the NFPA-70, so far as that code is applicable.</P>
+<CITA TYPE="N">[35 FR 13257, Aug. 19, 1970, as amended by Amdt. 192-27, 41 FR 34605, Aug. 16, 1976; Amdt. 192-37, 46 FR 10159, Feb. 2, 1981; 58 FR 14521, Mar. 18, 1993; Amdt. 192-85, 63 FR 37502, 37503, July 13, 1998; Amdt. 192-119, 80 FR 181, Jan. 5, 2015]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="E" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-E&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart E&amp;quot;}">
+<HEAD>Subpart E - Welding of Steel in Pipelines</HEAD>
+<DIV8 N="192.225" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.225&quot;,&quot;citation&quot;:&quot;49 CFR 192.225&quot;}">
+<HEAD>§ 192.225 Welding procedures.</HEAD>
+<P>(a) Welding must be performed by a qualified welder or welding operator in accordance with welding procedures qualified under section 5, section 12, or Appendix A of API Std 1104 (incorporated by reference, <I>see</I> § 192.7) or section IX ASME Boiler and Pressure Vessel Code (BPVC) (incorporated by reference, <I>see</I> § 192.7), to produce welds which meet the requirements of this subpart. The quality of the test welds used to qualify welding procedures must be determined by destructive testing in accordance with the referenced welding standard(s).</P>
+<P>(b) Each welding procedure must be recorded in detail, including the results of the qualifying tests. This record must be retained and followed whenever the procedure is used.</P>
+<CITA TYPE="N">[Amdt. 192-52, 51 FR 20297, June 4, 1986; Amdt. 192-94, 69 FR 32894, June 14, 2004; Amdt. 192-119, 80 FR 181, Jan. 5, 2015; Amdt. 192-120, 80 FR 12778, Mar. 11, 2015]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="F" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-F&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart F&amp;quot;}">
+<HEAD>Subpart F - Joining of Materials Other Than by Welding</HEAD>
+</DIV6>
+<DIV6 N="G" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-G&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart G&amp;quot;}">
+<HEAD>Subpart G - General Construction Requirements for Transmission Lines and Mains</HEAD>
+<DIV8 N="192.303" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.303&quot;,&quot;citation&quot;:&quot;49 CFR 192.303&quot;}">
+<HEAD>§ 192.303 Compliance with specifications or standards.</HEAD>
+<P>Each transmission line or main must be constructed in accordance with comprehensive written specifications or standards that are consistent with this part.</P>
+</DIV8>
+
+</DIV6>
+<DIV6 N="H" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-H&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart H&amp;quot;}">
+<HEAD>Subpart H - Customer Meters, Service Regulators, and Service Lines</HEAD>
+</DIV6>
+<DIV6 N="I" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-I&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart I&amp;quot;}">
+<HEAD>Subpart I - Requirements for Corrosion Control</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-4, 36 FR 12302, June 30, 1971, unless otherwise noted.
+</PSPACE></SOURCE>
+<DIV8 N="192.452" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.452&quot;,&quot;citation&quot;:&quot;49 CFR 192.452&quot;}">
+<HEAD>§ 192.452 How does this subpart apply to converted pipelines and regulated onshore gathering lines?</HEAD>
+<P>(a) <I>Converted pipelines.</I> Notwithstanding the date the pipeline was installed or any earlier deadlines for compliance, each pipeline which qualifies for use under this part in accordance with § 192.14 must meet the requirements of this subpart specifically applicable to pipelines installed before August 1, 1971, and all other applicable requirements within 1 year after the pipeline is readied for service. However, the requirements of this subpart specifically applicable to pipelines installed after July 31, 1971, apply if the pipeline substantially meets those requirements before it is readied for service or it is a segment which is replaced, relocated, or substantially altered.</P>
+<P>(b) <I>Regulated onshore gathering lines.</I> For any regulated onshore gathering line under § 192.9 existing on April 14, 2006, that was not previously subject to this part, and for any onshore gathering line that becomes a regulated onshore gathering line under § 192.9 after April 14, 2006, because of a change in class location or increase in dwelling density:</P>
+<P>(1) The requirements of this subpart specifically applicable to pipelines installed before August 1, 1971, apply to the gathering line regardless of the date the pipeline was actually installed; and</P>
+<P>(2) The requirements of this subpart specifically applicable to pipelines installed after July 31, 1971, apply only if the pipeline substantially meets those requirements.</P>
+<CITA TYPE="N">[Amdt. 192-30, 42 FR 60148, Nov. 25, 1977, as amended by Amdt. 192-102, 71 FR 13303, Mar. 15, 2006]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.465" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.465&quot;,&quot;citation&quot;:&quot;49 CFR 192.465&quot;}">
+<HEAD>§ 192.465 External corrosion control: Monitoring.</HEAD>
+<P>(a) Each pipeline that is under cathodic protection must be tested at least once each calendar year, but with intervals not exceeding 15 months, to determine whether the cathodic protection meets the requirements of § 192.463. However, if tests at those intervals are impractical for separately protected short sections of mains or transmission lines, not in excess of 100 feet (30 meters), or separately protected service lines, these pipelines may be surveyed on a sampling basis. At least 10 percent of these protected structures, distributed over the entire system must be surveyed each calendar year, with a different 10 percent checked each subsequent year, so that the entire system is tested in each 10-year period.</P>
+<P>(b) Each cathodic protection rectifier or other impressed current power source must be inspected six times each calendar year, but with intervals not exceeding 2
+<FR>1/2</FR> months, to insure that it is operating.</P>
+<P>(c) Each reverse current switch, each diode, and each interference bond whose failure would jeopardize structure protection must be electrically checked for proper performance six times each calendar year, but with intervals not exceeding 2
+<FR>1/2</FR> months. Each other interference bond must be checked at least once each calendar year, but with intervals not exceeding 15 months.</P>
+<P>(d) Each operator shall take prompt remedial action to correct any deficiencies indicated by the monitoring.</P>
+<P>(e) After the initial evaluation required by §§ 192.455(b) and (c) and 192.457(b), each operator must, not less than every 3 years at intervals not exceeding 39 months, reevaluate its unprotected pipelines and cathodically protect them in accordance with this subpart in areas in which active corrosion is found. The operator must determine the areas of active corrosion by electrical survey. However, on distribution lines and where an electrical survey is impractical on transmission lines, areas of active corrosion may be determined by other means that include review and analysis of leak repair and inspection records, corrosion monitoring records, exposed pipe inspection records, and the pipeline environment.</P>
+<CITA TYPE="N">[Amdt. 192-4, 36 FR 12302, June 30, 1971, as amended by Amdt. 192-33, 43 FR 39390, Sept. 5, 1978; Amdt. 192-35A, 45 FR 23441, Apr. 7, 1980; Amdt. 192-85, 63 FR 37504, July 13, 1998; Amdt. 192-93, 68 FR 53900, Sept. 15, 2003; Amdt. 192-114, 75 FR 48603, Aug. 11, 2010]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="J" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-J&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart J&amp;quot;}">
+<HEAD>Subpart J - Test Requirements</HEAD>
+</DIV6>
+<DIV6 N="K" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-K&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart K&amp;quot;}">
+<HEAD>Subpart K - Uprating</HEAD>
+</DIV6>
+<DIV6 N="L" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-L&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart L&amp;quot;}">
+<HEAD>Subpart L - Operations</HEAD>
+<DIV8 N="192.603" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.603&quot;,&quot;citation&quot;:&quot;49 CFR 192.603&quot;}">
+<HEAD>§ 192.603 General provisions.</HEAD>
+<P>(a) No person may operate a segment of pipeline unless it is operated in accordance with this subpart.</P>
+<P>(b) Each operator shall keep records necessary to administer the procedures established under § 192.605.</P>
+<P>(c) The Associate Administrator or the State Agency that has submitted a current certification under the pipeline safety laws, (49 U.S.C. 60101 <I>et seq.</I>) with respect to the pipeline facility governed by an operator's plans and procedures may, after notice and opportunity for hearing as provided in 49 CFR 190.206 or the relevant State procedures, require the operator to amend its plans and procedures as necessary to provide a reasonable level of safety.</P>
+<CITA TYPE="N">[35 FR 13257, Aug. 19, 1970, as amended by Amdt. 192-66, 56 FR 31090, July 9, 1991; Amdt. 192-71, 59 FR 6584, Feb. 11, 1994; Amdt. 192-75, 61 FR 18517, Apr. 26, 1996; Amdt. 192-118, 78 FR 58915, Sept. 25, 2013]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.605" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.605&quot;,&quot;citation&quot;:&quot;49 CFR 192.605&quot;}">
+<HEAD>§ 192.605 Procedural manual for operations, maintenance, and emergencies.</HEAD>
+<P>(a) <I>General.</I> Each operator shall prepare and follow for each pipeline, a manual of written procedures for conducting operations and maintenance activities and for emergency response. For transmission lines, the manual must also include procedures for handling abnormal operations. This manual must be reviewed and updated by the operator at intervals not exceeding 15 months, but at least once each calendar year. This manual must be prepared before operations of a pipeline system commence. Appropriate parts of the manual must be kept at locations where operations and maintenance activities are conducted.</P>
+<P>(b) <I>Maintenance and normal operations.</I> The manual required by paragraph (a) of this section must include procedures for the following, if applicable, to provide safety during maintenance and operations.</P>
+<P>(1) Operating, maintaining, and repairing the pipeline in accordance with each of the requirements of this subpart and subpart M of this part.</P>
+<P>(2) Controlling corrosion in accordance with the operations and maintenance requirements of subpart I of this part.</P>
+<P>(3) Making construction records, maps, and operating history available to appropriate operating personnel.</P>
+<P>(4) Gathering of data needed for reporting incidents under Part 191 of this chapter in a timely and effective manner.</P>
+<P>(5) Starting up and shutting down any part of the pipeline in a manner designed to assure operation within the MAOP limits prescribed by this part, plus the build-up allowed for operation of pressure-limiting and control devices.</P>
+<P>(6) Maintaining compressor stations, including provisions for isolating units or sections of pipe and for purging before returning to service.</P>
+<P>(7) Starting, operating and shutting down gas compressor units.</P>
+<P>(8) Periodically reviewing the work done by operator personnel to determine the effectiveness, and adequacy of the procedures used in normal operation and maintenance and modifying the procedures when deficiencies are found.</P>
+<P>(9) Taking adequate precautions in excavated trenches to protect personnel from the hazards of unsafe accumulations of vapor or gas, and making available when needed at the excavation, emergency rescue equipment, including a breathing apparatus and, a rescue harness and line.</P>
+<P>(10) Systematic and routine testing and inspection of pipe-type or bottle-type holders including—</P>
+<P>(i) Provision for detecting external corrosion before the strength of the container has been impaired;</P>
+<P>(ii) Periodic sampling and testing of gas in storage to determine the dew point of vapors contained in the stored gas which, if condensed, might cause internal corrosion or interfere with the safe operation of the storage plant; and</P>
+<P>(iii) Periodic inspection and testing of pressure limiting equipment to determine that it is in safe operating condition and has adequate capacity.</P>
+<P>(11) Responding promptly to a report of a gas odor inside or near a building, unless the operator's emergency procedures under § 192.615(a)(3) specifically apply to these reports.</P>
+<P>(12) Implementing the applicable control room management procedures required by § 192.631.</P>
+<P>(c) <I>Abnormal operation.</I> For transmission lines, the manual required by paragraph (a) of this section must include procedures for the following to provide safety when operating design limits have been exceeded:</P>
+<P>(1) Responding to, investigating, and correcting the cause of:</P>
+<P>(i) Unintended closure of valves or shutdowns;</P>
+<P>(ii) Increase or decrease in pressure or flow rate outside normal operating limits;</P>
+<P>(iii) Loss of communications;</P>
+<P>(iv) Operation of any safety device; and</P>
+<P>(v) Any other foreseeable malfunction of a component, deviation from normal operation, or personnel error, which may result in a hazard to persons or property.</P>
+<P>(2) Checking variations from normal operation after abnormal operation has ended at sufficient critical locations in the system to determine continued integrity and safe operation.</P>
+<P>(3) Notifying responsible operator personnel when notice of an abnormal operation is received.</P>
+<P>(4) Periodically reviewing the response of operator personnel to determine the effectiveness of the procedures controlling abnormal operation and taking corrective action where deficiencies are found.</P>
+<P>(5) The requirements of this paragraph (c) do not apply to natural gas distribution operators that are operating transmission lines in connection with their distribution system.</P>
+<P>(d) <I>Safety-related condition reports.</I> The manual required by paragraph (a) of this section must include instructions enabling personnel who perform operation and maintenance activities to recognize conditions that potentially may be safety-related conditions that are subject to the reporting requirements of § 191.23 of this subchapter.</P>
+<P>(e) <I>Surveillance, emergency response, and accident investigation.</I> The procedures required by §§ 192.613(a), 192.615, and 192.617 must be included in the manual required by paragraph (a) of this section.</P>
+<CITA TYPE="N">[Amdt. 192-71, 59 FR 6584, Feb. 11, 1994, as amended by Amdt. 192-71A, 60 FR 14381, Mar. 17, 1995; Amdt. 192-93, 68 FR 53901, Sept. 15, 2003; Amdt. 192-112, 74 FR 63327, Dec. 3, 2009]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.615" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.615&quot;,&quot;citation&quot;:&quot;49 CFR 192.615&quot;}">
+<HEAD>§ 192.615 Emergency plans.</HEAD>
+<P>(a) Each operator shall establish written procedures to minimize the hazard resulting from a gas pipeline emergency. At a minimum, the procedures must provide for the following:</P>
+<P>(1) Receiving, identifying, and classifying notices of events which require immediate response by the operator.</P>
+<P>(2) Establishing and maintaining adequate means of communication with appropriate fire, police, and other public officials.</P>
+<P>(3) Prompt and effective response to a notice of each type of emergency, including the following:</P>
+<P>(i) Gas detected inside or near a building.</P>
+<P>(ii) Fire located near or directly involving a pipeline facility.</P>
+<P>(iii) Explosion occurring near or directly involving a pipeline facility.</P>
+<P>(iv) Natural disaster.</P>
+<P>(4) The availability of personnel, equipment, tools, and materials, as needed at the scene of an emergency.</P>
+<P>(5) Actions directed toward protecting people first and then property.</P>
+<P>(6) Emergency shutdown and pressure reduction in any section of the operator's pipeline system necessary to minimize hazards to life or property.</P>
+<P>(7) Making safe any actual or potential hazard to life or property.</P>
+<P>(8) Notifying appropriate fire, police, and other public officials of gas pipeline emergencies and coordinating with them both planned responses and actual responses during an emergency.</P>
+<P>(9) Safely restoring any service outage.</P>
+<P>(10) Beginning action under § 192.617, if applicable, as soon after the end of the emergency as possible.</P>
+<P>(11) Actions required to be taken by a controller during an emergency in accordance with § 192.631.</P>
+<P>(b) Each operator shall:</P>
+<P>(1) Furnish its supervisors who are responsible for emergency action a copy of that portion of the latest edition of the emergency procedures established under paragraph (a) of this section as necessary for compliance with those procedures.</P>
+<P>(2) Train the appropriate operating personnel to assure that they are knowledgeable of the emergency procedures and verify that the training is effective.</P>
+<P>(3) Review employee activities to determine whether the procedures were effectively followed in each emergency.</P>
+<P>(c) Each operator shall establish and maintain liaison with appropriate fire, police, and other public officials to:</P>
+<P>(1) Learn the responsibility and resources of each government organization that may respond to a gas pipeline emergency;</P>
+<P>(2) Acquaint the officials with the operator's ability in responding to a gas pipeline emergency;</P>
+<P>(3) Identify the types of gas pipeline emergencies of which the operator notifies the officials; and</P>
+<P>(4) Plan how the operator and officials can engage in mutual assistance to minimize hazards to life or property.</P>
+<CITA TYPE="N">[Amdt. 192-24, 41 FR 13587, Mar. 31, 1976, as amended by Amdt. 192-71, 59 FR 6585, Feb. 11, 1994; Amdt. 192-112, 74 FR 63327, Dec. 3, 2009]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.616" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.616&quot;,&quot;citation&quot;:&quot;49 CFR 192.616&quot;}">
+<HEAD>§ 192.616 Public awareness.</HEAD>
+<P>(a) Except for an operator of a master meter or petroleum gas system covered under paragraph (j) of this section, each pipeline operator must develop and implement a written continuing public education program that follows the guidance provided in the American Petroleum Institute's (API) Recommended Practice (RP) 1162 (incorporated by reference, <I>see</I> § 192.7).</P>
+<P>(b) The operator's program must follow the general program recommendations of API RP 1162 and assess the unique attributes and characteristics of the operator's pipeline and facilities.</P>
+<P>(c) The operator must follow the general program recommendations, including baseline and supplemental requirements of API RP 1162, unless the operator provides justification in its program or procedural manual as to why compliance with all or certain provisions of the recommended practice is not practicable and not necessary for safety.</P>
+<P>(d) The operator's program must specifically include provisions to educate the public, appropriate government organizations, and persons engaged in excavation related activities on:</P>
+<P>(1) Use of a one-call notification system prior to excavation and other damage prevention activities;</P>
+<P>(2) Possible hazards associated with unintended releases from a gas pipeline facility;</P>
+<P>(3) Physical indications that such a release may have occurred;</P>
+<P>(4) Steps that should be taken for public safety in the event of a gas pipeline release; and</P>
+<P>(5) Procedures for reporting such an event.</P>
+<P>(e) The program must include activities to advise affected municipalities, school districts, businesses, and residents of pipeline facility locations.</P>
+<P>(f) The program and the media used must be as comprehensive as necessary to reach all areas in which the operator transports gas.</P>
+<P>(g) The program must be conducted in English and in other languages commonly understood by a significant number and concentration of the non-English speaking population in the operator's area.</P>
+<P>(h) Operators in existence on June 20, 2005, must have completed their written programs no later than June 20, 2006. The operator of a master meter or petroleum gas system covered under paragraph (j) of this section must complete development of its written procedure by June 13, 2008. Upon request, operators must submit their completed programs to PHMSA or, in the case of an intrastate pipeline facility operator, the appropriate State agency.</P>
+<P>(i) The operator's program documentation and evaluation results must be available for periodic review by appropriate regulatory agencies.</P>
+<P>(j) Unless the operator transports gas as a primary activity, the operator of a master meter or petroleum gas system is not required to develop a public awareness program as prescribed in paragraphs (a) through (g) of this section. Instead the operator must develop and implement a written procedure to provide its customers public awareness messages twice annually. If the master meter or petroleum gas system is located on property the operator does not control, the operator must provide similar messages twice annually to persons controlling the property. The public awareness message must include:</P>
+<P>(1) A description of the purpose and reliability of the pipeline;</P>
+<P>(2) An overview of the hazards of the pipeline and prevention measures used;</P>
+<P>(3) Information about damage prevention;</P>
+<P>(4) How to recognize and respond to a leak; and</P>
+<P>(5) How to get additional information.</P>
+<CITA TYPE="N">[Amdt. 192-100, 70 FR 28842, May 19, 2005; 70 FR 35041, June 16, 2005; 72 FR 70810, Dec. 13, 2007]
+</CITA>
+</DIV8>
+
+</DIV6>
+<DIV6 N="M" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-M&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart M&amp;quot;}">
+<HEAD>Subpart M - Maintenance</HEAD>
+<DIV8 N="192.705" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.705&quot;,&quot;citation&quot;:&quot;49 CFR 192.705&quot;}">
+<HEAD>§ 192.705 Transmission lines: Patrolling.</HEAD>
+<P>(a) Each operator shall have a patrol program to observe surface conditions on and adjacent to the transmission line right-of-way for indications of leaks, construction activity, and other factors affecting safety and operation.</P>
+<P>(b) The frequency of patrols is determined by the size of the line, the operating pressures, the class location, terrain, weather, and other relevant factors, but intervals between patrols may not be longer than prescribed in the following table:</P>
+<DIV width="100%"><DIV class="gpotbl_div">
+<TABLE border="1" cellpadding="1" cellspacing="1" class="gpo_table" frame="void" width="100%">
+<THEAD>
+<TR>
+<TH class="center border-top-single border-bottom-single border-right-single"> </TH>
+<TH colspan="2" class="center border-top-single border-bottom-single">Maximum interval between patrols</TH>
+</TR>
+<TR>
+<TH class="center border-bottom-single border-right-single">Class location of line</TH>
+<TH class="center border-bottom-single border-right-single">At highway and railroad crossings</TH>
+<TH class="center border-bottom-single">At all other places</TH>
+</TR>
+</THEAD>
+<TBODY>
+<TR>
+<TD class="left border-right-single">1, 2</TD>
+<TD class="left border-right-single">7<sup>1</sup>⁄<sub>2</sub> months; but at least twice each calendar year</TD>
+<TD class="left">15 months; but at least once each calendar year.</TD>
+</TR>
+<TR>
+<TD class="left border-right-single">3</TD>
+<TD class="left border-right-single">4<sup>1</sup>⁄<sub>2</sub> months; but at least four times each calendar year</TD>
+<TD class="left">7<sup>1</sup>⁄<sub>2</sub> months; but at least twice each calendar year.</TD>
+</TR>
+<TR>
+<TD class="left border-bottom-single border-right-single">4</TD>
+<TD class="left border-bottom-single border-right-single">4<sup>1</sup>⁄<sub>2</sub> months; but at least four times each calendar year</TD>
+<TD class="left border-bottom-single">4<sup>1</sup>⁄<sub>2</sub> months; but at least four times each calendar year.</TD>
+</TR>
+</TBODY>
+</TABLE>
+</DIV></DIV>
+<P>(c) Methods of patrolling include walking, driving, flying or other appropriate means of traversing the right-of-way.</P>
+<CITA TYPE="N">[Amdt. 192-21, 40 FR 20283, May 9, 1975, as amended by Amdt. 192-43, 47 FR 46851, Oct. 21, 1982; Amdt. 192-78, 61 FR 28786, June 6, 1996]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.706" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.706&quot;,&quot;citation&quot;:&quot;49 CFR 192.706&quot;}">
+<HEAD>§ 192.706 Transmission lines: Leakage surveys.</HEAD>
+<P>Leakage surveys of a transmission line must be conducted at intervals not exceeding 15 months, but at least once each calendar year. However, in the case of a transmission line which transports gas in conformity with § 192.625 without an odor or odorant, leakage surveys using leak detector equipment must be conducted—</P>
+<P>(a) In Class 3 locations, at intervals not exceeding 7
+<FR>1/2</FR> months, but at least twice each calendar year; and</P>
+<P>(b) In Class 4 locations, at intervals not exceeding 4
+<FR>1/2</FR> months, but at least four times each calendar year.</P>
+<CITA TYPE="N">[Amdt. 192-21, 40 FR 20283, May 9, 1975, as amended by Amdt. 192-43, 47 FR 46851, Oct. 21, 1982; Amdt. 192-71, 59 FR 6585, Feb. 11, 1994]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.715" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.715&quot;,&quot;citation&quot;:&quot;49 CFR 192.715&quot;}">
+<HEAD>§ 192.715 Transmission lines: Permanent field repair of welds.</HEAD>
+<P>Each weld that is unacceptable under § 192.241(c) must be repaired as follows:</P>
+<P>(a) If it is feasible to take the segment of transmission line out of service, the weld must be repaired in accordance with the applicable requirements of § 192.245.</P>
+<P>(b) A weld may be repaired in accordance with § 192.245 while the segment of transmission line is in service if:</P>
+<P>(1) The weld is not leaking;</P>
+<P>(2) The pressure in the segment is reduced so that it does not produce a stress that is more than 20 percent of the SMYS of the pipe; and</P>
+<P>(3) Grinding of the defective area can be limited so that at least
+<FR>1/8</FR>-inch (3.2 millimeters) thickness in the pipe weld remains.</P>
+<P>(c) A defective weld which cannot be repaired in accordance with paragraph (a) or (b) of this section must be repaired by installing a full encirclement welded split sleeve of appropriate design.</P>
+<CITA TYPE="N">[35 FR 13257, Aug. 19, 1970, as amended by Amdt. 192-85, 63 FR 37504, July 13, 1998]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.727" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.727&quot;,&quot;citation&quot;:&quot;49 CFR 192.727&quot;}">
+<HEAD>§ 192.727 Abandonment or deactivation of facilities.</HEAD>
+<P>(a) Each operator shall conduct abandonment or deactivation of pipelines in accordance with the requirements of this section.</P>
+<P>(b) Each pipeline abandoned in place must be disconnected from all sources and supplies of gas; purged of gas; in the case of offshore pipelines, filled with water or inert materials; and sealed at the ends. However, the pipeline need not be purged when the volume of gas is so small that there is no potential hazard.</P>
+<P>(c) Except for service lines, each inactive pipeline that is not being maintained under this part must be disconnected from all sources and supplies of gas; purged of gas; in the case of offshore pipelines, filled with water or inert materials; and sealed at the ends. However, the pipeline need not be purged when the volume of gas is so small that there is no potential hazard.</P>
+<P>(d) Whenever service to a customer is discontinued, one of the following must be complied with:</P>
+<P>(1) The valve that is closed to prevent the flow of gas to the customer must be provided with a locking device or other means designed to prevent the opening of the valve by persons other than those authorized by the operator.</P>
+<P>(2) A mechanical device or fitting that will prevent the flow of gas must be installed in the service line or in the meter assembly.</P>
+<P>(3) The customer's piping must be physically disconnected from the gas supply and the open pipe ends sealed.</P>
+<P>(e) If air is used for purging, the operator shall insure that a combustible mixture is not present after purging.</P>
+<P>(f) Each abandoned vault must be filled with a suitable compacted material.</P>
+<P>(g) For each abandoned offshore pipeline facility or each abandoned onshore pipeline facility that crosses over, under or through a commercially navigable waterway, the last operator of that facility must file a report upon abandonment of that facility.</P>
+<P>(1) The preferred method to submit data on pipeline facilities abandoned after October 10, 2000 is to the National Pipeline Mapping System (NPMS) in accordance with the NPMS “Standards for Pipeline and Liquefied Natural Gas Operator Submissions.” To obtain a copy of the NPMS Standards, please refer to the NPMS homepage at <I>http://www.npms.phmsa.dot.gov</I> or contact the NPMS National Repository at 703-317-3073. A digital data format is preferred, but hard copy submissions are acceptable if they comply with the NPMS Standards. In addition to the NPMS-required attributes, operators must submit the date of abandonment, diameter, method of abandonment, and certification that, to the best of the operator's knowledge, all of the reasonably available information requested was provided and, to the best of the operator's knowledge, the abandonment was completed in accordance with applicable laws. Refer to the NPMS Standards for details in preparing your data for submission. The NPMS Standards also include details of how to submit data. Alternatively, operators may submit reports by mail, fax or e-mail to the Office of Pipeline Safety, Pipeline and Hazardous Materials Safety Administration, U.S. Department of Transportation, Information Resources Manager, PHP-10, 1200 New Jersey Avenue, SE., Washington, DC 20590-0001; fax (202) 366-4566; e-mail <I>InformationResourcesManager@phmsa.</I></P>
+<FP><I>dot.gov.</I> The information in the report must contain all reasonably available information related to the facility, including information in the possession of a third party. The report must contain the location, size, date, method of abandonment, and a certification that the facility has been abandoned in accordance with all applicable laws.
+</FP>
+<P>(2) [Reserved]</P>
+<CITA TYPE="N">[Amdt. 192-8, 37 FR 20695, Oct. 3, 1972, as amended by Amdt. 192-27, 41 FR 34607, Aug. 16, 1976; Amdt. 192-71, 59 FR 6585, Feb. 11, 1994; Amdt. 192-89, 65 FR 54443, Sept. 8, 2000; 65 FR 57861, Sept. 26, 2000; 70 FR 11139, Mar. 8, 2005; Amdt. 192-103, 72 FR 4656, Feb. 1, 2007; 73 FR 16570, Mar. 28, 2008; 74 FR 2894, Jan. 16, 2009]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.731" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.731&quot;,&quot;citation&quot;:&quot;49 CFR 192.731&quot;}">
+<HEAD>§ 192.731 Compressor stations: Inspection and testing of relief devices.</HEAD>
+<P>(a) Except for rupture discs, each pressure relieving device in a compressor station must be inspected and tested in accordance with §§ 192.739 and 192.743, and must be operated periodically to determine that it opens at the correct set pressure.</P>
+<P>(b) Any defective or inadequate equipment found must be promptly repaired or replaced.</P>
+<P>(c) Each remote control shutdown device must be inspected and tested at intervals not exceeding 15 months, but at least once each calendar year, to determine that it functions properly.</P>
+<CITA TYPE="N">[35 FR 13257, Aug. 19, 1970, as amended by Amdt. 192-43, 47 FR 46851, Oct. 21, 1982]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.743" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.743&quot;,&quot;citation&quot;:&quot;49 CFR 192.743&quot;}">
+<HEAD>§ 192.743 Pressure limiting and regulating stations: Capacity of relief devices.</HEAD>
+<P>(a) Pressure relief devices at pressure limiting stations and pressure regulating stations must have sufficient capacity to protect the facilities to which they are connected. Except as provided in § 192.739(b), the capacity must be consistent with the pressure limits of § 192.201(a). This capacity must be determined at intervals not exceeding 15 months, but at least once each calendar year, by testing the devices in place or by review and calculations.</P>
+<P>(b) If review and calculations are used to determine if a device has sufficient capacity, the calculated capacity must be compared with the rated or experimentally determined relieving capacity of the device for the conditions under which it operates. After the initial calculations, subsequent calculations need not be made if the annual review documents that parameters have not changed to cause the rated or experimentally determined relieving capacity to be insufficient.</P>
+<P>(c) If a relief device is of insufficient capacity, a new or additional device must be installed to provide the capacity required by paragraph (a) of this section.</P>
+<CITA TYPE="N">[Amdt. 192-93, 68 FR 53901, Sept. 15, 2003, as amended by Amdt. 192-96, 69 FR 27863, May 17, 2004]
+</CITA>
+</DIV8>
+
+<DIV8 N="192.751" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-192.751&quot;,&quot;citation&quot;:&quot;49 CFR 192.751&quot;}">
+<HEAD>§ 192.751 Prevention of accidental ignition.</HEAD>
+<P>Each operator shall take steps to minimize the danger of accidental ignition of gas in any structure or area where the presence of gas constitutes a hazard of fire or explosion, including the following:</P>
+<P>(a) When a hazardous amount of gas is being vented into open air, each potential source of ignition must be removed from the area and a fire extinguisher must be provided.</P>
+<P>(b) Gas or electric welding or cutting may not be performed on pipe or on pipe components that contain a combustible mixture of gas and air in the area of work.</P>
+<P>(c) Post warning signs, where appropriate.</P>
+</DIV8>
+
+</DIV6>
+<DIV6 N="N" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-N&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart N&amp;quot;}">
+<HEAD>Subpart N - Qualification of Pipeline Personnel</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 192-86, 64 FR 46865, Aug. 27, 1999, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="O" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-O&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart O&amp;quot;}">
+<HEAD>Subpart O - Gas Transmission Pipeline Integrity Management</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>68 FR 69817, Dec. 15, 2003, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="P" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-192/subpart-P&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 192 Subpart P&amp;quot;}">
+<HEAD>Subpart P - Gas Distribution Pipeline Integrity Management (IM)</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>74 FR 63934, Dec. 4, 2009, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6></DIV5>

@@ -13,6 +13,16 @@ def raw_dir():
     return config.RAW_DIR
 
 
+@pytest.fixture(scope="session")
+def everything(tmp_path_factory):
+    """The full build of every operator, run once per session for the tests that read its result."""
+    from phmsa_kg.build import build_slice
+
+    if not config.RAW_DIR.exists():
+        pytest.skip("data/raw is not present (download the snapshot release)")
+    return build_slice(build_dir=tmp_path_factory.mktemp("everything"), operators=None, load_neo4j=False)
+
+
 @pytest.fixture
 def neo4j_reader():
     """A driver for the local Neo4j that leaves the database as it is. Skips when Neo4j is down."""

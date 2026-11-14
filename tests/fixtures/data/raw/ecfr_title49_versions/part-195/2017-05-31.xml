@@ -1,0 +1,102 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DIV5 N="195" TYPE="PART" VOLUME="3" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195&amp;quot;}">
+<HEAD>PART 195 - TRANSPORTATION OF HAZARDOUS LIQUIDS BY PIPELINE
+</HEAD>
+<AUTH>
+<HED>Authority:</HED><PSPACE>49 U.S.C. 5103, 60102, 60104, 60108, 60109, 60116, 60118, 60132, 60137, and 49 CFR 1.97.
+</PSPACE></AUTH>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-22, 46 FR 38360, July 27, 1981, unless otherwise noted.
+</PSPACE></SOURCE>
+<EDNOTE>
+<HED>Editorial Note:</HED><PSPACE>Nomenclature changes to part 195 appear at 71 FR 33409, June 9, 2006.</PSPACE></EDNOTE>
+<DIV6 N="A" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-A&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart A&amp;quot;}">
+<HEAD>Subpart A - General</HEAD>
+</DIV6>
+<DIV6 N="B" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-B&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart B&amp;quot;}">
+<HEAD>Subpart B - Annual, Accident, and Safety-Related Condition Reporting</HEAD>
+</DIV6>
+<DIV6 N="C" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-C&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart C&amp;quot;}">
+<HEAD>Subpart C - Design Requirements</HEAD>
+</DIV6>
+<DIV6 N="D" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-D&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart D&amp;quot;}">
+<HEAD>Subpart D - Construction</HEAD>
+</DIV6>
+<DIV6 N="E" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-E&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart E&amp;quot;}">
+<HEAD>Subpart E - Pressure Testing</HEAD>
+</DIV6>
+<DIV6 N="F" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-F&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F&amp;quot;}">
+<HEAD>Subpart F - Operation and Maintenance</HEAD>
+<DIV8 N="195.446" TYPE="SECTION" hierarchy_metadata="{&quot;path&quot;:&quot;/on/_SUBSTITUTE_DATE_/title-49/section-195.446&quot;,&quot;citation&quot;:&quot;49 CFR 195.446&quot;}">
+<HEAD>§ 195.446 Control room management.</HEAD>
+<P>(a) <I>General.</I> This section applies to each operator of a pipeline facility with a controller working in a control room who monitors and controls all or part of a pipeline facility through a SCADA system. Each operator must have and follow written control room management procedures that implement the requirements of this section. The procedures required by this section must be integrated, as appropriate, with the operator's written procedures required by § 195.402. An operator must develop the procedures no later than August 1, 2011, and must implement the procedures according to the following schedule. The procedures required by paragraphs (b), (c)(5), (d)(2) and (d)(3), (f) and (g) of this section must be implemented no later than October 1, 2011. The procedures required by paragraphs (c)(1) through (4), (d)(1), (d)(4), and (e) must be implemented no later than August 1, 2012. The training procedures required by paragraph (h) must be implemented no later than August 1, 2012, except that any training required by another paragraph of this section must be implemented no later than the deadline for that paragraph.</P>
+<P>(b) <I>Roles and responsibilities.</I> Each operator must define the roles and responsibilities of a controller during normal, abnormal, and emergency operating conditions. To provide for a controller's prompt and appropriate response to operating conditions, an operator must define each of the following:</P>
+<P>(1) A controller's authority and responsibility to make decisions and take actions during normal operations;</P>
+<P>(2) A controller's role when an abnormal operating condition is detected, even if the controller is not the first to detect the condition, including the controller's responsibility to take specific actions and to communicate with others;</P>
+<P>(3) A controller's role during an emergency, even if the controller is not the first to detect the emergency, including the controller's responsibility to take specific actions and to communicate with others;</P>
+<P>(4) A method of recording controller shift-changes and any hand-over of responsibility between controllers; and</P>
+<P>(5) The roles, responsibilities and qualifications of others who have the authority to direct or supersede the specific technical actions of controllers.</P>
+<P>(c) <I>Provide adequate information.</I> Each operator must provide its controllers with the information, tools, processes and procedures necessary for the controllers to carry out the roles and responsibilities the operator has defined by performing each of the following:</P>
+<P>(1) Implement API RP 1165 (incorporated by reference, <I>see</I> § 195.3) whenever a SCADA system is added, expanded or replaced, unless the operator demonstrates that certain provisions of API RP 1165 are not practical for the SCADA system used;</P>
+<P>(2) Conduct a point-to-point verification between SCADA displays and related field equipment when field equipment is added or moved and when other changes that affect pipeline safety are made to field equipment or SCADA displays;</P>
+<P>(3) Test and verify an internal communication plan to provide adequate means for manual operation of the pipeline safely, at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Test any backup SCADA systems at least once each calendar year, but at intervals not to exceed 15 months; and</P>
+<P>(5) Implement section 5 of API RP 1168 (incorporated by reference, <I>see</I> § 195.3) to establish procedures for when a different controller assumes responsibility, including the content of information to be exchanged.</P>
+<P>(d) <I>Fatigue mitigation.</I> Each operator must implement the following methods to reduce the risk associated with controller fatigue that could inhibit a controller's ability to carry out the roles and responsibilities the operator has defined:</P>
+<P>(1) Establish shift lengths and schedule rotations that provide controllers off-duty time sufficient to achieve eight hours of continuous sleep;</P>
+<P>(2) Educate controllers and supervisors in fatigue mitigation strategies and how off-duty activities contribute to fatigue;</P>
+<P>(3) Train controllers and supervisors to recognize the effects of fatigue; and</P>
+<P>(4) Establish a maximum limit on controller hours-of-service, which may provide for an emergency deviation from the maximum limit if necessary for the safe operation of a pipeline facility.</P>
+<P>(e) <I>Alarm management.</I> Each operator using a SCADA system must have a written alarm management plan to provide for effective controller response to alarms. An operator's plan must include provisions to:</P>
+<P>(1) Review SCADA safety-related alarm operations using a process that ensures alarms are accurate and support safe pipeline operations;</P>
+<P>(2) Identify at least once each calendar month points affecting safety that have been taken off scan in the SCADA host, have had alarms inhibited, generated false alarms, or that have had forced or manual values for periods of time exceeding that required for associated maintenance or operating activities;</P>
+<P>(3) Verify the correct safety-related alarm set-point values and alarm descriptions when associated field instruments are calibrated or changed and at least once each calendar year, but at intervals not to exceed 15 months;</P>
+<P>(4) Review the alarm management plan required by this paragraph at least once each calendar year, but at intervals not exceeding 15 months, to determine the effectiveness of the plan;</P>
+<P>(5) Monitor the content and volume of general activity being directed to and required of each controller at least once each calendar year, but at intervals not exceeding 15 months, that will assure controllers have sufficient time to analyze and react to incoming alarms; and</P>
+<P>(6) Address deficiencies identified through the implementation of paragraphs (e)(1) through (e)(5) of this section.</P>
+<P>(f) <I>Change management.</I> Each operator must assure that changes that could affect control room operations are coordinated with the control room personnel by performing each of the following:</P>
+<P>(1) Implement section 7 of API RP 1168 (incorporated by reference, see § 195.3) for control room management change and require coordination between control room representatives, operator's management, and associated field personnel when planning and implementing physical changes to pipeline equipment or configuration; and</P>
+<P>(2) Require its field personnel to contact the control room when emergency conditions exist and when making field changes that affect control room operations.</P>
+<P>(g) <I>Operating experience.</I> Each operator must assure that lessons learned from its operating experience are incorporated, as appropriate, into its control room management procedures by performing each of the following:</P>
+<P>(1) Review accidents that must be reported pursuant to § 195.50 and 195.52 to determine if control room actions contributed to the event and, if so, correct, where necessary, deficiencies related to:</P>
+<P>(i) Controller fatigue;</P>
+<P>(ii) Field equipment;</P>
+<P>(iii) The operation of any relief device;</P>
+<P>(iv) Procedures;</P>
+<P>(v) SCADA system configuration; and</P>
+<P>(vi) SCADA system performance.</P>
+<P>(2) Include lessons learned from the operator's experience in the training program required by this section.</P>
+<P>(h) <I>Training.</I> Each operator must establish a controller training program and review the training program content to identify potential improvements at least once each calendar year, but at intervals not to exceed 15 months. An operator's program must provide for training each controller to carry out the roles and responsibilities defined by the operator. In addition, the training program must include the following elements:</P>
+<P>(1) Responding to abnormal operating conditions likely to occur simultaneously or in sequence;</P>
+<P>(2) Use of a computerized simulator or non-computerized (tabletop) method for training controllers to recognize abnormal operating conditions;</P>
+<P>(3) Training controllers on their responsibilities for communication under the operator's emergency response procedures;</P>
+<P>(4) Training that will provide a controller a working knowledge of the pipeline system, especially during the development of abnormal operating conditions;</P>
+<P>(5) For pipeline operating setups that are periodically, but infrequently used, providing an opportunity for controllers to review relevant procedures in advance of their application; and</P>
+<P>(6) Control room team training and exercises that include both controllers and other individuals, defined by the operator, who would reasonably be expected to operationally collaborate with controllers (control room personnel) during normal, abnormal or emergency situations. Operators must comply with the team training requirements under this paragraph no later than January 23, 2018.</P>
+<P>(i) <I>Compliance validation.</I> Upon request, operators must submit their procedures to PHMSA or, in the case of an intrastate pipeline facility regulated by a State, to the appropriate State agency.</P>
+<P>(j) <I>Compliance and deviations.</I> An operator must maintain for review during inspection:</P>
+<P>(1) Records that demonstrate compliance with the requirements of this section; and</P>
+<P>(2) Documentation to demonstrate that any deviation from the procedures required by this section was necessary for the safe operation of the pipeline facility.</P>
+<CITA TYPE="N">[Amdt. 195-93, 74 FR 63329, Dec. 3, 2009, as amended at 75 FR 5537, Feb. 3, 2010; 76 FR 35135, June 16, 2011; Amdt. 195-101, 82 FR 7999, Jan. 23, 2017]
+</CITA>
+</DIV8>
+
+<DIV7 N="ECFR3f96666e5ed91ef" TYPE="SUBJGRP" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subject-group-ECFR3f96666e5ed91ef&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F - High Consequence Areas&amp;quot;}">
+<HEAD>High Consequence Areas</HEAD>
+</DIV7>
+<DIV7 N="ECFRbe0c227f191b36d" TYPE="SUBJGRP" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subject-group-ECFRbe0c227f191b36d&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart F - Pipeline Integrity Management&amp;quot;}">
+<HEAD>Pipeline Integrity Management</HEAD>
+</DIV7>
+</DIV6>
+<DIV6 N="G" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-G&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart G&amp;quot;}">
+<HEAD>Subpart G - Qualification of Pipeline Personnel</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-67, 64 FR 46866, Aug. 27, 1999, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6>
+<DIV6 N="H" TYPE="SUBPART" hierarchy_metadata="{&amp;quot;path&amp;quot;:&amp;quot;/on/_SUBSTITUTE_DATE_/title-49/part-195/subpart-H&amp;quot;,&amp;quot;citation&amp;quot;:&amp;quot;49 CFR Part 195 Subpart H&amp;quot;}">
+<HEAD>Subpart H - Corrosion Control</HEAD>
+<SOURCE>
+<HED>Source:</HED><PSPACE>Amdt. 195-73, 66 FR 67004, Dec. 27, 2001, unless otherwise noted.
+</PSPACE></SOURCE>
+</DIV6></DIV5>

@@ -1,17 +1,9 @@
 import pytest
 
-from phmsa_kg import build, config
+from phmsa_kg import build
 from phmsa_kg.build import SignificanceMismatch, significance_agreement
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.load.neo4j_loader import reconcile
-
-
-@pytest.fixture(scope="module")
-def everything(tmp_path_factory):
-    """The full build of every operator, run once for the tests that read its result."""
-    if not config.RAW_DIR.exists():
-        pytest.skip("data/raw is not present (download the snapshot release)")
-    return build.build_slice(build_dir=tmp_path_factory.mktemp("everything"), operators=None, load_neo4j=False)
 
 
 def test_agreement_lists_each_disagreement(tiny_facts):

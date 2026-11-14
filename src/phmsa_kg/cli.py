@@ -18,7 +18,11 @@ Neo4j tests replace it with fixtures (`make demo-db` restores it).
 `phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
 the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
 
-`phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot.
+`phmsa-kg verify` checks the latest build's answers against the raw files, without the pipeline's code, and Neo4j's
+counts when it holds that build.
+
+`phmsa-kg snapshot` holds the maintainer's tools for building the next data snapshot; `snapshot fixtures` writes the CI
+fixtures from it.
 """
 
 from __future__ import annotations
@@ -66,6 +70,7 @@ from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, writ
 from phmsa_kg.load.graphdb import GraphDBError, ask_graphdb
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
+from phmsa_kg.snapshot.fixtures import FIXTURES_DIR, OPERATORS, make_fixtures
 from phmsa_kg.snapshot.http import FetchFailed
 from phmsa_kg.snapshot.orders import fetch_orders, staged_cases
 from phmsa_kg.snapshot.release import install, next_sources, release
@@ -88,6 +93,7 @@ from phmsa_kg.snapshot.stage import stage
 from phmsa_kg.snapshot.verify import SnapshotMismatch, load_snapshot
 from phmsa_kg.validate.gate import GateFailed
 from phmsa_kg.validate.links import accept_links
+from phmsa_kg.verify import verify_build
 
 QUESTIONS = {
     "cq1": "Which Part 195 sections govern corrosion control, and which sections do they cross-reference?",
@@ -170,7 +176,17 @@ def find_for_review(staged: Path, review: Path) -> None:
 
 
 def run_snapshot(args: argparse.Namespace) -> int:
-    """Run one snapshot tool on `data/staging/<tag>`. A failed check or fetch prints why and returns 1."""
+    """Run one snapshot tool on `data/staging/<tag>`, or write the CI fixtures from the installed snapshot. A failed
+    check or fetch prints why and returns 1."""
+    if args.step == "fixtures":
+        try:
+            make_fixtures(config.DATA_DIR, FIXTURES_DIR)
+        except (SnapshotMismatch, ContactDetailsPresent) as failure:
+            print(failure, file=sys.stderr)
+            return 1
+        files = len((FIXTURES_DIR / "SHA256SUMS").read_text().splitlines())
+        print(f"Fixtures for operators {' and '.join(map(str, OPERATORS))}: {files} files → {FIXTURES_DIR}")
+        return 0
     staged = config.STAGING_DIR / args.tag
     review = config.PRIVATE_DIR / f"name-review-{args.tag}.csv"
     try:
@@ -200,6 +216,44 @@ def run_snapshot(args: argparse.Namespace) -> int:
         print(failure, file=sys.stderr)
         return 1
     return 0
+
+
+def verify_command(args: argparse.Namespace) -> int:
+    """Run the independent checks on a build and print each. Neo4j is checked too when it holds that build."""
+    try:
+        build_id = args.build or (config.BUILD_DIR / "latest.txt").read_text().strip()
+    except FileNotFoundError:
+        print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
+        return 1
+    out_dir = config.BUILD_DIR / build_id
+    if not (out_dir / "graphs.json").exists():
+        print(f"No finished build {build_id} in {config.BUILD_DIR}.", file=sys.stderr)
+        return 1
+    uri, user, password = config.neo4j_settings()
+    driver, note = None, ""
+    try:
+        driver = neo4j.GraphDatabase.driver(uri, auth=(user, password))
+        driver.verify_connectivity()
+        with driver.session() as session:
+            held = session.run(BUILD_MARKER, project=PROJECT).data()
+        if not held or held[0]["id"] != build_id:
+            note = f"it holds {held[0]['id'] if held else 'no build'}, not {build_id}: run make demo-db"
+    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
+        note = f"it isn't reachable ({exc})"
+    try:
+        checks = verify_build(out_dir, config.RAW_DIR, None if note else driver)
+    except FileNotFoundError as missing:
+        print(f"{missing}: the raw files are needed (see data/README.md).", file=sys.stderr)
+        return 1
+    finally:
+        if driver is not None:
+            driver.close()
+    print(f"Build {build_id}, checked against {config.RAW_DIR}:")
+    for check in checks:
+        print(f"  {check.name}: {'passed' if check.passed else 'FAILED'}. {check.detail}")
+    if note:
+        print(f"  Neo4j: not checked, {note}")
+    return 0 if all(check.passed for check in checks) else 1
 
 
 def backtest_command() -> int:
@@ -519,6 +573,8 @@ def main(argv: list[str] | None = None) -> int:
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
+    checking = commands.add_parser("verify", help="check a build's answers against the raw files, independently")
+    checking.add_argument("--build", help="a build ID in data/build (default: the latest)")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -539,10 +595,14 @@ def main(argv: list[str] | None = None) -> int:
                      help="check the scrub, then write SHA256SUMS, snapshot.json and the zip to data/staging/TAG")
     steps.add_parser("install", parents=[tagged],
                      help="check data/staging/TAG, then copy its files over data/raw and its SHA256SUMS into data")
+    steps.add_parser("fixtures", help="write the CI fixtures (operators 11169 and 31604) from the installed snapshot "
+                                      "to tests/fixtures/data")
     args = parser.parse_args(argv)
 
     if args.command == "snapshot":
         return run_snapshot(args)
+    if args.command == "verify":
+        return verify_command(args)
     if args.command == "backtest":
         return backtest_command()
     if args.command == "rank":
