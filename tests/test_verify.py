@@ -25,3 +25,13 @@ def test_answers_at_full_scale(everything):
                                                             ("191.5", 6), ("195.583", 5)]
     checks = verify_build(everything.out_dir, config.RAW_DIR)
     assert all(c.passed for c in checks), "\n".join(c.detail for c in checks)
+
+
+def test_checks_fail_on_nothing_to_compare():
+    import pandas as pd
+    from rdflib import Graph
+
+    from phmsa_kg.verify import check_significance
+
+    empty = pd.DataFrame(columns=["iri", "SIGNIFICANT"])
+    assert not check_significance(Graph(), empty).passed  # 0 of 0 is no evidence

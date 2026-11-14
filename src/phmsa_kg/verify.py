@@ -97,7 +97,7 @@ def check_significance(graph: Graph, incidents: pd.DataFrame) -> Check:
     problems = [f"{len(missing)} not in the build ({_some(map(_short, missing))})" if missing else "",
                 f"{len(extra)} in the build but not in the raw files ({_some(map(_short, extra))})" if extra else "",
                 f"the rule disagrees on {len(disagree)} ({_some(map(_short, disagree))})" if disagree else ""]
-    problems = [p for p in problems if p]
+    problems = [p for p in problems if p] or ([] if flag else ["no incidents in the raw files"])  # never 0 of 0
     agree = len(flag) - len(missing) - len(disagree)
     return Check(name="significance", passed=not problems,
                  detail=f"the rule agrees with SIGNIFICANT on {agree} of the {len(flag)} incidents in both raw files"
@@ -133,7 +133,7 @@ def check_cq1(graph: Graph, raw_dir: Path) -> Check:
     sections = {number for number, _ in expected}
     problems = [f"only in the XML: {pairs(expected - built)}" if expected - built else "",
                 f"only in the build: {pairs(built - expected)}" if built - expected else ""]
-    problems = [p for p in problems if p]
+    problems = [p for p in problems if p] or ([] if expected else ["the XML gave no sections"])  # never empty = empty
     return Check(name="CQ1", passed=not problems,
                  detail=f"{len(sections)} sections and {sum(ref is not None for _, ref in expected)} cross-references "
                         f"as in the XML ({measurements} measurements left out)"
@@ -198,7 +198,7 @@ def check_cq3(graph: Graph, raw_dir: Path, incidents: pd.DataFrame, operators: s
     if driver is not None:
         answers["Cypher"] = cq3_from_neo4j(driver)
     top = f"{expected[0][0]} with {expected[0][1]}" if expected else "none"
-    return Check(name="CQ3", passed=all(rows == expected for rows in answers.values()),
+    return Check(name="CQ3", passed=bool(expected) and all(rows == expected for rows in answers.values()),
                  detail=f"pandas over the raw files gives {len(expected)} sections (the most cited: {top})"
                         + "".join(f"; {store} gives the same rows" if rows == expected
                                   else f"; {store} differs (its first rows: {rows[:3]}; pandas: {expected[:3]})"
