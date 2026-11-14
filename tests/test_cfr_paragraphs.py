@@ -33,6 +33,17 @@ def test_a_heading_between_labels_and_unlabelled_text():
     assert two.text == "(2) Two. More of two."
 
 
+def test_subparagraph_begins_after_parent_heading():
+    div = _div("(h) <I>Head.</I> (1) One.", "(2) Two.", "(3) Three.",
+                   "(4) <I>Special requirements</I>&#x2014;(i) <I>Immediate.</I> Text:", "(A) First.", "(B) Second.",
+                   "(ii) <I>Sixty-day.</I> Text.", "(iii) Other.", "(5) Five.")
+    made = {p.path: p for p in parse_paragraphs(div, "192.999")}
+    for tail in ("i", "ii", "iii"):
+        assert made[("h", "4", tail)].parent_iri == paragraph_iri("192.999", ["h", "4"])
+    assert made[("h", "4", "i", "A")].parent_iri == paragraph_iri("192.999", ["h", "4", "i"])
+    assert ("h", "5") in made and ("i",) not in made
+
+
 @pytest.mark.data
 def test_real_paragraphs(raw_dir):
     sections = {s.number: s for part in ("191", "192", "195") for s in parse_part(config.part_xml(part))}
@@ -41,6 +52,10 @@ def test_real_paragraphs(raw_dir):
     assert paragraphs[paragraph_iri("195.402", ["c", "3"])].parent_iri == paragraph_iri("195.402", ["c"])
     assert any(iri.endswith("/A-iii") for iri in paragraphs if "/195.12/" in iri)
     assert len(paragraphs) == sum(len(s.paragraphs) for s in sections.values())  # no two paragraphs share an IRI
+    for tail in ("i", "ii", "iii", "iv"):
+        assert paragraph_iri("195.452", ["h", "4", tail]) in paragraphs
+    assert resolve_citation("195.452(h)(4)(i)", sections={"195.452"}, paragraphs=set(paragraphs)) == (
+        "195.452", paragraph_iri("195.452", ["h", "4", "i"]), True)
 
 
 def test_loose_citations():

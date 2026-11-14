@@ -125,8 +125,11 @@ class _Open:
     def at(self, level: int) -> str | None:
         return next((key for lvl, key, _, _ in self.entries if lvl == level), None)
 
-    def resolve(self, label: str, italic: bool, following: str | None) -> tuple[int, str]:
-        """The level of `label` and how it fits: `continue`, `new` or `guess`."""
+    def resolve(self, label: str, italic: bool, following: str | None, nested: bool = False) -> tuple[int, str]:
+        """The level of `label` and how it fits: `continue`, `new` or `guess`.
+
+        `nested` is true for a label that follows another label in the same <P>, as `(i)` does in
+        `(4) <I>Heading</I>—(i) Text`: it opens a child of the label before it rather than a sibling further up."""
         found: dict[int, str] = {}
         for level in _levels(label, italic):
             previous = self.at(level)
@@ -134,6 +137,8 @@ class _Open:
                 found[level] = "continue"
             elif level == self.innermost + 1 and _first(label, _LEVEL_KIND[level]):
                 found[level] = "new"
+        if len(found) == 2 and nested and found.get(self.innermost + 1) == "new":
+            return self.innermost + 1, "new"
         if len(found) == 2:  # a letter or a numeral: the next label decides
             roman = following is not None and following == _next(label, _ROMAN_NUMERAL)
             level = 3 if roman else 1
@@ -189,7 +194,8 @@ def parse_paragraphs(div: ET.Element, number: str) -> list[Paragraph]:
         index = 0
         while index < len(labels):
             label, italic = labels[index]
-            level, how = state.resolve(label, italic, following if index == len(labels) - 1 else labels[index + 1][0])
+            level, how = state.resolve(label, italic, following if index == len(labels) - 1 else labels[index + 1][0],
+                                    nested=index > 0)
             if how == "new" and index + 1 < len(labels):  # "(A)(iii)": a stray label before the sibling it was meant for
                 after, after_italic = labels[index + 1]
                 next_level, next_how = state.resolve(after, after_italic, following)

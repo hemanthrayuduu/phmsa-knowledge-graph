@@ -28,8 +28,7 @@ RATE_NOTES = {
                            "definition",
     "citation_to_paragraph": "Part 192 and 195 citations whose whole paragraph path is in the parsed text; a citation "
                              "of a whole section has none, as in the profile, and so has one naming a paragraph the "
-                             "parsed text lacks: mistyped, since removed, or begun inside its parent's sentence, "
-                             "which the parser doesn't split yet",
+                             "parsed text lacks: mistyped or since removed",
     "citation_to_category": "a case listing one category gives it to every citation; in a case listing several, a "
                             "citation takes the one its section most often has in single-category cases, and none "
                             "when no such case cites its section or it names no section; the profile's inference "
