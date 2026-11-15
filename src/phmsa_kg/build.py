@@ -16,7 +16,7 @@ from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
 from phmsa_kg.cfr.terms import terms_in_part
 from phmsa_kg.cfr.versions import read_versions
-from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer
+from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer, Section
 from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
 from phmsa_kg.ingest.enforcement import link_citations, read_cases
@@ -93,8 +93,24 @@ def link_manufacturers(incidents: list[Incident], lookup: dict[str, str],
             spellings.setdefault(lookup[spelling], set()).add(spelling)
     if quarantine is not None:
         quarantine += [f"manufacturer spelling not in the lookup: {spelling!r}" for spelling in sorted(missing)]
+    named: dict[str, str] = {}  # IRI -> the name that minted it
+    for name in sorted(lookup.values()):
+        if name and named.setdefault(manufacturer_iri(name), name) != name:
+            raise ValueError(f"The manufacturer names {named[manufacturer_iri(name)]!r} and {name!r} both give the IRI "
+                             f"{manufacturer_iri(name)}: rename one in the lookup table")
     return [Manufacturer(iri=manufacturer_iri(name), name=name, spellings=sorted(found))
             for name, found in sorted(spellings.items())]
+
+
+def check_paragraph_iris(sections: Iterable[Section]) -> None:
+    """Raise ValueError naming the first paragraph IRI that two paragraphs of the rules share."""
+    seen: set[str] = set()
+    for section in sections:
+        for paragraph in section.paragraphs:
+            if paragraph.iri in seen:
+                raise ValueError(f"Two paragraphs share the IRI {paragraph.iri}: the paragraph parser guessed a level "
+                                 "twice, so the rules can't be built unambiguously")
+            seen.add(paragraph.iri)
 
 
 def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list[str] | None = None) -> FactSet:
@@ -133,6 +149,7 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     part_files = (_input(raw_dir, config.ECFR_191_FILE), ecfr / "part-192.xml", ecfr / "part-195.xml")
     parsed_parts = [parse_part(path) for path in part_files]
     sections = [section for part in parsed_parts for section in part]
+    check_paragraph_iris(sections)
     terms = [term for path, part in zip(part_files, parsed_parts) for term in terms_in_part(path, part)]
     versions = [v for part in ("191", "192", "195") for v in read_versions(part, raw_dir)]
     link_citations(cases, sections, versions)

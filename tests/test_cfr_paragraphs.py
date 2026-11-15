@@ -68,3 +68,18 @@ def test_loose_citations():
     assert cite("195.452(h)(2)(z)") == ("195.452", paragraph_iri("195.452", ["h", "2"]), False)
     assert cite("195.452 (h)") == cite("§195.452(h)") == ("195.452", paragraph_iri("195.452", ["h"]), True)
     assert cite("49 U.S.C. 60118") == cite("Part 192") == (None, None, False)
+
+
+def test_duplicate_paragraph_iris_stop_the_build():
+    from phmsa_kg.build import check_paragraph_iris
+    from phmsa_kg.facts.models import Paragraph, Section
+    from phmsa_kg.ids import section_iri
+
+    def paragraph(label: str) -> Paragraph:
+        return Paragraph(iri=paragraph_iri("195.1", ("a",)), section_number="195.1", path=("a",), label=label, text="x")
+
+    section = Section(iri=section_iri("195.1"), number="195.1", part=195, title="t",
+                      paragraphs=[paragraph("(a)"), paragraph("(a) again")])
+    with pytest.raises(ValueError, match="195.1-a|195\\.1/a"):
+        check_paragraph_iris([section])
+    check_paragraph_iris([section.model_copy(update={"paragraphs": section.paragraphs[:1]})])

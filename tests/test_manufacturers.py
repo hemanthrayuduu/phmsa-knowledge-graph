@@ -95,3 +95,21 @@ def test_the_build_links_spellings_through_the_lookup_and_lists_the_missing_ones
     assert (steel.name, steel.spellings) == ("US STEEL", ["U.S. Steel", "US STEEL CORP"])
     assert [i.manufacturer_iri for i in incidents] == [steel.iri, steel.iri, None, None, None, None]
     assert quarantine == ["manufacturer spelling not in the lookup: 'New Maker'"]  # once, and the build goes on
+
+
+def test_non_names_mean_no_manufacturer():
+    for spelling in ["NOT AVAILABLE", "Not available at this time", "UKNOWN", "UNKOWN", "UNKNOW", "UNKONWN", "UNKWON",
+                     "TBD", "T.B.D.", "UNDETERMINED", "UNSPECIFIED", "UNK YR UNK", "Unknown at present time",
+                     "NOT KNOWN AT THE TIME OF REPORT", "Not known due to age", "THIS INFORMATION IS UNKNOWN",
+                     "MULTIPLE UNKNOWN EXACTLY WHICH ONE", "UNKNOWN YEAR OF MANUFACTURE IS ESTIMATE"]:
+        assert normalize_manufacturer(spelling) == "", spelling
+    assert normalize_manufacturer("NATIONAL TUBE") == "NATIONAL TUBE"  # a real name that starts like a non-name
+
+
+def test_two_names_with_one_slug_are_refused():
+    from phmsa_kg.build import link_manufacturers
+
+    incidents = [incident("1", date(2015, 6, 1), 1990).model_copy(update={"manufacturer_as_written": spelling})
+                 for spelling in ("A.B Pipe", "A B Pipe")]
+    with pytest.raises(ValueError, match="A\\.B PIPE.*A B PIPE|A B PIPE.*A\\.B PIPE"):
+        link_manufacturers(incidents, {"A.B Pipe": "A.B PIPE", "A B Pipe": "A B PIPE"})

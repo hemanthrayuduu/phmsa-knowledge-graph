@@ -18,7 +18,13 @@ from phmsa_kg import config
 DRAFT_NOTE = "# draft: reviewed by the maintainer at release (spec 6.4)"
 _SUFFIXES = {"INC", "CO", "CORP", "CORPORATION", "COMPANY", "LLC", "LTD"}
 _MERGED = {"U S STEEL": "US STEEL", "UNITED STATES STEEL": "US STEEL"}
-_NO_MANUFACTURER = {"UNKNOWN", "UNK", "N A", "NA", "NOT KNOWN"}
+# What the incident files write where the manufacturer isn't known: the draft table's non-names, in normalized form.
+_NO_MANUFACTURER = {
+    "UNKNOWN", "UNK", "N A", "NA", "NOT KNOWN", "NOT AVAILABLE", "NOT AVAILABLE AT THIS TIME",
+    "NOT KNOWN AT THE TIME OF REPORT", "NOT KNOWN DUE TO AGE", "THIS INFORMATION IS UNKNOWN", "TBD", "T B D",
+    "UKNOWN", "UNKNOW", "UNKONWN", "UNKOWN", "UNKWON", "UNK YR UNK", "UNKNOWN AT PRESENT TIME",
+    "UNKNOWN YEAR OF MANUFACTURE IS ESTIMATE", "MULTIPLE UNKNOWN EXACTLY WHICH ONE", "UNDETERMINED", "UNSPECIFIED",
+}
 
 
 def normalize_manufacturer(spelling: str) -> str:
