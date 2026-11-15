@@ -44,7 +44,8 @@ def _auth(user: str | None, password: str) -> dict[str, str]:
 
 
 def _request(method: str, path: str, body: bytes | None = None, content_type: str | None = None,
-             accept: str | None = None, user: str | None = "admin", password: str | None = None) -> tuple[int, bytes]:
+             accept: str | None = None, user: str | None = "admin", password: str | None = None,
+             timeout: float = 600) -> tuple[int, bytes]:
     url, admin_password, reader_password = config.graphdb_settings()
     if password is None:
         password = reader_password if user == READER else admin_password
@@ -55,7 +56,7 @@ def _request(method: str, path: str, body: bytes | None = None, content_type: st
         headers["Accept"] = accept
     request = urllib.request.Request(url + path, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=600) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, response.read()
     except urllib.error.HTTPError as exc:
         if exc.code >= 500:
@@ -115,6 +116,27 @@ def _sparql(query: str, user: str = "admin") -> list[dict]:
     _, raw = _request("POST", path, urllib.parse.urlencode({"query": query}).encode(),
                       "application/x-www-form-urlencoded", "application/sparql-results+json", user=user)
     return json.loads(raw)["results"]["bindings"]
+
+
+def select_as_reader(query: str, timeout: float = 10) -> dict:
+    """A SPARQL query (SELECT, ASK, CONSTRUCT or DESCRIBE) run as the read-only user. Returns `{"rows": [...]}`: a
+    SELECT's rows as plain values, an ASK's `[{"boolean": ...}]`, and a CONSTRUCT's or DESCRIBE's triples as
+    subject, predicate and object. The reader can't write, so even an update sent here is refused by GraphDB."""
+    path = f"/repositories/{config.GRAPHDB_REPOSITORY}"
+    body = urllib.parse.urlencode({"query": query}).encode()
+    form = "application/x-www-form-urlencoded"
+    _, raw = _request("POST", path, body, form, "application/sparql-results+json, application/n-triples;q=0.5",
+                      user=READER, timeout=timeout)
+    text = raw.decode()
+    if text.lstrip().startswith("{"):
+        data = json.loads(text)
+        if "boolean" in data:
+            return {"rows": [{"boolean": bool(data["boolean"])}]}
+        return {"rows": [{name: _value(cell) for name, cell in row.items()} for row in data["results"]["bindings"]]}
+    from rdflib import Graph
+
+    graph = Graph().parse(data=text, format="nt")
+    return {"rows": [{"subject": str(s), "predicate": str(p), "object": str(o)} for s, p, o in graph]}
 
 
 def load_graphdb(build_dir: Path) -> dict[str, int]:

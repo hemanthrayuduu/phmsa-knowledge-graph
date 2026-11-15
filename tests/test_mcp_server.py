@@ -44,6 +44,8 @@ ARGUMENTS = {  # the smallest valid call of every tool
     "enforcement_history": {"operator_id": 7},
     "find_operator": {"name": "acme"},
 }
+PART_2 = {"sections_for_topic", "follow_references", "section_text", "check_significance", "narrative_evidence",
+          "search_narratives", "describe_record", "sparql"}  # tested in test_mcp_rules.py and test_mcp_narratives.py
 EVIDENCE_KEYS = {"tool", "arguments", "build_id", "values", "sources", "retrieved_at"}
 NOT_DATED = {BUILD, COMMUNITY_MEMBERS, FIND_OPERATOR, RANK_DATES, COMMUNITY_DATES, LOOKALIKE_DATES}  # nothing dated, or every date
 
@@ -109,13 +111,14 @@ def text_of(result) -> str:
 def test_server_lists_the_graph_tools_with_strict_schemas():
     tools = {tool.name: tool for tool in list_tools(build_server(ReadDriver()))}
 
-    assert set(tools) == TOOLS
+    assert set(tools) == TOOLS | PART_2
     for name, tool in tools.items():
         schema = tool.input_schema
         assert schema["type"] == "object" and schema["additionalProperties"] is False, name
         assert tool.description and tool.output_schema, name
-        assert "as_of" in schema["properties"] and "as_of" not in schema.get("required", []), name
-        assert schema["properties"]["as_of"].get("format") == "date", name
+        if name in TOOLS:
+            assert "as_of" in schema["properties"] and "as_of" not in schema.get("required", []), name
+            assert schema["properties"]["as_of"].get("format") == "date", name
     assert tools["incident_rates"].input_schema["properties"]["dimension"]["enum"] == ["decade", "material"]
     assert tools["incident_counts"].input_schema["properties"]["field"]["enum"] == ["manufacturer", "cause",
                                                                                       "material"]

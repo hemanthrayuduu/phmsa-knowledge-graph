@@ -19,9 +19,14 @@ from mcp.server.mcpserver.tools import Tool
 
 from phmsa_kg import config
 from phmsa_kg.analytics.graph import AS_OF_LATEST
+from phmsa_kg.embed import local_embedder
 from phmsa_kg.mcp_server import guards
-from phmsa_kg.mcp_server.evidence import Evidence
+from phmsa_kg.mcp_server.evidence import Evidence, evidence
 from phmsa_kg.mcp_server.graph_tools import GraphTools
+from phmsa_kg.mcp_server.narrative_tools import NarrativeTools
+from phmsa_kg.mcp_server.record_tools import RecordTools
+from phmsa_kg.mcp_server.rules import RulesError, open_rules
+from phmsa_kg.mcp_server.rules_tools import NO_STORE, RulesTools
 
 System = Literal["hl", "gt"]
 INSTRUCTIONS = ("Read-only tools over the PHMSA pipeline-safety knowledge graph. Every result is an evidence item: "
@@ -30,11 +35,12 @@ INSTRUCTIONS = ("Read-only tools over the PHMSA pipeline-safety knowledge graph.
                 "date saved on or before it.")
 
 
-async def run(call: Callable[[], Evidence]) -> Evidence:
-    """Run a blocking tool on a worker thread, stop waiting after the timeout, and scrub any error."""
+async def run(call: Callable[[], Evidence], timed: bool = True) -> Evidence:
+    """Run a blocking tool on a worker thread, stop waiting after the timeout, and scrub any error. A call that keeps
+    its own time limit (the rdflib query) passes `timed=False`."""
     try:
-        with anyio.fail_after(guards.TIMEOUT):
-            return await anyio.to_thread.run_sync(call, abandon_on_cancel=True)
+        with anyio.fail_after(guards.TIMEOUT if timed else None):
+            return await anyio.to_thread.run_sync(call, abandon_on_cancel=timed)
     except TimeoutError:
         raise ToolError(f"The query took longer than {guards.TIMEOUT} seconds, so it was stopped.") from None
     except Exception as failure:  # noqa: BLE001  a driver, query or value error: the model reads the message, secrets removed
@@ -52,6 +58,7 @@ def strict(tool: Tool) -> Tool:
 
 def build_server(driver, rules=None, embedder=None) -> MCPServer:
     graph = GraphTools(driver, rules, embedder)
+    rule_tools, narratives, records = RulesTools(graph), NarrativeTools(graph), RecordTools(graph)
 
     async def rank_operators(state: str, system: System, k: int = 10, as_of: date = AS_OF_LATEST) -> Evidence:
         """The top k ranked units (operator in a state and system) with their risk scores and model version, from
@@ -115,9 +122,62 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
         chooses: it never picks one."""
         return await run(lambda: graph.find_operator(name, as_of))
 
+    async def sections_for_topic(topic: str, part: int | None = None) -> Evidence:
+        """Rule sections about a topic: those whose title or subpart title holds it, then the nearest rule text by
+        meaning (when the vector index is there), at most 10, each with number, title and a 2,000-character excerpt.
+        part is 191, 192 or 195."""
+        return await run(lambda: rule_tools.sections_for_topic(topic, part))
+
+    async def follow_references(section: str, depth: int = 1) -> Evidence:
+        """The sections a rule section refers to, and those they refer to, to a depth of at most 3."""
+        return await run(lambda: rule_tools.follow_references(section, depth))
+
+    async def section_text(section: str, on: date | None = None) -> Evidence:
+        """The wording of a rule section in force on a date (the latest as-of date when none is given), with the dates
+        of every wording held. Before the eCFR's history, or where the amendment record is incomplete, it gives
+        wording_may_differ and no wording."""
+        return await run(lambda: rule_tools.section_text(section, on))
+
+    async def check_significance(incident: str) -> Evidence:
+        """Whether an incident is significant by the project's own rules, the criteria that fired and the facts they
+        used. incident is the system and report number, like hl/20100181. PHMSA's own flag is never read."""
+        return await run(lambda: records.check_significance(incident))
+
+    async def narrative_evidence(incident: str, as_of: date = AS_OF_LATEST) -> Evidence:
+        """One incident's coded cause, its narrative text in chunks, and any findings with their quotes and offsets.
+        It says when a model's reading of the cause disagrees with the coded one. incident is like hl/20100181."""
+        return await run(lambda: narratives.narrative_evidence(incident, as_of))
+
+    async def search_narratives(text: str, k: int = 8, system: System | None = None, state: str | None = None,
+                                cause: str | None = None, as_of: date = AS_OF_LATEST) -> Evidence:
+        """The incident narrative chunks nearest in meaning to a text, with their incidents, optionally for one
+        system, state or top-level cause category. Without the local embedding model it says no vector index."""
+        return await run(lambda: narratives.search_narratives(text, k, system, state, cause, as_of))
+
+    async def describe_record(iri: str) -> Evidence:
+        """The properties of one incident, enforcement case, alleged violation, section or operator, by its IRI.
+        Only an allow-listed set of properties is returned."""
+        return await run(lambda: records.describe_record(iri))
+
+    async def sparql(query: str) -> Evidence:
+        """A free-form read-only SPARQL query over the rule graphs (SELECT, ASK, CONSTRUCT or DESCRIBE only; 50 rows
+        at most, and LIMIT 50 is added when there is none). Prefer the other tools: use this when none fits."""
+        def call() -> Evidence:
+            store = graph.rules
+            if store is None:
+                raise RulesError(NO_STORE)
+            result = store.run(query)
+            values = {"store": store.store, "kind": result["kind"], "rows": result["rows"],
+                      "truncated": result["truncated"]}
+            return evidence("sparql", {"query": query}, values, [], store.build_id)
+
+        return await run(call, timed=False)
+
     tools = [strict(Tool.from_function(function)) for function in (
         rank_operators, explain_score, incident_rates, incident_counts, operator_communities, similar_operators,
-        operator_community, cited_sections, operator_profile, enforcement_history, find_operator)]
+        operator_community, cited_sections, operator_profile, enforcement_history, find_operator,
+        sections_for_topic, follow_references, section_text, check_significance, narrative_evidence,
+        search_narratives, describe_record, sparql)]
     return MCPServer("phmsa-kg", instructions=INSTRUCTIONS, tools=tools)
 
 
@@ -125,5 +185,6 @@ def main() -> None:
     """Serve the tools over stdio until the client closes it. Neo4j is opened on the first query, not here."""
     uri, user, password = config.neo4j_settings()
     with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
-        build_server(driver).run("stdio")
+        embedder, _ = local_embedder()  # None without the model: search_narratives then says no vector index
+        build_server(driver, open_rules(), embedder).run("stdio")
 
