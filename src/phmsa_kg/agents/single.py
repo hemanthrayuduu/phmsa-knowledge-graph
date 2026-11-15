@@ -1,17 +1,16 @@
 """The single agent: one model investigates through the read-only tools, a second call writes the brief, and code
 checks every claim against the evidence ledger before anyone sees it.
 
-Every response's token usage is appended to `data/cache/llm-usage.jsonl` with its cost, and `run_brief` stops before
-any call once the logged spend reaches STOP_AT, which keeps the project inside its $30 LLM budget.
+Every call goes through `phmsa_kg.llm`: the shared spend guard stops it before any call once the logged spend
+reaches the stop, which keeps the project inside its $30 LLM budget, and each step is traced without its text.
 """
 
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
-from typing import Any
 
 import anthropic
 import neo4j
@@ -22,12 +21,13 @@ from phmsa_kg import config
 from phmsa_kg.agents.brief import Brief, BriefDraft, check_citations, strip_failing
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.agents.tools import DomainTools
+from phmsa_kg.llm import calls, spend
+from phmsa_kg.llm.calls import make_client
+from phmsa_kg.llm.trace import Trace, new_run_id
 
 MODEL = "claude-haiku-5-5"
-INPUT_PRICE = 0.10 / 1_000_000  # dollars per input token (Haiku 5.5 list price)
-OUTPUT_PRICE = 0.50 / 1_000_000  # dollars per output token
-STOP_AT = 25.0  # dollars: no call is made once the log shows this much, so the $30 budget keeps a margin
-USAGE_LOG = config.DATA_DIR / "cache" / "llm-usage.jsonl"
+PURPOSE = "investigation"  # the spend ceiling both the investigator and the writer count against
+PROMPT_VERSION = "single-v1"
 SYSTEM_NAMES = {"hl": "hazardous liquid", "gt": "gas transmission"}
 BUILD = "MATCH (b:Build {project: 'phmsa-kg'}) RETURN b.id AS id"
 
@@ -67,43 +67,11 @@ When you are told that claims failed the citation check, fix each one so that it
 evidence shows, or drop it."""
 
 
-class BudgetExceeded(RuntimeError):
-    """The logged LLM spend has reached STOP_AT."""
+BudgetExceeded = spend.BudgetExceeded
 
 
 class AgentFailed(RuntimeError):
     """A model refused, ran out of tokens, or returned nothing usable."""
-
-
-def logged_cost() -> float:
-    """Dollars spent so far, the sum of the usage log."""
-    if not USAGE_LOG.exists():
-        return 0.0
-    return sum(json.loads(line)["cost"] for line in USAGE_LOG.read_text().splitlines() if line.strip())
-
-
-def check_budget() -> None:
-    spent = logged_cost()
-    if spent >= STOP_AT:
-        raise BudgetExceeded(f"The usage log {USAGE_LOG} shows ${spent:.2f} spent, at or over the ${STOP_AT:.0f} stop "
-                             "(the project's LLM budget is $30). No call was made.")
-
-
-def log_usage(usage: Any, purpose: str) -> float:
-    """Append one response's token counts and cost to the usage log. Returns the cost in dollars."""
-    cost = usage.input_tokens * INPUT_PRICE + usage.output_tokens * OUTPUT_PRICE
-    USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    entry = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "model": MODEL, "purpose": purpose,
-             "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens, "cost": cost}
-    with USAGE_LOG.open("a") as log:
-        log.write(json.dumps(entry) + "\n")
-    return cost
-
-
-def make_client() -> anthropic.Anthropic:
-    """The key from the environment or `.env` when there is one, else the SDK's own credential lookup."""
-    key = config.anthropic_key()
-    return anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
 
 
 def build_id(driver: neo4j.Driver) -> str:
@@ -134,7 +102,7 @@ def _check_stop(stop_reason: str | None, what: str) -> None:
 
 
 def investigate(question: str, state: str, system: str, tools: DomainTools, client: anthropic.Anthropic,
-                max_iterations: int = 12) -> str:
+                max_iterations: int = 12, trace: Trace | None = None) -> str:
     """Let the model call the tools until it has its notes. Every result lands in `tools.ledger`. Returns the notes."""
 
     @beta_tool
@@ -220,10 +188,15 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
         messages=[{"role": "user", "content": f"{question}\n\nState: {state}. System: {system} "
                                               f"({SYSTEM_NAMES[system]})."}],
         max_iterations=max_iterations)
+    trace = trace or Trace(new_run_id(), PURPOSE, build_id=tools.ledger.build_id)
     last = None
+    started = time.monotonic()
     for message in runner:  # one message for each turn of the loop
-        log_usage(message.usage, "investigate")
+        calls.account(message, model=MODEL, effort="medium", purpose=PURPOSE, role="investigator", trace=trace,
+                      prompt_version=PROMPT_VERSION, latency=time.monotonic() - started)
         last = message
+        spend.guard(0.0, PURPOSE)  # the next turn is not requested once the stop or the ceiling is reached
+        started = time.monotonic()
     if last is None:
         raise AgentFailed("The investigation made no request.")
     _check_stop(last.stop_reason, "investigation")
@@ -231,20 +204,21 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
 
 
 def write_brief(question: str, ledger: EvidenceLedger, notes: str, client: anthropic.Anthropic,
-                failures: list[str] | None = None) -> BriefDraft:
+                failures: list[str] | None = None, trace: Trace | None = None) -> BriefDraft:
     """The writer's structured draft. On a retry, `failures` are the claims that failed the citation check."""
     content = (f"Question: {question}\n\nInvestigator's notes:\n{notes}\n\nEvidence ledger (JSON):\n"
                + json.dumps([item.model_dump() for item in ledger.items]))
     if failures:
         content += ("\n\nThese claims failed the citation check. Fix each so that it states only what its cited "
                     "evidence shows, or drop it:\n" + "\n".join(f"- {failure}" for failure in failures))
-    # `messages.create` and not `messages.parse`: parse raises on a truncated or refused reply before its usage can be
-    # logged, and the usage log is all the spend guard reads.
-    response = client.messages.create(
-        model=MODEL, max_tokens=16000, system=WRITER_PROMPT, messages=[{"role": "user", "content": content}],
-        output_config={"format": {"type": "json_schema", "schema": anthropic.transform_schema(BriefDraft)}})
-    log_usage(response.usage, "brief")
-    _check_stop(response.stop_reason, "brief")
+    trace = trace or Trace(new_run_id(), PURPOSE, build_id=ledger.build_id)
+    try:  # `calls.create` and not `messages.parse`: parse raises on a refused or cut-off reply before it is recorded
+        response = calls.create(
+            client, purpose=PURPOSE, role="writer", trace=trace, prompt_version=PROMPT_VERSION, model=MODEL,
+            max_tokens=16000, system=WRITER_PROMPT, messages=[{"role": "user", "content": content}],
+            output_config={"format": {"type": "json_schema", "schema": anthropic.transform_schema(BriefDraft)}})
+    except calls.LLMFailure as failure:
+        raise AgentFailed(f"The brief stopped without a usable answer: {failure}") from failure
     text = "".join(block.text for block in response.content if block.type == "text")
     try:
         return BriefDraft.model_validate_json(text)
@@ -268,7 +242,7 @@ def run_brief(question: str, state: str, system: str, client: anthropic.Anthropi
     the brief opens the project's Neo4j for the run and the ledger goes with it. With no saved ranking for the state
     and system, it raises AgentFailed before it makes a client or any model call.
     """
-    check_budget()
+    spend.guard(0.0, PURPOSE)
     if tools is None:
         with open_tools() as opened:
             return run_brief(question, state, system, client, opened)
@@ -279,10 +253,11 @@ def run_brief(question: str, state: str, system: str, client: anthropic.Anthropi
     if client is None:
         client = make_client()
     ledger = tools.ledger
-    notes = investigate(question, state, system, tools, client)
-    draft = write_brief(question, ledger, notes, client)
+    trace = Trace(new_run_id(), PURPOSE, build_id=ledger.build_id)
+    notes = investigate(question, state, system, tools, client, trace=trace)
+    draft = write_brief(question, ledger, notes, client, trace=trace)
     failures = check_citations(draft, ledger)
     if failures:
-        draft = write_brief(question, ledger, notes, client, failures)
+        draft = write_brief(question, ledger, notes, client, failures, trace=trace)
         failures = check_citations(draft, ledger)
     return strip_failing(draft, failures, as_of=ranking_date(ledger), build_id=ledger.build_id)

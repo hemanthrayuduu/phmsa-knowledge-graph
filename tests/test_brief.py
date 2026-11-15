@@ -7,6 +7,7 @@ from phmsa_kg.agents import single
 from phmsa_kg.agents.brief import BriefDraft, RankedUnit, Reason, RuleToCheck, check_citations, strip_failing
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.ids import operator_iri
+from phmsa_kg.llm import spend
 
 SOURCE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/cfr/49/195.573"
 
@@ -115,14 +116,14 @@ def test_strip_failing_moves_claims():
 def test_budget_guard(tmp_path, monkeypatch):
     log = tmp_path / "llm-usage.jsonl"
     log.write_text("\n".join(json.dumps({"cost": cost}) for cost in (10.0, 15.01)) + "\n")
-    monkeypatch.setattr(single, "USAGE_LOG", log)
+    monkeypatch.setattr(spend, "USAGE_LOG", log)
 
     def refuse(*args, **kwargs):
         raise AssertionError("no client or database may be opened once the budget is spent")
 
     monkeypatch.setattr(single.anthropic, "Anthropic", refuse)
     monkeypatch.setattr(single, "open_tools", refuse)
-    with pytest.raises(single.BudgetExceeded):
+    with pytest.raises(spend.BudgetExceeded):
         single.run_brief("Which units first?", "TX", "hl")
 
 
@@ -174,17 +175,17 @@ def drafted(brief: BriefDraft) -> tuple[str, str]:
                                    ("end_turn", '{"question": "Which units first?"}')])
 def test_a_writer_reply_that_fails_is_still_logged(tmp_path, monkeypatch, reply):
     log = tmp_path / "llm-usage.jsonl"
-    monkeypatch.setattr(single, "USAGE_LOG", log)
+    monkeypatch.setattr(spend, "USAGE_LOG", log)
     with pytest.raises(single.AgentFailed):
         single.write_brief("Which units first?", ledger_with_e1(), "notes", FakeClient([reply]))
     entries = [json.loads(line) for line in log.read_text().splitlines()]
-    assert [entry["purpose"] for entry in entries] == ["brief"]  # the spend guard sees what the failed call cost
+    assert [entry["purpose"] for entry in entries] == ["investigation"]  # the guard sees what the failed call cost
     assert entries[0]["cost"] == pytest.approx(2000 * 0.10 / 1e6 + 500 * 0.50 / 1e6)
 
 
 def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
     log = tmp_path / "llm-usage.jsonl"
-    monkeypatch.setattr(single, "USAGE_LOG", log)
+    monkeypatch.setattr(spend, "USAGE_LOG", log)
     good = Reason(text="2.41 significant incidents per 1,000 mile-years", evidence=["E1"])
     first = draft([good, Reason(text="2.5 significant incidents", evidence=["E1"])])
     second = draft([good, Reason(text="3.7 significant incidents", evidence=["E1"])])
@@ -211,7 +212,7 @@ def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
 
 
 def test_no_brief_is_written_on_an_empty_ranking(tmp_path, monkeypatch):
-    monkeypatch.setattr(single, "USAGE_LOG", tmp_path / "llm-usage.jsonl")
+    monkeypatch.setattr(spend, "USAGE_LOG", tmp_path / "llm-usage.jsonl")
     monkeypatch.setattr(single, "make_client", lambda: pytest.fail("no client may be made without a ranking"))
     client = FakeClient([])
     tools = StubTools(ledger_with_e1(), assessments=0)
@@ -250,9 +251,9 @@ def test_brief_end_to_end():
         tools = DomainTools(driver, EvidenceLedger(single.build_id(driver)))
         if not tools.assessment_count("TX", "hl"):
             pytest.skip("Neo4j holds no saved ranking for TX hl (run phmsa-kg backtest, then rank --save)")
-        before = single.logged_cost()
+        before = spend.spent()
         brief = single.run_brief(single.default_question("TX", "hl"), "TX", "hl", client=client, tools=tools)
-        cost = single.logged_cost() - before
+        cost = spend.spent() - before
     assert len(brief.ranking) >= 3
     assert check_citations(brief, tools.ledger) == []
     assert cost < 0.10

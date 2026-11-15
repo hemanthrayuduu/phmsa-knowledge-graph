@@ -530,18 +530,19 @@ def brief_command(args: argparse.Namespace) -> int:
 
         from phmsa_kg.agents import single
         from phmsa_kg.agents.brief import render_markdown
+        from phmsa_kg.llm import spend
     except ModuleNotFoundError as missing:
         if missing.name != "anthropic":
             raise
         print("The brief needs the anthropic package: pip install -e '.[agents]'", file=sys.stderr)
         return 1
-    before = single.logged_cost()
+    before = spend.spent()
     try:
         with single.open_tools() as tools:
             brief = single.run_brief(single.default_question(args.state, args.system), args.state, args.system,
                                      tools=tools)
             ledger = tools.ledger
-    except (single.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError) as failure:
+    except (spend.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError) as failure:
         print(failure, file=sys.stderr)
         return 1
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
@@ -553,10 +554,25 @@ def brief_command(args: argparse.Namespace) -> int:
     saved.write_text(json.dumps({"brief": brief.model_dump(), "ledger": [item.model_dump() for item in ledger.items]},
                                 indent=2) + "\n")
     print(f"Saved the brief and its ledger → {saved}")
-    print(f"Cost of this run: ${single.logged_cost() - before:.4f}; spent so far: ${single.logged_cost():.2f} "
-          f"of the ${single.STOP_AT:.0f} stop")
+    print(f"Cost of this run: ${spend.spent() - before:.4f}; spent so far: ${spend.spent():.2f} "
+          f"of the ${spend.STOP_AT:.0f} stop")
     for claim in brief.removed_claims:
         print(f"Removed (failed the citation check): {claim}", file=sys.stderr)
+    return 0
+
+
+COSTS_FILE = config.ROOT / "docs" / "evaluation" / "costs.md"
+
+
+def costs_command(write: bool) -> int:
+    from phmsa_kg.llm import costs, spend
+
+    report = costs.cost_report(spend.USAGE_LOG, config.cache_dir() / "traces")
+    print(report)
+    if write:
+        COSTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        COSTS_FILE.write_text(report)
+        print(f"Wrote {COSTS_FILE}")
     return 0
 
 
@@ -628,6 +644,8 @@ def main(argv: list[str] | None = None) -> int:
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
+    costing = commands.add_parser("costs", help="report what the model calls cost, from the shared usage log")
+    costing.add_argument("--write", action="store_true", help="also write docs/evaluation/costs.md")
     checking = commands.add_parser("verify", help="check a build's answers against the raw files, independently")
     checking.add_argument("--build", help="a build ID in data/build (default: the latest)")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
@@ -678,6 +696,8 @@ def main(argv: list[str] | None = None) -> int:
         return lookups_command(args)
     if args.command == "brief":
         return brief_command(args)
+    if args.command == "costs":
+        return costs_command(args.write)
 
     if args.command == "links":
         latest = config.BUILD_DIR / "latest.txt"

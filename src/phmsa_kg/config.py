@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from pathlib import Path
 
 BASE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/"
@@ -50,6 +51,22 @@ def part_xml(part: str) -> Path:
 def part_versions_file(part: str) -> Path:
     """The eCFR's list of the dated versions of a part."""
     return ECFR_191_FILE.parent / "versions-191.json" if part == "191" else ECFR_DIR / f"versions-{part}.json"
+
+
+def cache_dir(root: Path | None = None) -> Path:
+    """The LLM cache: usage log, traces, results and review files. `PHMSA_KG_CACHE_DIR` when set; otherwise the
+    main checkout's `data/cache`, found through git's common directory so every worktree shares one; otherwise
+    this checkout's own."""
+    if os.environ.get("PHMSA_KG_CACHE_DIR"):
+        return Path(os.environ["PHMSA_KG_CACHE_DIR"])
+    here = root or ROOT
+    try:
+        common = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=here, capture_output=True, text=True,
+                                check=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return DATA_DIR / "cache"
+    git_dir = (here / common).resolve()
+    return git_dir.parent / "data" / "cache" if git_dir.name == ".git" else DATA_DIR / "cache"
 
 
 def _dotenv_value(raw: str) -> str:

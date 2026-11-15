@@ -442,3 +442,13 @@ def tiny_facts_with_cases(tiny_facts):
                                                         ("195.402(a)", "195.402", "(a)"),
                                                         ("49 U.S.C. 60118", None, None))])]
     return facts
+
+
+@pytest.fixture(autouse=True)
+def _llm_files_stay_in_tmp(monkeypatch, tmp_path_factory):
+    """No test writes the shared usage log, the traces, the result cache or the refusals file."""
+    cache = tmp_path_factory.mktemp("llm-cache")
+    monkeypatch.setenv("PHMSA_KG_CACHE_DIR", str(cache))
+    from phmsa_kg.llm import spend
+
+    monkeypatch.setattr(spend, "USAGE_LOG", cache / "llm-usage.jsonl")
