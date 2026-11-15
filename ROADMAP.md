@@ -31,7 +31,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [x] Architecture v0.1, then v0.2 revised from the data profile
 - [x] The [design spec](docs/design/design-spec.md), approved on October 25: the knowledge model, the pipeline, the stores, tools and agents, and the evaluation design
 - [x] The [plan for the first slice](docs/design/plan-01-slice.md), task by task
-- [ ] Architecture v0.3, updated to match the spec
+- [x] Architecture v0.3, updated to match the spec
 
 ## 3. First build: the slice
 

@@ -1,7 +1,7 @@
 # PHMSA Knowledge Graph: Design Spec
 
 **Status:** Approved on 2026-10-25 · **Date:** 2026-10-25 · **Author:** Hemanth Rayudu
-**Related documents:** [Architecture v0.2](../architecture/architecture.md) · [Data profile](../data/data-profile.md) · [Business overview](../business-overview.md) · [Roadmap](../../ROADMAP.md)
+**Related documents:** [Architecture v0.3](../architecture/architecture.md) · [Data profile](../data/data-profile.md) · [Business overview](../business-overview.md) · [Roadmap](../../ROADMAP.md)
 
 > **How this spec relates to the architecture.**
 > - The [architecture document](../architecture/architecture.md) describes every component in detail, with figures, formats and the reasoning behind each choice.
