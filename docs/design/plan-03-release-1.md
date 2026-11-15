@@ -911,7 +911,7 @@ Plan 2d's Task 11 wrote the loader, the security setup and the reader user, and 
 
 ## The maintainer's steps
 
-1. **After Task 1:** read architecture v0.3 and approve it. The two figures still carry the October 14 labels (reportlab was not installed, so they were not redrawn). Redraw them with `private/architecture-src/build_diagrams.py`, whose four labels are already changed (v0.3 and its date, "49 CFR 191, 192 and 195" twice, "419 sections and their history"), copy `architecture-overview.png` and `construction-pipeline.png` into `docs/architecture/figures/`, and commit them.
+1. **After Task 1:** read architecture v0.3 and approve it. (The two figures were redrawn with the v0.3 labels on Nov 15.)
 2. **Answer the [decisions](#decisions-for-the-maintainer)** before the task that needs each: Decision 1 before Task 4, 2 before Task 7, 3 before Task 11, 4 before Task 12, 5 and 6 before Task 14, 7 and 8 before Task 19, and 9 by Dec 1.
 3. **After Task 3:** set a $30 spend limit in the Claude Console for the key's workspace. When the key arrives, put it in `.env` as `ANTHROPIC_API_KEY`, never in a committed file.
 4. **After Task 11:** review the 80 questions and mark each keep, fix or drop (1–2 hours).
