@@ -35,3 +35,23 @@ def test_checks_fail_on_nothing_to_compare():
 
     empty = pd.DataFrame(columns=["iri", "SIGNIFICANT"])
     assert not check_significance(Graph(), empty).passed  # 0 of 0 is no evidence
+
+
+def test_cq3_from_raw_sets_aside_a_case_the_build_sets_aside(tmp_path, monkeypatch):
+    import pandas as pd
+
+    from phmsa_kg import verify
+
+    columns = ["CPF_Number", "Operator_ID", "Opened_Date", "Closed_Date", "Final_Order_Date", "Proposed_Penalties",
+               "Assessed_Penalties", "Report_Number", "Cited_Regulations"]
+    report = "Hazardous Liquid - 20100001"
+    rows = [["1", "7", "01/05/15", "", "", "", "", report, "195.452"],
+            ["2", "7", "not a date", "", "", "", "", report, "195.452"],  # the build sets this case aside
+            ["3", "7", "01/05/15", "13/45/15", "", "", "", report, "195.452"],
+            ["4", "7", "01/05/15", "", "", "lots", "", report, "195.452"]]
+    path = tmp_path / "cases.tsv"
+    pd.DataFrame(rows, columns=columns).to_csv(path, sep="\t", index=False)
+    monkeypatch.setattr(verify, "_raw", lambda raw_dir, name: path)
+    monkeypatch.setattr(verify, "known_sections", lambda raw_dir: {"195.452"})
+    incidents = pd.DataFrame({"iri": [verify.INCIDENT + "hl/20100001"], "CAUSE": [verify.CORROSION_CAUSE]})
+    assert verify.cq3_from_raw(tmp_path, incidents, None) == [("195.452", 1)]

@@ -166,6 +166,11 @@ def cq3_from_raw(raw_dir: Path, incidents: pd.DataFrame, operators: set[int] | N
                         encoding="latin-1")
     cases = cases.apply(lambda column: column.str.strip())
     cases = cases[(cases.Operator_ID != "") & (cases.Opened_Date != "")]
+    for column in ("Opened_Date", "Closed_Date", "Final_Order_Date"):  # the build sets aside a case with a bad date
+        cases = cases[(cases[column] == "") | pd.to_datetime(cases[column], format="%m/%d/%y", errors="coerce").notna()]
+    for column in ("Proposed_Penalties", "Assessed_Penalties"):  # or a penalty it can't read
+        money = cases[column].str.replace("$", "", regex=False).str.replace(",", "", regex=False).str.strip()
+        cases = cases[(money == "") | pd.to_numeric(money, errors="coerce").notna()]
     if operators is not None:
         cases = cases[pd.to_numeric(cases.Operator_ID, errors="coerce").isin(operators)]
     known = known_sections(raw_dir)
