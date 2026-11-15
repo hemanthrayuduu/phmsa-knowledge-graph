@@ -467,19 +467,22 @@ def test_sparql_on_graphdb_keeps_the_answer_key_out(graphdb_stand_in):
                f"SELECT ?i WHERE {{ ?i <{KG}phmsa\\u0053ignificantFlag> ?v }}",  # an escaped letter
                f"{PREFIX}SELECT ?i WHERE {{ ?i kg:PHMSASIGNIFICANTFLAG ?v }}",
                'SELECT ?i WHERE { ?i a ?t FILTER(CONTAINS("phmsasignificantflag", STR(?t))) }',
-               f"DESCRIBE <{incident_iri('hl', '20100181')}>",
-               f"{PREFIX}DESCRIBE ?i WHERE {{ ?i a kg:Incident }} LIMIT 1",
-               # a variable predicate reaches the flag without naming it
-               'SELECT ?i ?v WHERE { ?i ?p ?v FILTER(STRENDS(STR(?p), "Flag")) }',
-               f"{PREFIX}SELECT ?i WHERE {{ ?i a kg:Incident FILTER EXISTS {{ ?i ?p true }} }}",
-               "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }")
+               f"{PREFIX}CONSTRUCT {{ ?i kg:x ?v }} WHERE {{ ?i kg:phmsaSignificantFlag ?v }}")
     for query in refused:
         result = tools_call(store, "sparql", {"query": query})
         assert result.is_error, query
-        assert "answer key" in text_of(result) or "DESCRIBE" in text_of(result), query
+        assert "answer key" in text_of(result), query
     assert sent == []  # none of them reached GraphDB
     assert not tools_call(store, "sparql", {"query": f"{PREFIX}SELECT ?s WHERE {{ ?s a kg:Section }}"}).is_error
     assert len(sent) == 1 and top_limit(sent[0]) == 50
+    # the flag is in the `answer-key` graph, which GraphDB never receives, so these are no longer refused
+    for query in (f"DESCRIBE <{incident_iri('hl', '20100181')}>",
+                  f"{PREFIX}DESCRIBE ?i WHERE {{ ?i a kg:Incident }} LIMIT 1",
+                  'SELECT ?i ?v WHERE { ?i ?p ?v FILTER(STRENDS(STR(?p), "Flag")) }',
+                  f"{PREFIX}SELECT ?i WHERE {{ ?i a kg:Incident FILTER EXISTS {{ ?i ?p true }} }}",
+                  "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }"):
+        assert checked(query, graphdb=True)[0], query
+    assert not tools_call(store, "sparql", {"query": "SELECT ?s ?p WHERE { ?s ?p true }"}).is_error  # the tool path
     # on rdflib the flag isn't loaded at all: the rules store reads no incident graph
     assert "phmsa-incidents" not in rules.RULES_GRAPHS and "derived" not in rules.RULES_GRAPHS
 

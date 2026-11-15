@@ -682,9 +682,11 @@ def main(argv: list[str] | None = None) -> int:
     embedding = commands.add_parser("embed", help="the local embedding model")
     embedding.add_subparsers(dest="step", required=True).add_parser(
         "fetch-model", help="download the model into the cache folder (the only command that downloads anything)")
-    serving = commands.add_parser("mcp", help="the domain MCP server")
-    serving.add_subparsers(dest="step", required=True).add_parser(
-        "serve", help="serve the read-only graph tools over stdio (opens no port)")
+    serving = commands.add_parser("mcp", help="the MCP servers a client starts")
+    servers = serving.add_subparsers(dest="step", required=True)
+    servers.add_parser("serve", help="serve the read-only graph tools over stdio (opens no port)")
+    servers.add_parser("neo4j", help="run the official Neo4j MCP server, read-only, over stdio")
+    servers.add_parser("graphdb", help="proxy GraphDB's /mcp endpoint to stdio, as the read-only user")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -722,6 +724,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "embed":
         return fetch_model_command()
     if args.command == "mcp":
+        if args.step in ("neo4j", "graphdb"):
+            from phmsa_kg.mcp_server import launchers
+
+            return launchers.mcp_neo4j_command() if args.step == "neo4j" else launchers.mcp_graphdb_command()
         return mcp_serve_command()
     if args.command == "rank":
         return rank_command(args)

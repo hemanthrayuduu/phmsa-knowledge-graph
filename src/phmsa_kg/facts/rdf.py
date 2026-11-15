@@ -21,8 +21,9 @@ KG = Namespace(ONT)
 ONTOLOGY = BASE + "ontology"  # the ontology's own IRI
 
 SOURCE_GRAPHS = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr")  # named after their source
-GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "ontology", "provenance")
-NOT_FOR_GRAPHDB = {"phmsa-annual-reports"}  # the design's stores: the mileage lives in Neo4j only
+GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "answer-key", "ontology", "provenance")
+# the mileage lives in Neo4j only; the answer key (PHMSA's significance flag) reaches neither store an agent can query
+NOT_FOR_GRAPHDB = {"phmsa-annual-reports", "answer-key"}
 _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first prefix it starts with
     (ID + "incident/", "phmsa-incidents"),
     (ID + "case/", "phmsa-enforcement"),  # a case's alleged violations too
@@ -41,16 +42,19 @@ _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first pre
 _SCHEMES = {scheme_iri("cause"): "vocabularies", scheme_iri("violation-category"): "vocabularies",
             scheme_iri("defined-terms"): "ecfr"}
 _DERIVED = {str(KG.significant), str(KG.significanceReason)}  # what the significance rules add to an incident
+_ANSWER_KEY = str(KG.phmsaSignificantFlag)  # PHMSA's own label, kept in a graph of its own
 
 
 def graph_name(subject: str, predicate: str) -> str:
     """The named graph a triple goes in, chosen by its subject. What the significance rules add to an incident goes in
-    `derived`. Raises ValueError for a subject no graph holds."""
+    `derived`, and PHMSA's own flag in `answer-key`. Raises ValueError for a subject no graph holds."""
     if subject in _SCHEMES:
         return _SCHEMES[subject]
     for prefix, name in _ROUTES:
         if subject.startswith(prefix):
-            return "derived" if name == "phmsa-incidents" and predicate in _DERIVED else name
+            if name == "phmsa-incidents":
+                return "derived" if predicate in _DERIVED else "answer-key" if predicate == _ANSWER_KEY else name
+            return name
     raise ValueError(f"No named graph holds {subject}")
 
 
@@ -65,6 +69,8 @@ def graph_iri(name: str, snapshot: Snapshot) -> str:
         return f"{GRAPH}ontology/{Graph().parse(ONTOLOGY_FILE).value(URIRef(ONTOLOGY), OWL.versionInfo)}"
     if name == "derived":
         return f"{GRAPH}derived/significance-rules"
+    if name == "answer-key":
+        return f"{GRAPH}answer-key"
     if name == "provenance":
         return f"{GRAPH}provenance"
     raise ValueError(f"No named graph is called {name!r}")

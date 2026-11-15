@@ -84,7 +84,7 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
             "iri": i.iri, "system": i.system, "report_number": i.report_number, "date": i.date, "state": i.state,
             "line_pipe": i.line_pipe, "fatalities": i.fatalities, "injuries": i.injuries, "cost_1984": i.cost_1984,
             "barrels": i.barrels, "hvl": i.hvl, "fire": i.fire, "explosion": i.explosion,
-            "phmsa_significant_flag": i.phmsa_significant_flag, "significant": bool(reasons),
+            "significant": bool(reasons),
             "significance_reasons": reasons, "gathering_type": i.gathering_type, "offshore": i.offshore,
             "installation_year": i.installation_year, "material": i.material,
         })

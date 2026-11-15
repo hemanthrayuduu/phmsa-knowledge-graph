@@ -22,6 +22,7 @@ SOURCES: dict[str, tuple[str, ...]] = {
     "ids": ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports"),  # operators are named from all three
     "vocabularies": ("phmsa-incidents", "phmsa-enforcement"),  # the causes, and the violation categories
     "derived": ("phmsa-incidents",),  # the significance rules read the incidents
+    "answer-key": ("phmsa-incidents",),  # PHMSA's own flag, from the same sheets
 }
 
 

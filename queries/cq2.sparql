@@ -1,9 +1,11 @@
 # CQ2: Is incident X significant? Classify it from PHMSA's definition and explain why.
-# The reasons come from the SHACL-AF rules; PHMSA's own flag is shown beside them only as the answer key.
+# The reasons come from the SHACL-AF rules; PHMSA's own flag is shown beside them only as the answer key. The flag
+# lives in the answer-key graph, which GraphDB never receives, so it is OPTIONAL here.
 PREFIX kg: <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#>
 
 SELECT ?significant ?reason ?phmsa_flag WHERE {
-  ?incident kg:phmsaSignificantFlag ?phmsa_flag .
+  ?incident a kg:Incident .
+  OPTIONAL { ?incident kg:phmsaSignificantFlag ?phmsa_flag }
   OPTIONAL { ?incident kg:significanceReason ?reason }
   BIND (BOUND(?reason) AS ?significant)
 }

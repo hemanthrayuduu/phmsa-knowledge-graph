@@ -1,7 +1,10 @@
-.PHONY: setup lock typecheck test test-fast up down build verify demo-db slice ask
+.PHONY: setup neo4j-mcp lock typecheck test test-fast up down build verify demo-db slice ask
 
 setup:
 	python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e .
+
+neo4j-mcp:  # the official Neo4j MCP server (a Go binary in a wheel) in its own venv; the only download besides the plugins, at setup
+	python3.12 -m venv .venv-neo4j-mcp && .venv-neo4j-mcp/bin/pip install neo4j-mcp-server==2.1.1
 
 lock:
 	rm -rf .venv-lock

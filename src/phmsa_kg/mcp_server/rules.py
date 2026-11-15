@@ -11,8 +11,8 @@ past the loaded rule graphs or run without bound:
   server or GraphDB to another host
 - `FROM` and `FROM NAMED` (a dataset clause): the tool reads the loaded rule graphs only
 - unbounded property paths: `*` and `+` (`ZeroOrMore`, `OneOrMore`) and `!` (a `NegatedPath`)
-Its top-level LIMIT is clamped to 50, or `LIMIT 50` is added. On GraphDB it also keeps PHMSA's significance flag, the
-answer key, out of reach (see `_answer_key_refusal`).
+Its top-level LIMIT is clamped to 50, or `LIMIT 50` is added. GraphDB never receives PHMSA's significance flag (the
+`answer-key` graph stays out), and a query on GraphDB that names the flag is refused (see `_answer_key_refusal`).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
 from pyparsing import ParseResults
-from rdflib import BNode, Graph, Literal, URIRef, Variable
+from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.paths import AlternativePath, InvPath, MulPath, NegatedPath, OneOrMore, SequencePath, ZeroOrMore
 from rdflib.paths import Path as PropertyPath
 from rdflib.plugins.sparql import algebra
@@ -187,40 +187,17 @@ def _unsafe(translated: Query, texts: tuple[str, ...]) -> str | None:
     return None
 
 
-def _answer_key_refusal(translated: Query, kind: str, texts: tuple[str, ...]) -> str | None:
-    """Why GraphDB refuses the query while it holds PHMSA's significance flag (the answer key), or None.
+def _answer_key_refusal(translated: Query, texts: tuple[str, ...]) -> str | None:
+    """Why GraphDB refuses a query that names PHMSA's significance flag (the answer key), or None.
 
-    TODO(Task 7): Task 7 moves kg:phmsaSignificantFlag into the `answer-key` graph, which GraphDB never receives. Then
-    relax all three refusals here: the mention of the flag, DESCRIBE, and a variable in a triple's predicate.
-    """
-    if kind == "DESCRIBE":
-        return "DESCRIBE isn't allowed on GraphDB: it returns every property, the answer key among them."
+    GraphDB never receives the flag (it is in the `answer-key` graph, flagged `graphdb: false`), so a DESCRIBE or a
+    variable predicate can't reach it. The refusal of a query that names it stays: it is harmless, and says why."""
     needle = ANSWER_KEY.lower()
     if any(needle in text.lower() for text in texts):
         return "The query names PHMSA's significance flag, the answer key, which no tool reads."
-    parts = list(_parts(translated.algebra))
-    if any(isinstance(part, URIRef | Literal) and needle in str(part).lower() for part in parts):  # prefixes expanded
-        return "The query names PHMSA's significance flag, the answer key, which no tool reads."
-    if any(isinstance(predicate, Variable) for predicate in _predicates(parts)):
-        return ("A variable predicate isn't allowed on GraphDB: it would reach PHMSA's significance flag, the answer "
-                "key. Name each predicate.")
+    if any(isinstance(part, URIRef | Literal) and needle in str(part).lower() for part in _parts(translated.algebra)):
+        return "The query names PHMSA's significance flag, the answer key, which no tool reads."  # prefixes expanded
     return None
-
-
-def _predicates(parts: list[Any]) -> Iterator[Any]:
-    """The predicate of every triple pattern: a `BGP`'s, and a `TriplesBlock`'s that a FILTER's EXISTS keeps as parsed
-    (its terms in one flat list, which rdflib's `triples` groups in threes)."""
-    for part in parts:
-        if isinstance(part, CompValue) and part.name in ("BGP", "TriplesBlock"):
-            found = _field(part, "triples") or []
-            if part.name == "TriplesBlock":
-                try:
-                    found = algebra.triples(found)
-                except Exception:  # noqa: BLE001  terms that aren't whole triples: say nothing is safe
-                    yield Variable("unreadable")
-                    continue
-            for triple in found:
-                yield triple[1]
 
 
 def _top_slice(translated: Query) -> CompValue | None:
@@ -298,7 +275,7 @@ def _limited(text: str, translated: Query, kind: str) -> tuple[str, Query]:
 
 def _refuse(translated: Query, kind: str, text: str, graphdb: bool) -> None:
     texts = _texts(text)
-    reason = _unsafe(translated, texts) or (_answer_key_refusal(translated, kind, texts) if graphdb else None)
+    reason = _unsafe(translated, texts) or (_answer_key_refusal(translated, texts) if graphdb else None)
     if reason:
         raise RulesError(reason)
 
@@ -306,7 +283,7 @@ def _refuse(translated: Query, kind: str, text: str, graphdb: bool) -> None:
 def checked(query: str, graphdb: bool = False) -> tuple[str, str]:
     """The query to run and its kind (SELECT, ASK, CONSTRUCT or DESCRIBE), or a RulesError. The check is rdflib's
     parser and algebra: an update, a query that doesn't parse, SERVICE, FROM, an unbounded property path, and on
-    GraphDB anything that could read the answer key, are refused. The top-level LIMIT is clamped to 50, or LIMIT 50
+    GraphDB a query that names the answer key, are refused. The top-level LIMIT is clamped to 50, or LIMIT 50
     is added (not to an ASK). A changed text is checked again, as the store will read it."""
     translated, kind = _translate(query)
     _refuse(translated, kind, query, graphdb)

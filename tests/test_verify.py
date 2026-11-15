@@ -3,7 +3,7 @@ import ast
 import pytest
 
 from phmsa_kg import config
-from phmsa_kg.ask import ask, latest_graph
+from phmsa_kg.ask import QUESTION_GRAPHS, ask, latest_graph
 from phmsa_kg.verify import verify_build
 
 
@@ -17,7 +17,7 @@ def test_verify_imports_nothing_from_the_pipeline():
 @pytest.mark.data
 def test_answers_at_full_scale(everything):
     builds = everything.out_dir.parent
-    cq2 = ask("cq2", latest_graph(builds, names=["phmsa-incidents", "derived"]), incident="gt/20100070")
+    cq2 = ask("cq2", latest_graph(builds, names=QUESTION_GRAPHS["cq2"]), incident="gt/20100070")
     assert {r["reason"] for r in cq2} == {"fatality or injury", "cost of at least $50,000 in 1984 dollars"}
     assert cq2[0]["phmsa_flag"] is True
     cq3 = ask("cq3", latest_graph(builds, names=["phmsa-incidents", "phmsa-enforcement", "ecfr", "vocabularies"]))

@@ -14,7 +14,7 @@ from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR
 from phmsa_kg.ids import cause_iri, incident_iri
 
 # The named graphs each SPARQL question reads.
-QUESTION_GRAPHS = {"cq1": ("ecfr",), "cq2": ("phmsa-incidents", "derived"),
+QUESTION_GRAPHS = {"cq1": ("ecfr",), "cq2": ("phmsa-incidents", "derived", "answer-key"),
                    "cq3": ("phmsa-incidents", "phmsa-enforcement", "ecfr", "vocabularies")}
 
 
