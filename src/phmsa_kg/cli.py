@@ -348,9 +348,14 @@ def cq4_command(args: argparse.Namespace) -> int:
         print("Note: counts and shares only, with no rates: the annual reports give no miles by manufacturer")
         return 0
     key = "material" if args.by == "material" else "decade"
+    no_rate = {"plastic"} if args.by == "material" and args.system == "hl" else set()  # the hl form has no plastic
     print_table([{key: row[key], "incidents": row["incidents"], "mile_years": f"{row['mile_years']:,.0f}",
-                  "rate": "n/a" if row["rate"] is None else f"{row['rate']:.3f}"} for row in rows])
+                  "rate": "n/a" if row["rate"] is None or row[key] in no_rate else f"{row['rate']:.3f}"}
+                 for row in rows])
     if args.by == "material":
+        if no_rate:
+            print("Note: the hazardous liquid incident form has no plastic value, so plastic has miles but no "
+                  "incidents and no rate")
         print(MATERIAL_CAVEAT)
         return 0
     known, total = decade_coverage(facts, args.system, args.state)

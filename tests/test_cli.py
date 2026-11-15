@@ -208,6 +208,19 @@ def test_ask_cq4_by_material_gives_the_groups_and_the_caveat(latest_build, monke
         main(["ask", "cq4", "--system", "gt", "--by", "material", "--state", "TX"])
 
 
+def test_ask_cq4_hl_plastic_has_no_rate(latest_build, monkeypatch, capsys):
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *args, **kwargs: MarkedDriver(latest_build))
+    monkeypatch.setattr(cli, "ask_neo4j_cq4_material", lambda driver, system: [
+        {"material": "steel", "incidents": 3, "mile_years": 1000.0, "rate": 3.0},
+        {"material": "plastic", "incidents": 0, "mile_years": 50.0, "rate": 0.0}])
+
+    assert main(["ask", "cq4", "--system", "hl", "--by", "material"]) == 0
+
+    out = capsys.readouterr().out
+    assert "0.000" not in out and "no plastic value" in out
+    assert out.splitlines()[-1].startswith("Note: the material is that of the item involved")
+
+
 def test_links_accept_takes_only_a_full_build(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(config, "BUILD_DIR", tmp_path)
     monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "link-baselines.json")
