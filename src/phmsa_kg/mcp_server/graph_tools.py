@@ -174,7 +174,7 @@ ORDER BY size DESC, iri LIMIT $rows
 """
 
 LOOKALIKES = """
-MATCH (:Operator)-[saved:SIMILAR_TO]->(:Operator) WHERE saved.as_of <= $as_of
+MATCH (:Operator {iri: $operator})-[saved:SIMILAR_TO]->(:Operator) WHERE saved.as_of <= $as_of
 WITH max(saved.as_of) AS as_of
 MATCH (:Operator {iri: $operator})-[r:SIMILAR_TO {as_of: as_of}]->(b:Operator)
 RETURN b.iri AS iri, toString(r.as_of) AS as_of, b.operator_id AS operator_id, b.name AS name, r.score AS similarity
@@ -230,12 +230,22 @@ COUNT_MATERIAL = _COUNTED + """  AND i.material IS NOT NULL
 RETURN i.material AS value, count(i) AS incidents ORDER BY incidents DESC, value
 """
 
-FIND_OPERATOR = """
+def _plain(text: str) -> str:
+    """Cypher for `text` lower-cased with . - ' , and & removed: the same as `words_of` does."""
+    expression = f"toLower({text})"
+    for mark in (".", "-", "'", ",", "&"):
+        expression = f"replace({expression}, \"{mark}\", '')"
+    return expression
+
+
+FIND_OPERATOR = f"""
 MATCH (o:Operator)
-WHERE ALL(word IN $words WHERE toLower(o.name) CONTAINS word
-          OR any(alias IN coalesce(o.aliases, []) WHERE toLower(alias) CONTAINS word))
+WHERE ALL(word IN $words WHERE {_plain("o.name")} CONTAINS word
+          OR any(alias IN coalesce(o.aliases, []) WHERE {_plain("alias")} CONTAINS word))
 RETURN o.iri AS iri, o.operator_id AS operator_id, o.name AS name, coalesce(o.aliases, []) AS aliases
-ORDER BY size(o.name), o.operator_id LIMIT $rows
+ORDER BY CASE WHEN {_plain("o.name")} = $phrase THEN 0
+              WHEN any(alias IN coalesce(o.aliases, []) WHERE {_plain("alias")} = $phrase) THEN 1 ELSE 2 END,
+         size(o.name), o.operator_id LIMIT $rows
 """
 
 
@@ -250,8 +260,9 @@ def whole_percent(share: float) -> int:
 
 
 def words_of(text: str) -> list[str]:
-    """The lower-case words of a name, ignoring punctuation: "Acme Pipeline, Inc." gives acme, pipeline, inc."""
-    return re.findall(r"[a-z0-9]+", text.lower())
+    """The lower-case words of a name, ignoring punctuation: "Acme Pipeline, Inc." gives acme, pipeline, inc. A . - ' , or
+    & is dropped without a break ("A.B.C." is abc, "Mid-America" is midamerica); any other mark splits."""
+    return re.findall(r"[a-z0-9]+", re.sub(r"[.'\-,&]", "", text.lower()))
 
 
 def mileage_year(as_of: date) -> int:
@@ -274,7 +285,7 @@ class GraphTools:
             builds = tx.run(BUILD).data()
             return result, str(builds[0]["id"]) if builds else "unknown"
 
-        with self.driver.session() as session:
+        with self.driver.session(max_transaction_retry_time=guards.RETRY_TIME) as session:
             return session.execute_read(unit_of_work(timeout=guards.TIMEOUT)(read))
 
     def assessment_count(self, state: str, system: str) -> int:
@@ -581,9 +592,10 @@ class GraphTools:
         def work(tx):
             if not words:
                 return []
-            return tx.run(FIND_OPERATOR, words=words, rows=guards.MAX_ROWS).data()
+            return tx.run(FIND_OPERATOR, words=words, phrase=" ".join(words), rows=guards.MAX_ROWS).data()
 
         rows, build = self._read(work)
+        truncated = len(rows) >= guards.MAX_ROWS  # the database may hold more matches than were read
         candidates = []
         for row in rows:
             if words_of(row["name"]) == words:
@@ -598,7 +610,9 @@ class GraphTools:
             candidates.append((how[0], row["operator_id"], {"operator_id": row["operator_id"], "iri": row["iri"],
                                                             "name": row["name"], "matched": how[1]}))
         found = [candidate for _, _, candidate in sorted(candidates, key=lambda c: c[:2])][:CANDIDATES]
-        values = {"found": bool(found), "candidates": found, "ambiguous": len(found) > 1}
+        values = {"found": bool(found), "candidates": found, "ambiguous": len(found) > 1 or truncated}
+        if truncated:
+            values["truncated"] = True
         return evidence("find_operator", arguments, values, [candidate["iri"] for candidate in found], build)
 
     def section_text(self, section: str) -> Evidence:

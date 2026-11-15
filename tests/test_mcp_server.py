@@ -60,7 +60,7 @@ class ReadDriver:
         self.timeouts: list[float | None] = []
         self._reading = False
 
-    def session(self):
+    def session(self, **settings):
         return self
 
     def __enter__(self):
@@ -378,3 +378,87 @@ def test_as_of_hides_later_incidents(neo4j_driver):
 
     assert (everything["incidents"], earlier["incidents"]) == (6, 1)  # dated 2016 to 2021
     assert earlier["as_of"] == "2016-12-31" and incident_iri("hl", "1010") not in earlier["latest_significant"]
+
+
+def _isolate_secrets(monkeypatch, tmp_path, dotenv: str):
+    for name in guards.SECRET_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / ".env").write_text(dotenv)
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+
+
+def test_a_secret_held_only_in_dotenv_is_scrubbed(monkeypatch, tmp_path):
+    _isolate_secrets(monkeypatch, tmp_path, "NEO4J_PASSWORD=dotenv-neo4j-pw\nGRAPHDB_ADMIN_PASSWORD=dotenv-admin-pw\n"
+                     "GRAPHDB_READER_PASSWORD=dotenv-reader-pw\nANTHROPIC_API_KEY=sk-ant-dotenv-key\n")
+    message = "failed: dotenv-neo4j-pw dotenv-admin-pw dotenv-reader-pw sk-ant-dotenv-key"
+
+    assert guards.scrub_secrets(message) == "failed: [removed] [removed] [removed] [removed]"
+    result = call(build_server(ReadDriver(fail=RuntimeError(message))), "rank_operators", ARGUMENTS["rank_operators"])
+    assert result.is_error and "dotenv-" not in text_of(result) + json.dumps(result.structured_content)
+
+
+def test_a_url_encoded_secret_is_scrubbed(monkeypatch, tmp_path):
+    _isolate_secrets(monkeypatch, tmp_path, "NEO4J_PASSWORD=p@ss/w:rd x\nGRAPHDB_ADMIN_PASSWORD=a b&c\n")
+    message = ("bolt://neo4j:p%40ss%2Fw%3Ard%20x@localhost:7687 and http://u:p%40ss/w%3Ard%20x@h "
+               "and q=p%40ss%2Fw%3Ard+x and a+b%26c and a%20b%26c and a b&c")
+
+    scrubbed = guards.scrub_secrets(message)
+
+    assert "p%40ss" not in scrubbed and "%26c" not in scrubbed and "a+b" not in scrubbed and "a b&c" not in scrubbed
+    assert scrubbed.count("[removed]") >= 6
+
+
+def test_read_sessions_do_not_retry_a_timed_out_read():
+    class Driver(ReadDriver):
+        def session(self, **settings):
+            self.settings = settings
+            return self
+
+    driver = Driver()
+    GraphTools(driver).find_operator("acme")
+
+    assert driver.settings == {"max_transaction_retry_time": guards.RETRY_TIME}
+    assert guards.RETRY_TIME <= 1
+
+
+def _operators(driver, *rows):
+    with driver.session() as session:
+        for number, name, aliases in rows:
+            session.run("CREATE (:Operator {iri: $iri, operator_id: $id, name: $name, aliases: $aliases})",
+                        iri=operator_iri(number), id=number, name=name, aliases=aliases).consume()
+
+
+@pytest.mark.neo4j
+def test_find_operator_keeps_an_alias_match_behind_many_shorter_names(neo4j_driver):
+    _operators(neo4j_driver, *[(n, f"G{n} GAS", []) for n in range(1, 61)],
+               (100, "A MUCH LONGER REGISTERED COMPANY NAME", ["GAS"]))
+
+    values = GraphTools(neo4j_driver).find_operator("gas").values
+
+    assert values["candidates"][0]["operator_id"] == 100 and values["candidates"][0]["matched"] == "alias"
+    assert values["truncated"] is True and values["ambiguous"] is True
+
+
+@pytest.mark.neo4j
+def test_find_operator_ignores_punctuation_in_the_stored_name(neo4j_driver):
+    _operators(neo4j_driver, (1, "A.B.C. PIPELINE", []), (2, "MID-AMERICA PIPELINE", []), (3, "O'BRIEN GAS", []),
+               (4, "SMITH & SONS", []), (5, "OTHER", ["O'BRIEN, INC."]))
+    tools = GraphTools(neo4j_driver)
+
+    assert [c["operator_id"] for c in tools.find_operator("ABC Pipeline").values["candidates"]] == [1]
+    assert [c["operator_id"] for c in tools.find_operator("MidAmerica").values["candidates"]] == [2]
+    assert [c["operator_id"] for c in tools.find_operator("OBrien").values["candidates"]] == [3, 5]
+    assert [c["operator_id"] for c in tools.find_operator("Smith and Sons").values["candidates"]] == []
+    assert [c["operator_id"] for c in tools.find_operator("smith sons").values["candidates"]] == [4]
+
+
+@pytest.mark.neo4j
+def test_similar_operators_uses_this_operators_latest_date(neo4j_driver):
+    from phmsa_kg.load.neo4j_loader import save_similarities
+    _operators(neo4j_driver, (1, "ONE", []), (2, "TWO", []), (3, "THREE", []))
+    save_similarities(neo4j_driver, {1: [{"operator_id": 2, "similarity": 0.9}]}, date(2020, 12, 31))
+    save_similarities(neo4j_driver, {3: [{"operator_id": 2, "similarity": 0.5}]}, date(2021, 12, 31))
+
+    values = GraphTools(neo4j_driver).similar_operators(1, as_of=date(2021, 12, 31)).values
+
+    assert values["found"] is True and values["as_of"] == "2020-12-31"

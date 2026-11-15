@@ -21,7 +21,7 @@ MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
 class EmptyDriver:
     """A driver whose every query returns no rows, as when the graph holds nothing that was asked for."""
 
-    def session(self):
+    def session(self, **settings):
         return self
 
     def __enter__(self):

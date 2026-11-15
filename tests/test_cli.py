@@ -87,7 +87,7 @@ class MarkedDriver:
     def __exit__(self, *exc):
         return False
 
-    def session(self):
+    def session(self, **settings):
         return self
 
     def run(self, query, **parameters):
