@@ -201,7 +201,7 @@ make setup                                   # virtual environment and dependenc
 make up                                      # Neo4j in Docker, with Graph Data Science (downloaded when the container is created)
 make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
 make verify                                  # check the answers against the raw files without the pipeline's code (and Neo4j's counts)
-.venv/bin/phmsa-kg backtest                  # test 1: choose the weights, score the test window, write the report
+.venv/bin/phmsa-kg backtest                  # test 1: choose the weights and score the test window (--report also rewrites the committed report)
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
 .venv/bin/phmsa-kg brief --state TX --system hl         # the agent's brief; needs ANTHROPIC_API_KEY
 make ask CQ=cq1                              # corrosion-control rules and their cross-references
@@ -226,7 +226,7 @@ The one test that calls the Anthropic API (it spends under $0.10 of the LLM budg
 
 `rank` reads the weights the backtest saved, so run `backtest` after each build. The agent reads the saved rankings from Neo4j, so run `rank --save` before `brief`. `make setup` installs the `anthropic` package from the lock file; without the lock, use `pip install -e '.[agents]'`. `make slice` builds the smaller first slice instead, with four hazardous liquid operators (Enbridge, Enterprise Crude, Buckeye and Mid-Valley).
 
-Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest`, `phmsa-kg rank --state TX --system hl --save`, `phmsa-kg communities --save` for each system and `phmsa-kg lookalikes --save` in turn. The agent's community and look-alike tools read what those last commands save. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree. The Graph Data Science plugin is downloaded when the container is created, so `make up` after `make down` needs internet access.
+Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON, the SHACL report and the counts. The backtest adds its weights to the same folder, and a brief is saved there with its evidence ledger. Running the tests clears the local Neo4j database. To restore it, run `make demo-db`, which runs `make build`, `phmsa-kg backtest`, `phmsa-kg rank --state TX --system hl --save`, `phmsa-kg communities --save` for each system and `phmsa-kg lookalikes --save` and `phmsa-kg prune` in turn. `prune` deletes every build in `data/build` except the latest, those listed in `data/build/keep.txt` and those the question set names. The agent's community and look-alike tools read what those last commands save. The Compose project is named `graph_course`, so `make up` manages the same container and volume from any checkout or worktree. The Graph Data Science plugin is downloaded when the container is created, so `make up` after `make down` needs internet access.
 
 ## Repository layout
 

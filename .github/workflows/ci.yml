@@ -12,6 +12,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.lock
       - run: pip install --no-deps -e .
+      - run: pip check
       - run: ruff check src tests
       - run: mypy
       - run: pytest -m "not data and not neo4j and not graphdb and not llm"

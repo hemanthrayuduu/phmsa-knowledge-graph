@@ -32,13 +32,14 @@ build:
 verify:  # check the latest build's answers against the raw files, and Neo4j when it holds that build
 	.venv/bin/phmsa-kg verify
 
-demo-db:  # restore the demo database after the Neo4j tests clear it: the build, the backtest, the saved ranking, communities and look-alikes
+demo-db:  # restore the demo database after the Neo4j tests clear it: the build, the backtest, the saved ranking, communities and look-alikes; then prune old builds
 	.venv/bin/phmsa-kg build --all
 	.venv/bin/phmsa-kg backtest
 	.venv/bin/phmsa-kg rank --state TX --system hl --save
 	.venv/bin/phmsa-kg communities --system hl --save
 	.venv/bin/phmsa-kg communities --system gt --save
 	.venv/bin/phmsa-kg lookalikes --save
+	.venv/bin/phmsa-kg prune
 
 slice:
 	.venv/bin/phmsa-kg slice

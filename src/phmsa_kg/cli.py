@@ -69,6 +69,7 @@ from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, write_lookup
 from phmsa_kg.load.graphdb import GraphDBError, ask_graphdb
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
+from phmsa_kg.prune import BUILD_ID, prune
 from phmsa_kg.snapshot.ecfr import fetch_ecfr
 from phmsa_kg.snapshot.fixtures import FIXTURES_DIR, OPERATORS, make_fixtures
 from phmsa_kg.snapshot.http import FetchFailed
@@ -83,6 +84,7 @@ from phmsa_kg.snapshot.scrub import (
     apply_review,
     check_privacy,
     find_names,
+    privacy_counts,
     read_keeps,
     read_review,
     read_scrubs,
@@ -187,6 +189,8 @@ def run_snapshot(args: argparse.Namespace) -> int:
         files = len((FIXTURES_DIR / "SHA256SUMS").read_text().splitlines())
         print(f"Fixtures for operators {' and '.join(map(str, OPERATORS))}: {files} files → {FIXTURES_DIR}")
         return 0
+    if args.step == "check-privacy":
+        return check_privacy_command()
     staged = config.STAGING_DIR / args.tag
     review = config.PRIVATE_DIR / f"name-review-{args.tag}.csv"
     try:
@@ -216,6 +220,26 @@ def run_snapshot(args: argparse.Namespace) -> int:
         print(failure, file=sys.stderr)
         return 1
     return 0
+
+
+def check_privacy_command() -> int:
+    """Print how many e-mail addresses, phone numbers and unreviewed name candidates the installed narratives and order
+    texts hold: counts only, never the text. A name is reviewed when the maintainer's list for the installed
+    snapshot, in `private/`, keeps it. Returns 1 when any count isn't zero."""
+    try:
+        review = config.PRIVATE_DIR / f"name-review-{load_snapshot(config.DATA_DIR).tag}.csv"
+    except FileNotFoundError:
+        review = Path("")
+    keeps = read_keeps(review) if review.is_file() else set()
+    try:
+        counts = privacy_counts(staged_texts(config.DATA_DIR), keeps)
+    except (FileNotFoundError, ValueError, KeyError) as failure:  # a missing file or sheet: name it, never a cell
+        print(f"The installed narratives can't be read: {type(failure).__name__}", file=sys.stderr)
+        return 1
+    print("Privacy check of the installed narratives and order texts (counts only):")
+    for name, count in counts.items():
+        print(f"{name}: {count}")
+    return 1 if any(counts.values()) else 0
 
 
 def verify_command(args: argparse.Namespace) -> int:
@@ -256,17 +280,35 @@ def verify_command(args: argparse.Namespace) -> int:
     return 0 if all(check.passed for check in checks) else 1
 
 
-def backtest_command() -> int:
-    """Run test 1 on the latest build: write backtest.json to the build's folder and the report to docs/evaluation."""
+def backtest_command(report: bool = False) -> int:
+    """Run test 1 on the latest build: write backtest.json to the build's folder, and with `report` the committed
+    report to docs/evaluation (which names the build, so a routine rebuild leaves it alone)."""
     try:
         result = run_backtest(load_facts())
     except FileNotFoundError:
         print(f"No build found in {config.BUILD_DIR}: run make build first.", file=sys.stderr)
         return 1
     (latest_dir() / BACKTEST_FILE).write_text(json.dumps(result, indent=2) + "\n")
-    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_FILE.write_text(render_report(result))
-    print(f"Backtest of build {result['build_id']}: {BACKTEST_FILE} in {latest_dir()}, report {REPORT_FILE}")
+    written = f"{BACKTEST_FILE} in {latest_dir()}"
+    if report:
+        REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        REPORT_FILE.write_text(render_report(result))
+        written += f", report {REPORT_FILE}"
+    print(f"Backtest of build {result['build_id']}: {written}")
+    return 0
+
+
+def prune_command() -> int:
+    """Delete the builds nothing keeps, and say what that freed."""
+    try:
+        freed = prune(config.BUILD_DIR, config.GOLD_FILE)
+    except FileNotFoundError as failure:
+        print(f"Nothing pruned: {failure}", file=sys.stderr)
+        return 1
+    kept = sum(1 for path in config.BUILD_DIR.iterdir() if path.is_dir() and BUILD_ID.match(path.name))
+    for name, size in sorted(freed.items()):
+        print(f"removed {name} ({size / 1e6:,.0f} MB)")
+    print(f"Kept {kept} builds, removed {len(freed)}, freed {sum(freed.values()) / 1e6:,.0f} MB")
     return 0
 
 
@@ -541,7 +583,12 @@ def main(argv: list[str] | None = None) -> int:
     lookups.add_argument("table", choices=["manufacturers"])
     lookups.add_argument("--draft", action="store_true",
                          help="write the draft table from the incident files' spellings (data/lookups)")
-    commands.add_parser("backtest", help="run test 1, the risk-ranking backtest, and write its report")
+    backtest = commands.add_parser("backtest", help="run test 1, the risk-ranking backtest")
+    backtest.add_argument("--report", action="store_true",
+                          help="also write docs/evaluation/test-1-backtest.md (it names the build, so it is committed "
+                               "only on purpose)")
+    commands.add_parser("prune", help="delete the builds in data/build that nothing keeps (the latest, keep.txt and "
+                                      "benchmark/qa/gold.json keep one)")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     ranking.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -600,6 +647,8 @@ def main(argv: list[str] | None = None) -> int:
                      help="check the scrub, then write SHA256SUMS, snapshot.json and the zip to data/staging/TAG")
     steps.add_parser("install", parents=[tagged],
                      help="check data/staging/TAG, then copy its files over data/raw and its SHA256SUMS into data")
+    steps.add_parser("check-privacy", help="count the e-mail addresses, phone numbers and unreviewed name candidates in "
+                                           "the installed narratives and order texts (counts only)")
     steps.add_parser("fixtures", help="write the CI fixtures (operators 11169 and 31604) from the installed snapshot "
                                       "to tests/fixtures/data")
     args = parser.parse_args(argv)
@@ -609,7 +658,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify":
         return verify_command(args)
     if args.command == "backtest":
-        return backtest_command()
+        return backtest_command(args.report)
+    if args.command == "prune":
+        return prune_command()
     if args.command == "rank":
         return rank_command(args)
     if args.command == "communities":

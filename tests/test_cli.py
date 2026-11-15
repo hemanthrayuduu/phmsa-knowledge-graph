@@ -229,3 +229,17 @@ def test_links_accept_takes_only_a_full_build(tmp_path, monkeypatch, capsys):
     (tmp_path / "latest.txt").write_text("slice-20260101T000000Z")  # the last build was the slice
     assert main(["links", "accept", "--note", "first"]) == 1
     assert "full build" in capsys.readouterr().err and not (tmp_path / "link-baselines.json").exists()
+
+
+def test_backtest_writes_the_report_only_when_asked(tmp_path, monkeypatch, capsys):
+    report = tmp_path / "test-1-backtest.md"
+    report.write_text("the committed report")
+    monkeypatch.setattr(cli, "load_facts", lambda: FactSet())
+    monkeypatch.setattr(cli, "run_backtest", lambda facts: {"build_id": "all-x"})
+    monkeypatch.setattr(cli, "render_report", lambda result: "a new report")
+    monkeypatch.setattr(cli, "latest_dir", lambda: tmp_path)
+    monkeypatch.setattr(cli, "REPORT_FILE", report)
+    assert main(["backtest"]) == 0
+    assert report.read_text() == "the committed report" and (tmp_path / cli.BACKTEST_FILE).exists()
+    assert main(["backtest", "--report"]) == 0
+    assert report.read_text() == "a new report"

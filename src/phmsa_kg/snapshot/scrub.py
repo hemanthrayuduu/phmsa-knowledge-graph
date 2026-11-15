@@ -44,8 +44,12 @@ HONORIFIC = re.compile("|".join(_SHAPES))  # an honorific and its name, in the f
 # `Ms. Jane` from the earlier shapes and the full name from the added ones, and `MR.SMITH-DR JONES` gives `DR JONES`.
 _SEARCHES = tuple(re.compile(rf"(?=({shape}))") for shape in _SHAPES)
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
-# A US number: (713) 555-0100, 713-555-0100, 713.555.0100 or 713 555 0100. Report numbers, dates and dockets don't fit.
-PHONE = re.compile(r"(?:(?<!\w)\(\d{3}\) ?|\b\d{3}[-. ])\d{3}[-. ]\d{4}\b")
+# A US number: (713) 555-0100, 713-555-0100, 713.555.0100 or 713 555 0100, with a line break allowed after any part of
+# it, and an extension (x123, ext. 123, extension 123) after it. Report numbers, dates and dockets don't fit.
+_BREAK = r"\s{1,3}"  # a space, or a line break and the indent after it
+_SEPARATOR = rf"(?:[-.]\s{{0,3}}|{_BREAK})"
+PHONE = re.compile(rf"(?:(?<!\w)\(\d{{3}}\)\s{{0,3}}|\b\d{{3}}{_SEPARATOR})\d{{3}}{_SEPARATOR}\d{{4}}\b"
+                   r"(?:[ \t]*(?i:extension|ext\.?|x)[ \t]*\d{1,6}\b)?")
 
 NARRATIVES = {  # each incident file, and the sheet that holds its narratives
     "raw/PHMSA_Pipeline_Safety_Flagged_Incidents/hl2010toPresent.xlsx": "hl2010toPresent",
@@ -110,6 +114,18 @@ def scrub_text(text: str, spans: Iterable[str]) -> str:
         pieces += [text[last:start], NAME]
         last = end
     return "".join([*pieces, text[last:]])
+
+
+def privacy_counts(records: Iterable[tuple[str, str, str]], keeps: set[tuple[str, str, str]]) -> dict[str, int]:
+    """How many e-mail addresses, phone numbers and name candidates that aren't a reviewed keep the `(source, key,
+    text)` records hold. Only counts: nothing found is returned."""
+    counts = {"e-mail addresses": 0, "phone numbers": 0, "name candidates not reviewed": 0}
+    for source, key, text in records:
+        counts["e-mail addresses"] += len(EMAIL.findall(text))
+        counts["phone numbers"] += len(PHONE.findall(text))
+        counts["name candidates not reviewed"] += sum((source, key, hit.match) not in keeps
+                                                      for hit in find_names([(source, key, text)]))
+    return counts
 
 
 def write_review(hits: Iterable[NameHit], path: Path) -> None:

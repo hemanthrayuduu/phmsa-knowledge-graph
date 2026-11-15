@@ -1,10 +1,14 @@
 import csv
 import zipfile
+from pathlib import Path
 
 import openpyxl
 import pytest
 
 from phmsa_kg.snapshot.scrub import (
+    NARRATIVES,
+    ORDERS,
+    PHONE,
     REVIEW_COLUMNS,
     ScrubIncomplete,
     changed_cells,
@@ -193,3 +197,41 @@ def test_gate_refuses_an_unapplied_scrub_row(tmp_path):
     assert failure.value.problems == [  # each names the review row, never the span
         "review row 3: its span is still in raw/x.xlsx 20200002",
         "review row 4: raw/x.xlsx 20209999 matches no staged record"]
+
+
+@pytest.mark.parametrize("number", ["713-555-0100 x123", "(713) 555-0100 ext. 45", "713.555.0100 Ext 4567",
+                                    "713 555 0100 extension 12", "713-555-\n0100", "(713)\n555-0100", "713 555\n0100",
+                                    "713-555-0100"])
+def test_phone_shapes(number):
+    assert PHONE.fullmatch(number)
+    assert scrub_text(f"CALL {number} TODAY", []) == "CALL [phone removed] TODAY"
+
+
+@pytest.mark.parametrize("text", ["REPORT 20200001", "CPF 3-2021-5001", "ON 10-28-2026", "SEE 20180234-30115",
+                                  "DOCKET PHMSA-2016-0136", "713-555-0100 EXT AND X", "BOX 123 456 78"])
+def test_numbers_that_are_not_phones_are_left_alone(text):
+    assert scrub_text(text, []) == text.replace("713-555-0100", "[phone removed]")
+
+
+def test_check_privacy_prints_counts_only(tmp_path, monkeypatch, capsys):
+    from conftest import write_incident_sheet
+
+    from phmsa_kg import config
+    from phmsa_kg.cli import main
+
+    secrets = ["someone@example.com", "(713) 555-0100", "Ms. Zzyzx Quuxley"]
+    narrative = f"WRITE {secrets[0]} OR CALL {secrets[1]}, ASK {secrets[2]}. ALSO {secrets[0]}"
+    for path, sheet in NARRATIVES.items():
+        target = tmp_path / "raw" / Path(path).relative_to("raw")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"REPORT_NUMBER": "1", "NARRATIVE": narrative if sheet.startswith("hl") else "NOTHING HERE"}]
+        write_incident_sheet(target.parent, sheet, rows)
+    order = tmp_path / ORDERS.replace("raw/", "raw/", 1)
+    order.mkdir(parents=True)
+    (order / "3-2021-5001.txt").write_text("NO CONTACT DETAILS")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "PRIVATE_DIR", tmp_path / "private")  # no review list: every candidate is unreviewed
+    assert main(["snapshot", "check-privacy"]) == 1  # something was found
+    shown = capsys.readouterr()
+    assert shown.out.splitlines()[-3:] == ["e-mail addresses: 2", "phone numbers: 1", "name candidates not reviewed: 1"]
+    assert not any(secret in shown.out + shown.err or secret.split()[-1] in shown.out + shown.err for secret in secrets)
