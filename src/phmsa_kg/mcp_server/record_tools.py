@@ -37,6 +37,16 @@ ALLOWED = {
 KINDS = {"incident": "incident", "case": "case", "cfr": "section", "operator": "operator"}
 
 
+def incident_iri_of(incident: str) -> str:
+    """The IRI of an incident given as its system and report number (`hl/20100181`) or as its IRI."""
+    if incident.startswith(config.ID):
+        return incident
+    system, slash, number = incident.partition("/")
+    if not (slash and system and number):
+        raise ValueError(f"An incident is its system and report number, like hl/20100181, or its IRI; got {incident!r}.")
+    return incident_iri(system, number)
+
+
 def kind_of(iri: str) -> str | None:
     """The record kind an IRI names, by its path under the project's ID namespace."""
     if not iri.startswith(config.ID):
@@ -60,7 +70,7 @@ class RecordTools:
     def check_significance(self, incident: str) -> Evidence:
         """Whether an incident is significant by the project's rules, which criteria fired and the facts they used.
         `incident` is `hl/20100181` (system and report number) or an incident IRI."""
-        iri = incident if incident.startswith(config.ID) else incident_iri(*incident.split("/", 1))
+        iri = incident_iri_of(incident)
 
         def work(tx):
             return tx.run(SIGNIFICANCE, iri=iri).data()

@@ -37,7 +37,7 @@ INSTRUCTIONS = ("Read-only tools over the PHMSA pipeline-safety knowledge graph.
 
 async def run(call: Callable[[], Evidence], timed: bool = True) -> Evidence:
     """Run a blocking tool on a worker thread, stop waiting after the timeout, and scrub any error. A call that keeps
-    its own time limit (the rdflib query) passes `timed=False`."""
+    its own time limit (a free-form query on rdflib, whose lane knows when one runs on past it) passes `timed=False`."""
     try:
         with anyio.fail_after(guards.TIMEOUT if timed else None):
             return await anyio.to_thread.run_sync(call, abandon_on_cancel=timed)
@@ -129,7 +129,8 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
         return await run(lambda: rule_tools.sections_for_topic(topic, part))
 
     async def follow_references(section: str, depth: int = 1) -> Evidence:
-        """The sections a rule section refers to, and those they refer to, to a depth of at most 3."""
+        """The sections a rule section refers to, and those they refer to, to a depth of at most 3: at most 50
+        references, with truncated true when there were more."""
         return await run(lambda: rule_tools.follow_references(section, depth))
 
     async def section_text(section: str, on: date | None = None) -> Evidence:
@@ -160,8 +161,9 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
         return await run(lambda: records.describe_record(iri))
 
     async def sparql(query: str) -> Evidence:
-        """A free-form read-only SPARQL query over the rule graphs (SELECT, ASK, CONSTRUCT or DESCRIBE only; 50 rows
-        at most, and LIMIT 50 is added when there is none). Prefer the other tools: use this when none fits."""
+        """A free-form read-only SPARQL query over the rule graphs: SELECT, ASK, CONSTRUCT or DESCRIBE only, with no
+        SERVICE, no FROM and no unbounded property path (*, + or !). 50 rows at most: a LIMIT over 50 becomes 50, and
+        LIMIT 50 is added when there is none. Prefer the other tools: use this when none fits."""
         def call() -> Evidence:
             store = graph.rules
             if store is None:
@@ -171,7 +173,7 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
                       "truncated": result["truncated"]}
             return evidence("sparql", {"query": query}, values, [], store.build_id)
 
-        return await run(call, timed=False)
+        return await run(call, timed=not getattr(graph.rules, "keeps_time", False))  # GraphDB: the server's deadline
 
     tools = [strict(Tool.from_function(function)) for function in (
         rank_operators, explain_score, incident_rates, incident_counts, operator_communities, similar_operators,

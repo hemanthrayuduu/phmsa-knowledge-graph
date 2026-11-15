@@ -12,6 +12,7 @@ from phmsa_kg.embed import StubEmbedder
 from phmsa_kg.facts.chunks import narrative_chunks, rule_chunks
 from phmsa_kg.ids import incident_iri
 from phmsa_kg.load.neo4j_loader import create_vector_indexes, load, to_rows
+from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server import narrative_tools as nt
 from phmsa_kg.mcp_server.server import build_server
 
@@ -112,3 +113,30 @@ def test_search_narratives_with_the_stub_embedder(neo4j_driver, every_kind_of_fa
     one = call(server, "narrative_evidence", {"incident": first.iri}).structured_content
     assert one["values"]["found"] is True and one["values"]["chunks"], text_of(call(server, "describe_record",
                                                                                       {"iri": first.iri}))
+
+
+def test_narrative_evidence_says_when_its_chunks_are_cut():
+    many = [{"iri": f"{IRI}/chunk/{n}", "n": n, "text": f"Made-up sentence {n}."} for n in range(1, 52)]
+    driver = ReadDriver({nt.CODED: coded(), nt.CHUNKS: many})
+
+    cut = call(build_server(driver), "narrative_evidence", {"incident": "hl/20100181"}).structured_content["values"]
+    whole = call(build_server(evidence_driver()), "narrative_evidence",
+                 {"incident": "hl/20100181"}).structured_content["values"]
+
+    assert len(cut["chunks"]) == guards.MAX_ROWS and cut["truncated"] is True
+    assert next(p for q, p in driver.asked if q == nt.CHUNKS)["rows"] == guards.MAX_ROWS + 1  # one more, to know
+    assert whole["truncated"] is False
+
+
+def test_search_narratives_embeds_before_its_transaction():
+    driver = ReadDriver({nt.NARRATIVE_INDEX: [{"name": "narrative_chunks"}]})
+    inside = []
+
+    class Watching(StubEmbedder):
+        def embed(self, texts):
+            inside.append(driver._reading)
+            return super().embed(texts)
+
+    result = call(build_server(driver, embedder=Watching(dim=8)), "search_narratives", {"text": "a made-up leak"})
+
+    assert not result.is_error and inside == [False]  # the model's time doesn't count against the query's

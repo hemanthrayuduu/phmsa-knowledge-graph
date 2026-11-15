@@ -1,19 +1,26 @@
 """The rules, significance, record and SPARQL tools of the domain server, over rdflib and a stand-in driver."""
 
 import json
+import socket
 import threading
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from rdflib import XSD, Graph, Literal, URIRef
 from rdflib.namespace import RDF, RDFS
+from rdflib.plugins.sparql import algebra
+from rdflib.plugins.sparql.parser import parseQuery
 from test_mcp_server import ReadDriver, call, list_tools, text_of
 
 from phmsa_kg import config
+from phmsa_kg.embed import StubEmbedder
+from phmsa_kg.facts.models import FactSet, Section, SectionVersion
+from phmsa_kg.facts.rdf import graph_name, to_graph
 from phmsa_kg.ids import incident_iri, operator_iri, section_iri, version_iri
-from phmsa_kg.mcp_server import guards, record_tools, rules
-from phmsa_kg.mcp_server.rules import RdflibRules, RulesError, bound, checked, values_clause
+from phmsa_kg.load import graphdb as graphdb_module
+from phmsa_kg.mcp_server import guards, record_tools, rules, rules_tools
+from phmsa_kg.mcp_server.rules import GraphDBRules, RdflibRules, RulesError, bound, checked, values_clause
 from phmsa_kg.mcp_server.rules_tools import SECTIONS_BY_TOPIC
 from phmsa_kg.mcp_server.server import build_server
 
@@ -190,7 +197,7 @@ def test_a_slow_sparql_query_returns_an_error_result(tiny_rules, monkeypatch):
     assert again.is_error and "still running" in text_of(again) and len(started) == 1
     release.set()
     deadline = time.time() + 5
-    while not tiny_rules._pending.done() and time.time() < deadline:
+    while not tiny_rules.sparql_lane.overdue.done() and time.time() < deadline:
         time.sleep(0.05)
     monkeypatch.setattr(guards, "TIMEOUT", 10)
     ok = tools_call(tiny_rules, "sparql", {"query": "SELECT * WHERE { ?s ?p ?o } LIMIT 1"})
@@ -280,3 +287,318 @@ def test_rules_tools_agree_on_both_stores(graphdb):
         theirs = tools_call(remote, name, arguments).structured_content["values"]
         assert mine.pop("store") == "rdflib" and theirs.pop("store") == "graphdb"
         assert mine == theirs, name
+
+
+# The SPARQL sandbox: what the free-form tool refuses, and the limits it keeps (fix round 1 of Task 6).
+
+PREFIX = f"PREFIX kg: <{KG}>\n"
+
+
+def top_limit(text: str):
+    """The top-level LIMIT of a query as rdflib's algebra reads it, or None."""
+    root = algebra.translateQuery(parseQuery(text)).algebra.p
+    return root.length if root is not None and root.name == "Slice" else None
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    """Every attempt to open an internet socket or look up a host is recorded, then fails."""
+    tried: list = []
+    real = socket.socket
+
+    class Guarded(real):
+        def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+            if fileno is None and family in (-1, socket.AF_INET, socket.AF_INET6):
+                tried.append(("socket", family))
+                raise OSError("this test allows no network")
+            super().__init__(family, type, proto, fileno)
+
+    def lookup(*args, **kwargs):
+        tried.append(("getaddrinfo", args[:2]))
+        raise OSError("this test allows no network")
+
+    monkeypatch.setattr(socket, "socket", Guarded)
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    return tried
+
+
+@pytest.fixture
+def graphdb_stand_in(monkeypatch):
+    """A GraphDB rules store whose reader records each query it is sent and answers one row."""
+    sent: list[str] = []
+
+    def answer(query, timeout=10):
+        sent.append(query)
+        return {"rows": [{"s": "http://x/a"}]}
+
+    monkeypatch.setattr(graphdb_module, "select_as_reader", answer)
+    return GraphDBRules("b-graphdb"), sent
+
+
+def test_sparql_refuses_service_and_opens_no_socket(tiny_rules, no_network):
+    remote = "<http://127.0.0.1:9/sparql>"
+    for query in (f"SELECT * WHERE {{ SERVICE {remote} {{ ?s ?p ?o }} }}",
+                  f"SELECT * WHERE {{ SERVICE SILENT {remote} {{ ?s ?p ?o }} }}",
+                  f"select * where {{ service {remote} {{ ?s ?p ?o }} }}",
+                  f"SELECT * WHERE {{ \\u0053ERVICE {remote} {{ ?s ?p ?o }} }}",  # an escape the parser expands
+                  f"SELECT * WHERE {{ ?s ?p ?o FILTER EXISTS {{ SERVICE {remote} {{ ?s ?p ?o }} }} }}",
+                  f"SELECT * WHERE {{ {{ SELECT ?s WHERE {{ OPTIONAL {{ SERVICE {remote} {{ ?s ?p ?o }} }} }} }} }}",
+                  f"CONSTRUCT {{ ?s ?p ?o }} WHERE {{ SERVICE {remote} {{ ?s ?p ?o }} }}"):
+        result = tools_call(tiny_rules, "sparql", {"query": query})
+        assert result.is_error and "SERVICE" in text_of(result), query
+    for query in ("SELECT * FROM <http://127.0.0.1:9/g.ttl> WHERE { ?s ?p ?o }",
+                  "SELECT * FROM NAMED <file:///etc/hosts> WHERE { GRAPH ?g { ?s ?p ?o } }",
+                  "SELECT * FROM <urn:x> WHERE { ?s ?p ?o }"):
+        result = tools_call(tiny_rules, "sparql", {"query": query})
+        assert result.is_error and "FROM" in text_of(result), query
+    assert no_network == []  # nothing was looked up, and no socket was opened
+    # the word in a string, an IRI, a comment or a name is no call: the rule graphs name service lines
+    for query in ('SELECT ?s WHERE { ?s ?p "the SERVICE manual" }', "SELECT ?service WHERE { ?service ?p ?o }",
+                  f"SELECT ?p WHERE {{ <{section_iri('192.3')}/service-line> ?p ?o }} # service lines",
+                  "PREFIX t: <urn:x:> SELECT ?o WHERE { t:branched-service-line ?p ?o }"):
+        assert checked(query)[1] == "SELECT", query
+    with pytest.raises(RulesError, match="SERVICE"):  # the keyword after a full stop is still the keyword
+        checked(f"SELECT * WHERE {{ ?s ?p ?o .SERVICE {remote} {{ ?s ?p ?o }} }}")
+
+
+def test_sparql_refuses_unbounded_property_paths():
+    for path in ("kg:refersTo*", "kg:refersTo+", "!kg:refersTo", "!(kg:refersTo|^kg:part)", "(kg:refersTo/kg:part)+",
+                 "^kg:refersTo*", "kg:part|kg:refersTo+"):
+        query = f"{PREFIX}SELECT ?o WHERE {{ ?s {path} ?o }}"
+        with pytest.raises(RulesError, match="path"):
+            checked(query)
+    with pytest.raises(RulesError, match="path"):  # inside a filter's pattern, and a subquery
+        checked(f"{PREFIX}SELECT ?s WHERE {{ ?s ?p ?o FILTER EXISTS {{ ?s kg:refersTo+ ?x }} }}")
+    with pytest.raises(RulesError, match="path"):
+        checked(f"{PREFIX}SELECT ?s WHERE {{ {{ SELECT ?s WHERE {{ ?s kg:refersTo* ?x }} }} }}")
+    for path in ("kg:refersTo?", "kg:refersTo/kg:refersTo", "kg:refersTo|kg:part", "^kg:refersTo"):  # bounded
+        assert checked(f"{PREFIX}SELECT ?o WHERE {{ ?s {path} ?o }}")[1] == "SELECT", path
+
+
+def test_a_stuck_free_form_query_never_blocks_the_rule_tools(tiny_rules, monkeypatch):
+    monkeypatch.setattr(guards, "TIMEOUT", 0.2)
+    release = threading.Event()
+    original = tiny_rules._query
+
+    def query(text):  # only the free-form query hangs
+        if "?stuck" in text:
+            release.wait(5)
+        return original(text)
+
+    monkeypatch.setattr(tiny_rules, "_query", query)
+    try:
+        stuck = tools_call(tiny_rules, "sparql", {"query": "SELECT ?stuck WHERE { ?stuck ?p ?o }"})
+        assert stuck.is_error and "longer than" in text_of(stuck)
+        again = tools_call(tiny_rules, "sparql", {"query": "SELECT ?s WHERE { ?s ?p ?o }"})
+        assert again.is_error and "still running" in text_of(again)
+        monkeypatch.setattr(guards, "TIMEOUT", 10)
+        wording = tools_call(tiny_rules, "section_text", {"section": "195.452", "on": "2021-05-01"})
+        assert not wording.is_error, text_of(wording)
+        assert wording.structured_content["values"]["wording"] == "The current integrity wording."
+        assert not tools_call(tiny_rules, "follow_references", {"section": "195.452"}).is_error
+        assert not tools_call(tiny_rules, "sections_for_topic", {"topic": "integrity"}).is_error
+    finally:
+        release.set()
+
+
+def test_sparql_clamps_the_top_level_limit():
+    text, kind = checked("SELECT ?s WHERE { ?s ?p ?o } LIMIT 10000000")
+    assert kind == "SELECT" and "10000000" not in text and top_limit(text) == 50
+    text = checked("SELECT ?s WHERE { ?s ?p ?o } ORDER BY ?s LIMIT 99 OFFSET 2")[0]
+    root = algebra.translateQuery(parseQuery(text)).algebra.p
+    assert root.length == 50 and root.start == 2
+    assert top_limit(checked("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } limit 70")[0]) == 50
+    assert checked("SELECT ?s WHERE { ?s ?p ?o } LIMIT 7")[0] == "SELECT ?s WHERE { ?s ?p ?o } LIMIT 7"  # kept
+    # a string that reads like a LIMIT is data: only the query's own LIMIT changes
+    text = checked('SELECT ?s WHERE { ?s ?p "LIMIT 1000" } # LIMIT 900\nLIMIT 70')[0]
+    assert '"LIMIT 1000"' in text and top_limit(text) == 50
+    assert checked("DESCRIBE <http://x/a>")[0] == "DESCRIBE <http://x/a>"  # no solutions to limit
+
+
+def test_only_the_top_level_limit_counts():
+    inner = "SELECT * WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 5 } }"
+    text = checked(inner)[0]
+    assert top_limit(text) == 50 and "LIMIT 5" in text  # the subquery's LIMIT is no limit on the answer
+    text = checked("SELECT * WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 500 } } OFFSET 3")[0]
+    root = algebra.translateQuery(parseQuery(text)).algebra.p
+    assert root.length == 50 and root.start == 3 and "LIMIT 500" in text
+    text = checked("SELECT ?s WHERE { ?s ?p ?o } OFFSET 3")[0]  # OFFSET without a LIMIT
+    assert top_limit(text) == 50 and algebra.translateQuery(parseQuery(text)).algebra.p.start == 3
+    text = checked("SELECT ?s WHERE { ?s ?p ?o } VALUES ?s { <http://x/a> }")[0]  # a trailing VALUES clause
+    assert top_limit(text) == 50 and text.rstrip().endswith("}")
+
+
+def test_sparql_on_graphdb_clamps_the_limit(graphdb_stand_in):
+    store, sent = graphdb_stand_in
+
+    result = tools_call(store, "sparql", {"query": "SELECT ?s WHERE { ?s a <urn:x:Thing> } LIMIT 10000000"})
+
+    assert not result.is_error and result.structured_content["values"]["store"] == "graphdb"
+    (query,) = sent
+    assert "10000000" not in query and top_limit(query) == 50
+
+
+def test_sparql_on_graphdb_stops_at_the_deadline(monkeypatch):
+    monkeypatch.setattr(guards, "TIMEOUT", 0.3)
+    release = threading.Event()
+
+    def slow(query, timeout=10):  # a reader that keeps sending (each read within its socket timeout)
+        release.wait(5)
+        return {"rows": []}
+
+    monkeypatch.setattr(graphdb_module, "select_as_reader", slow)
+    began = time.monotonic()
+    try:
+        result = tools_call(GraphDBRules("b"), "sparql", {"query": "SELECT ?s WHERE { ?s a <urn:x:Thing> }"})
+        elapsed = time.monotonic() - began
+    finally:
+        release.set()
+
+    assert result.is_error and "longer than" in text_of(result) and elapsed < 3
+
+
+def test_sparql_on_graphdb_keeps_the_answer_key_out(graphdb_stand_in):
+    store, sent = graphdb_stand_in
+    flag = f"<{KG}phmsaSignificantFlag>"
+    refused = (f"{PREFIX}SELECT ?i ?v WHERE {{ ?i kg:phmsaSignificantFlag ?v }}",
+               f"SELECT ?i WHERE {{ ?i {flag} true }}",
+               f"ASK {{ ?i {flag} true }}",
+               f"PREFIX x: <{KG}phmsaSignif>\nSELECT ?i ?v WHERE {{ ?i x:icantFlag ?v }}",  # whole only after expansion
+               f"SELECT ?i WHERE {{ ?i <{KG}phmsa\\u0053ignificantFlag> ?v }}",  # an escaped letter
+               f"{PREFIX}SELECT ?i WHERE {{ ?i kg:PHMSASIGNIFICANTFLAG ?v }}",
+               'SELECT ?i WHERE { ?i a ?t FILTER(CONTAINS("phmsasignificantflag", STR(?t))) }',
+               f"DESCRIBE <{incident_iri('hl', '20100181')}>",
+               f"{PREFIX}DESCRIBE ?i WHERE {{ ?i a kg:Incident }} LIMIT 1",
+               # a variable predicate reaches the flag without naming it
+               'SELECT ?i ?v WHERE { ?i ?p ?v FILTER(STRENDS(STR(?p), "Flag")) }',
+               f"{PREFIX}SELECT ?i WHERE {{ ?i a kg:Incident FILTER EXISTS {{ ?i ?p true }} }}",
+               "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }")
+    for query in refused:
+        result = tools_call(store, "sparql", {"query": query})
+        assert result.is_error, query
+        assert "answer key" in text_of(result) or "DESCRIBE" in text_of(result), query
+    assert sent == []  # none of them reached GraphDB
+    assert not tools_call(store, "sparql", {"query": f"{PREFIX}SELECT ?s WHERE {{ ?s a kg:Section }}"}).is_error
+    assert len(sent) == 1 and top_limit(sent[0]) == 50
+    # on rdflib the flag isn't loaded at all: the rules store reads no incident graph
+    assert "phmsa-incidents" not in rules.RULES_GRAPHS and "derived" not in rules.RULES_GRAPHS
+
+
+class Counting:
+    """A rules store that counts the selects it is asked, and moves a clock on by `tick` seconds for each."""
+
+    def __init__(self, inner, clock=None, tick=0.0):
+        self.inner, self.store, self.build_id = inner, inner.store, inner.build_id
+        self.calls: list = []
+        self.clock, self.tick = clock, tick
+
+    def select(self, query, bindings=None):
+        self.calls.append(bindings)
+        if self.clock is not None:
+            self.clock[0] += self.tick
+        return self.inner.select(query, bindings)
+
+    def run(self, query):
+        return self.inner.run(query)
+
+
+def test_follow_references_asks_once_per_level(tiny_rules):
+    store = Counting(tiny_rules)
+
+    chain = tools_call(store, "follow_references", {"section": "195.452", "depth": 2}).structured_content["values"]
+
+    assert len(store.calls) <= 2  # one select per level, not one per section
+    assert [(e["from"], e["to"], e["depth"]) for e in chain["references"]] == [
+        ("195.452", "195.402", 1), ("195.452", "195.450", 1), ("195.402", "195.450", 2)]
+    assert chain["truncated"] is False
+    assert len(store.calls[1]) == 2  # the second level's frontier went in one VALUES list
+
+
+def test_follow_references_caps_the_edges(tiny_rules):
+    targets = tuple(f"195.{n}" for n in range(300, 360))
+    section(tiny_rules.graph, "195.200", "A hub.", refers=targets)
+    for number in targets:
+        section(tiny_rules.graph, number, f"Target {number}.")
+
+    hub = tools_call(tiny_rules, "follow_references", {"section": "195.200", "depth": 2}).structured_content["values"]
+
+    assert len(hub["references"]) == guards.MAX_ROWS and hub["truncated"] is True
+
+
+def test_follow_references_stops_at_the_deadline(tiny_rules, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(rules_tools, "monotonic", lambda: clock[0])
+    store = Counting(tiny_rules, clock, tick=guards.TIMEOUT + 1)
+
+    chain = tools_call(store, "follow_references", {"section": "195.452", "depth": 3}).structured_content["values"]
+
+    assert len(store.calls) == 1 and chain["truncated"] is True and "time limit" in chain["reason"]
+    assert [e["depth"] for e in chain["references"]] == [1, 1]
+
+
+def test_section_text_keeps_the_newest_versions():
+    g = Graph()
+    section(g, "195.452", "Pipeline integrity management.")
+    starts = [date(2016, 12, 19) + timedelta(days=30 * n) for n in range(60)]
+    for start, until in zip(starts, [*starts[1:], None]):
+        wording(g, "195.452", start, until, f"Made-up wording from {start}.")
+
+    values = tools_call(RdflibRules(graph=g, build_id="b"), "section_text",
+                        {"section": "195.452", "on": "2026-01-01"}).structured_content["values"]
+
+    froms = [v["from"] for v in values["versions"]]
+    assert len(froms) == 50 and froms == sorted(froms) and froms[-1] == starts[-1].isoformat()
+    assert values["wording"] == f"Made-up wording from {starts[-1]}."
+
+
+def test_section_text_reads_the_amendment_record_the_build_writes():
+    baseline = date(2016, 12, 19)
+    sections = [Section(iri=section_iri("195.402"), number="195.402", part=195, title="Procedural manual.",
+                        amended=[date(2001, 5, 1)]),
+                Section(iri=section_iri("195.100"), number="195.100", part=195, title="Scope.",
+                        amendments_complete=False),
+                Section(iri=section_iri("190.203"), number="190.203", part=190, title="Inspections.", stub=True)]
+    versions = [SectionVersion(iri=version_iri(n, baseline), section_number=n, in_force_from=baseline,
+                               substantive=True, removed=False, text=f"The made-up wording of {n}.")
+                for n in ("195.402", "195.100")]
+    graph = to_graph(FactSet(sections=sections, versions=versions))
+    complete = kg("amendmentsComplete")
+    assert graph.value(URIRef(section_iri("195.402")), complete) == Literal(True)
+    assert graph.value(URIRef(section_iri("195.100")), complete) == Literal(False)
+    assert graph.value(URIRef(section_iri("190.203")), complete) is None  # a stub's record is unknown
+    assert graph_name(section_iri("195.402"), str(complete)) == "ecfr"
+    store = RdflibRules(graph=graph, build_id="b")
+
+    whole = tools_call(store, "section_text", {"section": "195.402", "on": "2015-01-01"}).structured_content["values"]
+    partial = tools_call(store, "section_text", {"section": "195.100", "on": "2015-01-01"}).structured_content["values"]
+
+    assert whole["wording_may_differ"] is False and whole["version_from"] == baseline.isoformat()
+    assert whole["wording"] == "The made-up wording of 195.402."
+    assert partial["wording_may_differ"] is True and "wording" not in partial
+
+
+def test_incident_ids_need_a_system_and_a_report_number():
+    for tool in ("check_significance", "narrative_evidence"):
+        result = call(build_server(ReadDriver()), tool, {"incident": "20100181"})
+        assert result.is_error and "ValueError" in text_of(result) and "hl/20100181" in text_of(result), tool
+
+
+def test_the_topic_search_embeds_before_its_transaction(tiny_rules):
+    driver = ReadDriver({rules_tools.RULE_INDEX: [{"name": "rule_chunks"}]})
+    embedder = Watching(driver)
+
+    result = call(build_server(driver, rules=tiny_rules, embedder=embedder), "sections_for_topic", {"topic": "scope"})
+
+    assert not result.is_error and embedder.inside == [False]
+
+
+class Watching(StubEmbedder):
+    """A stub embedder that notes whether the driver was inside a read transaction when it was asked."""
+
+    def __init__(self, driver):
+        super().__init__(dim=8)
+        self.driver, self.inside = driver, []
+
+    def embed(self, texts):
+        self.inside.append(self.driver._reading)
+        return super().embed(texts)

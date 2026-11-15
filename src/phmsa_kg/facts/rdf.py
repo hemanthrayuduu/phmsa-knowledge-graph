@@ -196,6 +196,8 @@ def to_graph(facts: FactSet) -> Graph:
                 g.add((s, KG.refersTo, URIRef(section_iri(number))))
         for day in sec.amended:
             g.add((s, KG.amendedOn, Literal(day, datatype=XSD.date)))
+        if not sec.stub:  # a stub's amendment record is unknown, so nothing is said
+            g.add((s, KG.amendmentsComplete, Literal(sec.amendments_complete)))
         for paragraph in sec.paragraphs:
             p = URIRef(paragraph.iri)
             g.add((p, RDF.type, KG.Paragraph))

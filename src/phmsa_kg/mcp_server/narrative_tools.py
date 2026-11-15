@@ -8,12 +8,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from phmsa_kg import config
 from phmsa_kg.analytics.graph import AS_OF_LATEST
-from phmsa_kg.ids import incident_iri
 from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server.evidence import Evidence, evidence
 from phmsa_kg.mcp_server.graph_tools import _CAUSE_FILTER, TEXT_CHARS, GraphTools
+from phmsa_kg.mcp_server.record_tools import incident_iri_of
 
 POOL = 20  # candidates fetched for each result wanted, since filters drop some after the vector search
 MAX_POOL = 1000
@@ -59,21 +58,22 @@ class NarrativeTools:
     def narrative_evidence(self, incident: str, as_of: date = AS_OF_LATEST) -> Evidence:
         """The incident's coded cause, its narrative chunks in order, and any findings with quotes and offsets.
         `incident` is `hl/20100181` or an incident IRI."""
-        iri = incident if incident.startswith(config.ID) else incident_iri(*incident.split("/", 1))
+        iri = incident_iri_of(incident)
         arguments = {"incident": incident, "as_of": as_of.isoformat()}
 
         def work(tx):
             coded = tx.run(CODED, iri=iri).data()
-            return (coded, tx.run(CHUNKS, iri=iri, rows=guards.MAX_ROWS).data(),
+            return (coded, tx.run(CHUNKS, iri=iri, rows=guards.MAX_ROWS + 1).data(),  # one more, to know it was cut
                     tx.run(FINDINGS, iri=iri, rows=guards.MAX_ROWS).data())
 
         (coded, chunks, findings), build = self.graph._read(work)
         if not coded or coded[0]["date"] > as_of.isoformat():
             return evidence("narrative_evidence", arguments, {"found": False}, [], build)
         head = coded[0]
+        truncated, chunks = len(chunks) > guards.MAX_ROWS, chunks[:guards.MAX_ROWS]
         values = {"found": True, "date": head["date"],
                   "coded_cause": {"category": head["category"], "detail": head["detail"]},
-                  "chunks": [{"n": c["n"], "text": c["text"]} for c in chunks],
+                  "chunks": [{"n": c["n"], "text": c["text"]} for c in chunks], "truncated": truncated,
                   "findings": [{"type": f["type"], "quote": f["quote"], "start": f["start"], "end": f["end"]}
                                for f in findings],
                   "reading_disagrees_with_code": disagrees(head["category"], head["read_category"])}
@@ -91,11 +91,13 @@ class NarrativeTools:
         arguments = {"text": text, "k": k, "system": system, "state": state, "cause": cause,
                      "as_of": as_of.isoformat()}
         embedder = self.graph.embedder
+        # embedded before the transaction opens, so the model's time doesn't count against the query's
+        vector = embedder.embed([text])[0] if embedder is not None else None
 
         def work(tx):
-            if embedder is None or not tx.run(NARRATIVE_INDEX).data():
+            if vector is None or not tx.run(NARRATIVE_INDEX).data():
                 return None
-            return tx.run(SEARCH, pool=min(k * POOL, MAX_POOL), vector=embedder.embed([text])[0], k=k, as_of=as_of,
+            return tx.run(SEARCH, pool=min(k * POOL, MAX_POOL), vector=vector, k=k, as_of=as_of,
                           system=system, state=state, cause=cause, chars=TEXT_CHARS).data()
 
         rows, build = self.graph._read(work)

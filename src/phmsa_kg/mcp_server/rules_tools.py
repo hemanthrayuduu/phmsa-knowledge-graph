@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from time import monotonic
 
 from rdflib import URIRef
 
@@ -15,6 +16,7 @@ from phmsa_kg.analytics.graph import AS_OF_LATEST
 from phmsa_kg.cfr.versions import version_in_force
 from phmsa_kg.facts.models import SectionVersion
 from phmsa_kg.ids import section_iri
+from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server.evidence import Evidence, evidence
 from phmsa_kg.mcp_server.graph_tools import CANDIDATES, TEXT_CHARS, GraphTools
 from phmsa_kg.mcp_server.rules import RulesError, RulesStore
@@ -52,16 +54,15 @@ SELECT ?version ?from ?until ?removed ?substantive ?text WHERE {
   ?version kg:versionOf ?section ; kg:inForceFrom ?from ; kg:removed ?removed ; kg:substantive ?substantive .
   OPTIONAL { ?version kg:inForceUntil ?until }
   OPTIONAL { ?version kg:text ?text }
-} ORDER BY ?from LIMIT 50
-"""
+} ORDER BY DESC(?from) LIMIT 50
+"""  # the newest 50: a section with more keeps the wordings nearest today
 
 REFERENCES = """
 SELECT ?number ?to_number ?to_title WHERE {
   #BINDINGS#
   ?section kg:sectionNumber ?number ; kg:refersTo ?target .
   ?target kg:sectionNumber ?to_number ; rdfs:label ?to_title .
-} ORDER BY ?to_number LIMIT 50
-"""
+} ORDER BY ?number ?to_number LIMIT """ + str(guards.MAX_ROWS + 1)  # one level's references; one row more, to know
 
 RULE_CHUNKS = """
 CALL db.index.vector.queryNodes('rule_chunks', $k, $vector) YIELD node, score
@@ -94,11 +95,13 @@ class RulesTools:
         return self.graph.rules
 
     def _versions(self, number: str) -> list[SectionVersion]:
+        """The section's newest 50 wordings, oldest first."""
         rows = self.rules.select(VERSIONS, {"section": URIRef(section_iri(number))})
-        return [SectionVersion(iri=r["version"], section_number=number, in_force_from=_day(r["from"]),
-                               in_force_until=_day(r["until"]) if r.get("until") else None,
-                               substantive=bool(r["substantive"]), removed=bool(r["removed"]), text=r.get("text"))
-                for r in rows]
+        versions = [SectionVersion(iri=r["version"], section_number=number, in_force_from=_day(r["from"]),
+                                   in_force_until=_day(r["until"]) if r.get("until") else None,
+                                   substantive=bool(r["substantive"]), removed=bool(r["removed"]), text=r.get("text"))
+                    for r in rows]
+        return sorted(versions, key=lambda version: version.in_force_from)
 
     def _excerpt(self, number: str) -> str | None:
         """The start of the wording in force now, or None when the section has none."""
@@ -113,11 +116,11 @@ class RulesTools:
         if embedder is None:
             return [], "no vector index"
         k = CANDIDATES
+        vector = embedder.embed([topic])[0]  # before the transaction: the model's time isn't the query's
 
         def work(tx):
             if not tx.run(RULE_INDEX).data():
                 return None
-            vector = embedder.embed([topic])[0]
             return tx.run(RULE_CHUNKS, k=k, vector=vector, part=part, chars=TEXT_CHARS).data()
 
         rows, _ = self.graph._read(work)
@@ -146,23 +149,38 @@ class RulesTools:
         return evidence("sections_for_topic", arguments, values, [s["iri"] for s in found.values()], rules.build_id)
 
     def follow_references(self, section: str, depth: int = 1) -> Evidence:
-        """The `refersTo` chain from a section: each section it refers to, and those they refer to, down to depth 3."""
+        """The `refersTo` chain from a section: each section it refers to, and those they refer to, down to depth 3.
+        One query a level, with the level's sections in one VALUES list; at most 50 references, and none started
+        after the time limit. `truncated` says when references were left out."""
         number = section_number(section)
         depth = max(1, min(depth, MAX_DEPTH))
         arguments = {"section": number or section, "depth": depth}
         rules = self.rules
+        deadline = monotonic() + guards.TIMEOUT
         edges: list[dict] = []
         seen, frontier = {number}, [number] if number else []
+        truncated, reason = False, None
         for level in range(1, depth + 1):
+            if not frontier:
+                break
+            if monotonic() >= deadline:
+                truncated, reason = True, f"stopped at the {guards.TIMEOUT}-second time limit before depth {level}"
+                break
             following: list[str] = []
-            for source in frontier:
-                for row in rules.select(REFERENCES, {"section": URIRef(section_iri(source))}):
-                    edges.append({"from": source, "to": row["to_number"], "title": row["to_title"], "depth": level})
-                    if row["to_number"] not in seen:
-                        seen.add(row["to_number"])
-                        following.append(row["to_number"])
+            for row in rules.select(REFERENCES, [{"section": URIRef(section_iri(n))} for n in frontier]):
+                if len(edges) == guards.MAX_ROWS:
+                    truncated = True
+                    break
+                edges.append({"from": row["number"], "to": row["to_number"], "title": row["to_title"], "depth": level})
+                if row["to_number"] not in seen:
+                    seen.add(row["to_number"])
+                    following.append(row["to_number"])
+            if truncated:
+                break
             frontier = following
-        values = {"found": bool(edges), "store": rules.store, "references": edges}
+        values = {"found": bool(edges), "store": rules.store, "references": edges, "truncated": truncated}
+        if reason:
+            values["reason"] = reason
         sources = [section_iri(n) for n in dict.fromkeys(e["to"] for e in edges)]
         return evidence("follow_references", arguments, values, sources, rules.build_id)
 
