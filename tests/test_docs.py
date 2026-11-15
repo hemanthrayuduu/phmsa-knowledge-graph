@@ -44,7 +44,7 @@ def _anchors(path: Path) -> set[str]:
 
 def _links(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
-    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
     text = re.sub(r"`[^`\n]*`", "", text)
     return [a or b for a, b in LINK.findall(text)]
 

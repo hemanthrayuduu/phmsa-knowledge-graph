@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from phmsa_kg import config
 from phmsa_kg.cli import main
 from phmsa_kg.prune import prune
@@ -42,3 +44,17 @@ def test_prune_refuses_without_a_latest_build(tmp_path):
     with pytest.raises(FileNotFoundError):
         prune(tmp_path, tmp_path / "gold.json")
     assert (tmp_path / "all-20261101T000000Z").exists()
+
+
+def test_keep_txt_takes_a_path_and_refuses_a_line_that_names_no_build(tmp_path):
+    builds = tmp_path / "build"
+    for name in ("all-20260101T000000Z", "all-20260102T000000Z", "all-20260103T000000Z"):
+        (builds / name).mkdir(parents=True)
+        (builds / name / "build.json").write_text("{}")
+    (builds / "latest.txt").write_text("all-20260103T000000Z")
+    (builds / "keep.txt").write_text("data/build/all-20260101T000000Z\n")  # a path pins its build
+    assert set(prune(builds, tmp_path / "gold.json")) == {"all-20260102T000000Z"}
+    (builds / "keep.txt").write_text("all-20260101T000000Z\nthe oct build\n")
+    with pytest.raises(ValueError, match="line 2"):
+        prune(builds, tmp_path / "gold.json")
+    assert (builds / "all-20260101T000000Z").exists()  # nothing deleted

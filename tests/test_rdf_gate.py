@@ -50,7 +50,8 @@ def test_rules_the_executor_cannot_run_are_refused(tmp_path, rules):
 
 @pytest.mark.parametrize("construct", [
     "CONSTRUCT { $this kg:significant true . } WHERE { { SELECT ?n { ?x kg:fatalities ?n } } $this kg:fatalities ?n }",
-    "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n FILTER NOT EXISTS { ?o kg:fatalities ?n } }"])
+    "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n FILTER NOT EXISTS { ?o kg:fatalities ?n } }",
+    "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n FILTER EXISTS { ?o kg:fatalities ?n } }"])
 def test_rules_with_a_subquery_or_a_not_exists_block_are_refused(tmp_path, construct):
     rule = RULE.format(target="sh:targetClass kg:Incident", option="").replace(
         "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n }", construct)

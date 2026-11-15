@@ -10,11 +10,18 @@ BUILD_ID = re.compile(r"(?:all|slice)-\d{8}T\d{6}Zx*$")
 
 
 def _pinned(build_dir: Path, gold: Path) -> set[str]:
-    """The build IDs listed in `keep.txt` (one a line, `#` starts a comment) and named anywhere in the question set."""
+    """The build IDs listed in `keep.txt` (one a line, `#` starts a comment; a path to the folder works too) and named
+    anywhere in the question set. A `keep.txt` line that names no build raises ValueError, so nothing is deleted."""
     pinned: set[str] = set()
     keep = build_dir / "keep.txt"
     if keep.exists():
-        pinned |= {line.split("#")[0].strip() for line in keep.read_text().splitlines()} - {""}
+        for number, line in enumerate(keep.read_text().splitlines(), 1):
+            entry = line.split("#")[0].strip()
+            if not entry:
+                continue
+            if not BUILD_ID.match(Path(entry).name):
+                raise ValueError(f"{keep} line {number} names no build: {entry!r}. Nothing was deleted.")
+            pinned.add(Path(entry).name)
     if Path(gold).exists():
         pinned |= {found.group(0) for found in re.finditer(r"(?:all|slice)-\d{8}T\d{6}Zx*", Path(gold).read_text())}
     return pinned

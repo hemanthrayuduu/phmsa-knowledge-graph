@@ -8,8 +8,10 @@ snapshot has no contact details, and a fixture refuses any: a contact column hol
 from __future__ import annotations
 
 import bisect
+import contextlib
 import csv
 import hashlib
+import io
 import json
 import shutil
 from collections.abc import Iterable
@@ -76,10 +78,15 @@ def copy_workbook(source: Path, target: Path, sheets: Iterable[str], operators: 
                     filled |= {f"{source.name} {name} {column}" for column, value in zip(header, row)
                                if _contact(column) and _filled(value)}
                     out.append(row)
+        if filled:
+            raise ContactDetailsPresent(sorted(filled))
+    except BaseException:
+        # finish the write-only sheets by saving the copy to memory and dropping it; never mask the refusal
+        with contextlib.suppress(Exception):
+            copy.save(io.BytesIO())
+        raise
     finally:
         book.close()
-    if filled:
-        raise ContactDetailsPresent(sorted(filled))
     target.parent.mkdir(parents=True, exist_ok=True)
     copy.save(target)
 
