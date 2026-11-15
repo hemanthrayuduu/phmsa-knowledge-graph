@@ -9,11 +9,11 @@ from conftest import analytics_facts
 from phmsa_kg import config
 from phmsa_kg.agents.brief import BriefDraft, RankedUnit, Reason, RuleToCheck, check_citations
 from phmsa_kg.agents.ledger import EvidenceLedger
-from phmsa_kg.agents.tools import COMMUNITY, COMMUNITY_MEMBERS, LOOKALIKES, DomainTools
 from phmsa_kg.analytics.graph import operator_communities, similarities
 from phmsa_kg.facts.models import AllegedViolation, Case, Section
 from phmsa_kg.ids import case_iri, community_iri, incident_iri, operator_iri, risk_iri, section_iri, violation_iri
 from phmsa_kg.load.neo4j_loader import load, save_assessments, save_communities, save_similarities, to_rows
+from phmsa_kg.mcp_server.graph_tools import COMMUNITY, COMMUNITY_MEMBERS, LOOKALIKES, GraphTools
 
 MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
 
@@ -50,17 +50,19 @@ class StubDriver(EmptyDriver):
 
 
 def test_an_unknown_section_is_not_found_and_backs_no_rule():
-    tools = DomainTools(EmptyDriver(), EvidenceLedger("test-build"))
+    tools = GraphTools(EmptyDriver())
 
     item = tools.section_text("195.999(b)")
 
-    assert item["values"] == {"found": False}  # the number asked for stays in the arguments only
-    assert item["arguments"] == {"section": "195.999"} and item["sources"] == []
+    assert item.values == {"found": False}  # the number asked for stays in the arguments only
+    assert item.arguments == {"section": "195.999"} and item.sources == []
+    ledger = EvidenceLedger("test-build")
+    recorded = ledger.record(item.tool, item.arguments, item.values, item.sources)
     unit = RankedUnit(rank=1, operator="1", operator_name="A CO", reasons=[],
                       rules_to_check=[RuleToCheck(section="195.999", why="the operator must comply",
-                                                  evidence=[item["evidence_id"]])])
-    tools.ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [])
-    failures = check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), tools.ledger)
+                                                  evidence=[recorded.evidence_id])])
+    ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [])
+    failures = check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), ledger)
     assert len(failures) == 1 and "rank 1 rule 1" in failures[0] and "195.999" in failures[0]
 
 
@@ -79,14 +81,14 @@ def test_tools_return_evidence(neo4j_driver, tiny_facts):
                                      category_iri=None)]))
     nodes, rels = to_rows(facts, {marshall: ["cost of at least $50,000 in 1984 dollars"]}, MAPPING)
     load(nodes, rels, neo4j_driver, MAPPING)
-    tools = DomainTools(neo4j_driver, EvidenceLedger("test-build"))
+    tools = GraphTools(neo4j_driver)
 
     profile = tools.operator_profile(11169, "MI", "hl")
-    assert marshall in profile["sources"]
-    assert "phmsa_significant_flag" not in json.dumps(profile["values"])
-    section = tools.section_text("195.452")["values"]
+    assert marshall in profile.sources
+    assert "phmsa_significant_flag" not in json.dumps(profile.values)
+    section = tools.section_text("195.452").values
     assert section["found"] is True and section["title"] == title
-    assert tools.section_text("195.999")["values"] == {"found": False}
+    assert tools.section_text("195.999").values == {"found": False}
     assert tools.assessment_count("MI", "hl") == 0  # nothing has been ranked in this database
     save_assessments(neo4j_driver, [{
         "iri": risk_iri("risk-test", date(2026, 8, 31), "hl", 11169, "MI"), "operator": operator_iri(11169),
@@ -94,7 +96,7 @@ def test_tools_return_evidence(neo4j_driver, tiny_facts):
         "top_factors": ["shrunk_sig_rate"], "model_version": "risk-test", "miles": 500.0, "sig_count": 2,
         "sig_rate": 0.4, "enforcement_rate": 0.0}])
     assert tools.assessment_count("mi", "HL") == 1 and tools.assessment_count("MI", "gt") == 0
-    top = tools.rank_operators("MI", "hl")["values"]["units"]
+    top = tools.rank_operators("MI", "hl").values["units"]
     assert [(unit["rank"], unit["operator_id"]) for unit in top] == [(1, 11169)]
 
 
@@ -105,65 +107,63 @@ def test_operator_community_reads_the_saved_community():
                                       "top_causes": ["CORROSION FAILURE", "MATERIAL FAILURE OF PIPE OR WELD"],
                                       "top_shares": [0.5, 0.125]}],
                          COMMUNITY_MEMBERS: members})
-    tools = DomainTools(driver, EvidenceLedger("test-build"))
+    tools = GraphTools(driver)
 
     item = tools.operator_community(7, "HL")
 
-    assert item["values"] == {
+    assert item.values == {
         "found": True, "operator_id": 7, "system": "hl", "as_of": "2026-08-31", "community": 3, "size": 12,
         "top_causes": [{"cause": "CORROSION FAILURE", "share": 0.5, "share_percent": 50},
                        {"cause": "MATERIAL FAILURE OF PIPE OR WELD", "share": 0.125, "share_percent": 13}],
         "members": ["OPERATOR 7", "OPERATOR 8"]}
-    assert item["arguments"] == {"operator_id": 7, "system": "hl"} and item["tool"] == "operator_community"
-    assert item["sources"] == [community, operator_iri(7), operator_iri(8)]
-    assert tools.ledger.items[0].values == item["values"] and len(tools.ledger.items) == 1  # recorded before returning
-    assert "phmsa_significant_flag" not in json.dumps(item)
+    assert item.arguments == {"operator_id": 7, "system": "hl", "as_of": "2026-08-31"} and item.tool == "operator_community"
+    assert item.sources == [community, operator_iri(7), operator_iri(8)]
+    assert "phmsa_significant_flag" not in item.model_dump_json()
     assert [kwargs["rows"] for query, kwargs in driver.asked if query == COMMUNITY_MEMBERS] == [10]
 
     # a brief that says "13%" (12.5 rounded half up) or "50%" passes the citation check's number rule
-    tools.ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 7, "operator": "OPERATOR 7"}]}, [])
-    reasons = [Reason(text=f"{percent}% of the community's incidents have that cause", evidence=[item["evidence_id"]])
+    ledger = EvidenceLedger("test-build")
+    ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 7, "operator": "OPERATOR 7"}]}, [])
+    cited = ledger.record(item.tool, item.arguments, item.values, item.sources)
+    reasons = [Reason(text=f"{percent}% of the community's incidents have that cause", evidence=[cited.evidence_id])
                for percent in (13, 50)]
     unit = RankedUnit(rank=1, operator="7", operator_name="OPERATOR 7", reasons=reasons, rules_to_check=[])
-    assert check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), tools.ledger) == []
+    assert check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), ledger) == []
 
 
 def test_an_operator_with_no_saved_community_is_not_found():
-    tools = DomainTools(EmptyDriver(), EvidenceLedger("test-build"))
+    tools = GraphTools(EmptyDriver())
 
     item = tools.operator_community(7, "gt")
 
-    assert item["values"] == {"found": False} and item["sources"] == []
-    assert item["arguments"] == {"operator_id": 7, "system": "gt"}
-    assert [recorded.evidence_id for recorded in tools.ledger.items] == [item["evidence_id"]]
+    assert item.values == {"found": False, "saved_dates": []} and item.sources == []
+    assert item.arguments == {"operator_id": 7, "system": "gt", "as_of": "2026-08-31"}
 
 
 def test_similar_operators_read_the_saved_look_alikes():
     rows = [{"iri": operator_iri(number), "as_of": "2026-08-31", "operator_id": number, "name": f"OPERATOR {number}",
              "similarity": similarity} for number, similarity in ((8, 0.97), (9, 0.5))]
     driver = StubDriver({LOOKALIKES: rows})
-    tools = DomainTools(driver, EvidenceLedger("test-build"))
+    tools = GraphTools(driver)
 
     item = tools.similar_operators(7, k=500)
 
-    assert item["values"] == {"found": True, "operator_id": 7, "as_of": "2026-08-31", "similar": [
+    assert item.values == {"found": True, "operator_id": 7, "as_of": "2026-08-31", "similar": [
         {"rank": 1, "operator_id": 8, "name": "OPERATOR 8", "similarity": 0.97},
         {"rank": 2, "operator_id": 9, "name": "OPERATOR 9", "similarity": 0.5}]}
-    assert item["arguments"] == {"operator_id": 7, "k": 50}  # at most 50 rows
-    assert item["sources"] == [operator_iri(7), operator_iri(8), operator_iri(9)]
-    assert tools.ledger.items[0].values == item["values"] and len(tools.ledger.items) == 1
-    assert "phmsa_significant_flag" not in json.dumps(item)
+    assert item.arguments == {"operator_id": 7, "k": 50, "as_of": "2026-08-31"}  # at most 50 rows
+    assert item.sources == [operator_iri(7), operator_iri(8), operator_iri(9)]
+    assert "phmsa_significant_flag" not in item.model_dump_json()
     assert driver.asked[0][1]["k"] == 50
 
 
 def test_an_operator_with_no_saved_look_alikes_is_not_found():
-    tools = DomainTools(EmptyDriver(), EvidenceLedger("test-build"))
+    tools = GraphTools(EmptyDriver())
 
     item = tools.similar_operators(7)
 
-    assert item["values"] == {"found": False} and item["sources"] == []
-    assert item["arguments"] == {"operator_id": 7, "k": 5}
-    assert len(tools.ledger.items) == 1
+    assert item.values == {"found": False, "saved_dates": []} and item.sources == []
+    assert item.arguments == {"operator_id": 7, "k": 5, "as_of": "2026-08-31"}
 
 
 @pytest.mark.neo4j
@@ -179,21 +179,21 @@ def test_tools_read_saved_communities_and_look_alikes(neo4j_driver):
     save_communities(neo4j_driver, communities, "gt", date(2023, 12, 31))
     save_similarities(neo4j_driver, similarities(neo4j_driver, latest, k=2), latest)
     save_similarities(neo4j_driver, {101: [{"operator_id": 201, "similarity": 0.5}]}, earlier)
-    tools = DomainTools(neo4j_driver, EvidenceLedger("test-build"))
+    tools = GraphTools(neo4j_driver)
 
     community = tools.operator_community(201, "hl")
-    assert community["values"] == {
+    assert community.values == {
         "found": True, "operator_id": 201, "system": "hl", "as_of": "2021-12-31", "community": 2, "size": 3,
         "top_causes": [{"cause": "EXCAVATION DAMAGE", "share": 1.0, "share_percent": 100}],
         "members": ["OPERATOR 201", "OPERATOR 202", "OPERATOR 203"]}
-    assert community["sources"] == [community_iri("hl", latest, 2)] + [operator_iri(n) for n in (201, 202, 203)]
-    assert tools.operator_community(301, "hl")["values"] == {"found": False}  # too few incidents to be in a community
+    assert community.sources == [community_iri("hl", latest, 2)] + [operator_iri(n) for n in (201, 202, 203)]
+    missing = tools.operator_community(301, "hl").values  # too few incidents to be in a community
+    assert missing == {"found": False, "saved_dates": ["2020-12-31", "2021-12-31"]}
 
-    similar = tools.similar_operators(101, k=2)["values"]
+    similar = tools.similar_operators(101, k=2).values
     assert (similar["found"], similar["as_of"]) == (True, "2021-12-31")
     assert [(row["rank"], row["operator_id"], row["name"]) for row in similar["similar"]] == [
         (1, 102, "OPERATOR 102"), (2, 103, "OPERATOR 103")]
     assert [row["similarity"] for row in similar["similar"]] == pytest.approx([1.0, 1.0])
-    assert [row["rank"] for row in tools.similar_operators(101, k=1)["values"]["similar"]] == [1]
-    assert tools.similar_operators(999)["values"] == {"found": False}
-    assert len(tools.ledger.items) == 5  # every call, found or not
+    assert [row["rank"] for row in tools.similar_operators(101, k=1).values["similar"]] == [1]
+    assert tools.similar_operators(999).values["found"] is False

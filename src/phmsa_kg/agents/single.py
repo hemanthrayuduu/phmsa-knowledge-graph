@@ -21,10 +21,11 @@ from pydantic import ValidationError
 from phmsa_kg import config
 from phmsa_kg.agents.brief import Brief, BriefDraft, check_citations, strip_failing
 from phmsa_kg.agents.ledger import EvidenceLedger
-from phmsa_kg.agents.tools import DomainTools
 from phmsa_kg.llm import calls, pricing, spend
 from phmsa_kg.llm.calls import make_client
 from phmsa_kg.llm.trace import Trace, new_run_id
+from phmsa_kg.mcp_server.evidence import Evidence
+from phmsa_kg.mcp_server.graph_tools import GraphTools
 
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 16000
@@ -83,6 +84,43 @@ def build_id(driver: neo4j.Driver) -> str:
     if not rows:
         raise AgentFailed("The database holds no build: run make build first.")
     return str(rows[0]["id"])
+
+
+class DomainTools:
+    """The graph tools with a ledger, for the single agent until Task 8 moves it onto the MCP server: each call is
+    recorded with an evidence ID, and the ledger item returns as a dict, so nothing reaches the model that the ledger
+    doesn't hold."""
+
+    def __init__(self, driver, ledger: EvidenceLedger):
+        self.graph = GraphTools(driver)
+        self.ledger = ledger
+
+    def _record(self, item: Evidence) -> dict:
+        return self.ledger.record(item.tool, item.arguments, item.values, item.sources).model_dump()
+
+    def assessment_count(self, state: str, system: str) -> int:
+        return self.graph.assessment_count(state, system)
+
+    def rank_operators(self, state: str, system: str, k: int = 10) -> dict:
+        return self._record(self.graph.rank_operators(state, system, k))
+
+    def operator_profile(self, operator_id: int, state: str, system: str) -> dict:
+        return self._record(self.graph.operator_profile(operator_id, state, system))
+
+    def enforcement_history(self, operator_id: int, since_year: int = 2016) -> dict:
+        return self._record(self.graph.enforcement_history(operator_id, since_year))
+
+    def cited_sections(self, cause_category: str, system: str) -> dict:
+        return self._record(self.graph.cited_sections(cause_category, system))
+
+    def section_text(self, section: str) -> dict:
+        return self._record(self.graph.section_text(section))
+
+    def operator_community(self, operator_id: int, system: str) -> dict:
+        return self._record(self.graph.operator_community(operator_id, system))
+
+    def similar_operators(self, operator_id: int, k: int = 5) -> dict:
+        return self._record(self.graph.similar_operators(operator_id, k))
 
 
 @contextmanager

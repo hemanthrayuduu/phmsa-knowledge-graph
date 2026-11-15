@@ -593,6 +593,20 @@ def costs_command(write: bool) -> int:
     return 0
 
 
+def mcp_serve_command() -> int:
+    """Serve the domain tools over stdio, for an MCP client that starts this command. Nothing but the protocol goes to
+    stdout, and no port is opened."""
+    try:
+        from phmsa_kg.mcp_server.server import main as serve
+    except ModuleNotFoundError as missing:
+        if missing.name not in ("mcp", "anyio"):
+            raise
+        print("The MCP server needs the mcp package: pip install -e '.[agents]'", file=sys.stderr)
+        return 1
+    serve()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -668,6 +682,9 @@ def main(argv: list[str] | None = None) -> int:
     embedding = commands.add_parser("embed", help="the local embedding model")
     embedding.add_subparsers(dest="step", required=True).add_parser(
         "fetch-model", help="download the model into the cache folder (the only command that downloads anything)")
+    serving = commands.add_parser("mcp", help="the domain MCP server")
+    serving.add_subparsers(dest="step", required=True).add_parser(
+        "serve", help="serve the read-only graph tools over stdio (opens no port)")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -704,6 +721,8 @@ def main(argv: list[str] | None = None) -> int:
         return prune_command()
     if args.command == "embed":
         return fetch_model_command()
+    if args.command == "mcp":
+        return mcp_serve_command()
     if args.command == "rank":
         return rank_command(args)
     if args.command == "communities":

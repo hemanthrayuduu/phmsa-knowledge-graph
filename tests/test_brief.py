@@ -232,7 +232,6 @@ def test_no_brief_is_written_on_an_empty_ranking(tmp_path, monkeypatch):
 def test_brief_end_to_end():
     neo4j = pytest.importorskip("neo4j")
     from phmsa_kg import config
-    from phmsa_kg.agents.tools import DomainTools
 
     client = single.make_client()
     if not client.auth_headers:
@@ -248,7 +247,7 @@ def test_brief_end_to_end():
             builds = session.run("MATCH (b:Build {project: 'phmsa-kg'}) RETURN count(b) AS n").single()["n"]
         if not builds:
             pytest.skip("Neo4j holds no build (run make build)")
-        tools = DomainTools(driver, EvidenceLedger(single.build_id(driver)))
+        tools = single.DomainTools(driver, EvidenceLedger(single.build_id(driver)))
         if not tools.assessment_count("TX", "hl"):
             pytest.skip("Neo4j holds no saved ranking for TX hl (run phmsa-kg backtest, then rank --save)")
         before = spend.spent()

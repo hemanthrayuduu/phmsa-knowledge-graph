@@ -53,7 +53,7 @@ def ask_neo4j_cq4(driver, system: str, state: str | None = None, first_year: int
     query = (config.QUERIES_DIR / "cq4.cypher").read_text()
     with driver.session() as session:  # a read transaction (D41)
         return session.execute_read(lambda tx: [record.data() for record in tx.run(query, system=system, state=state, first_year=first_year,
-                                                         last_year=last_year)])
+                                                         last_year=last_year, as_of=None, cause=None)])
 
 
 def ask_neo4j_cq4_material(driver, system: str, first_year: int = FIRST_YEAR, last_year: int = LATEST_YEAR) -> list[dict]:
@@ -62,7 +62,7 @@ def ask_neo4j_cq4_material(driver, system: str, first_year: int = FIRST_YEAR, la
     query = (config.QUERIES_DIR / "cq4-material.cypher").read_text()
     with driver.session() as session:  # a read transaction (D41)
         return session.execute_read(lambda tx: [record.data() for record in tx.run(query, system=system, first_year=first_year,
-                                                         last_year=last_year)])
+                                                         last_year=last_year, as_of=None, cause=None)])
 
 
 def ask_neo4j_cq4_manufacturer(driver, system: str, state: str | None = None, first_year: int = FIRST_YEAR,
@@ -72,4 +72,4 @@ def ask_neo4j_cq4_manufacturer(driver, system: str, state: str | None = None, fi
     query = (config.QUERIES_DIR / "cq4-manufacturer.cypher").read_text()
     with driver.session() as session:  # a read transaction (D41)
         return session.execute_read(lambda tx: [record.data() for record in tx.run(query, system=system, state=state, first_year=first_year,
-                                                         last_year=last_year)])
+                                                         last_year=last_year, as_of=None)])
