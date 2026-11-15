@@ -26,7 +26,7 @@ class UnscrubbedSnapshot(Exception):
 
 
 def _scrubbed(tag: str) -> bool:
-    match = re.search(r"(\d{4})-(\d{2})$", tag)
+    match = re.fullmatch(r"(?:.*-)?(\d{4})-(\d{2})", tag)
     return match is not None and (int(match.group(1)), int(match.group(2))) >= FIRST_SCRUBBED
 
 

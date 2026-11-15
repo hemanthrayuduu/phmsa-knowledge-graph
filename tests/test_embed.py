@@ -58,3 +58,27 @@ def test_the_local_model_puts_a_paraphrase_first(monkeypatch):
     query = np.array(embedder.embed(["A seal on the pump leaked oil, so the operator stopped it."]))[0]
     assert int(np.argmax(docs @ query)) == 0
     assert embedder.revision == embed.model_revision(REAL_MODELS)
+
+
+def test_texts_are_embedded_longest_last_and_come_back_in_input_order(tmp_path):
+    seen: list[list[str]] = []
+
+    class Recording(StubEmbedder):
+        def embed(self, texts):
+            seen.append(list(texts))
+            return super().embed(texts)
+
+    texts = ["a longer made-up text here", "short", "a medium text", "short"]
+    result = embed_all(Recording(dim=8), texts, tmp_path / "c.npz")
+    assert [len(t) for t in seen[0]] == sorted(len(t) for t in seen[0])
+    assert np.allclose(result, np.array(StubEmbedder(dim=8).embed(texts)), atol=1e-6)
+
+
+def test_a_model_that_fails_to_load_names_the_exception(tmp_path, monkeypatch):
+    class Broken:
+        def __init__(self, directory):
+            raise RuntimeError("corrupt")
+
+    monkeypatch.setattr(embed, "LocalEmbedder", Broken)
+    embedder, message = local_embedder()
+    assert embedder is None and "RuntimeError" in message and "corrupt" not in message

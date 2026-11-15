@@ -65,8 +65,8 @@ class LocalEmbedder:
         if revision is None:
             raise FileNotFoundError(f"no model at {directory}")
         self.revision = revision
-        os.environ.setdefault("HF_HUB_OFFLINE", "1")
-        self._model = TextEmbedding(MODEL_ID, cache_dir=str(directory), local_files_only=True)
+        self._model = TextEmbedding(MODEL_ID, cache_dir=str(directory), local_files_only=True,
+                                  threads=os.cpu_count())
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         return [vector.tolist() for vector in self._model.embed(list(texts), batch_size=BATCH)]
@@ -99,8 +99,10 @@ def local_embedder() -> tuple[Embedder | None, str]:
         return LocalEmbedder(directory), ""
     except ImportError:
         return None, f"{skipped} (the embed extra isn't installed)"
-    except (FileNotFoundError, ValueError, RuntimeError, OSError):
+    except FileNotFoundError:
         return None, skipped
+    except (ValueError, RuntimeError, OSError) as failure:
+        return None, f"{skipped} (the model failed to load: {type(failure).__name__})"
 
 
 def fetch_model() -> Path:
@@ -147,6 +149,7 @@ def embed_all(embedder: Embedder, texts: Sequence[str], cache: Path | None = Non
     known = _load_cache(cache, embedder.dim)
     hashes = [_hash(t) for t in texts]
     todo = list(dict.fromkeys((h, t) for h, t in zip(hashes, texts, strict=True) if h not in known))
+    todo.sort(key=lambda pair: len(pair[1]))  # similar lengths batch together, so little padding; rows are keyed by hash
     for start in range(0, len(todo), SAVE_EVERY):
         batch = todo[start:start + SAVE_EVERY]
         for (h, _), vector in zip(batch, embedder.embed([t for _, t in batch]), strict=True):

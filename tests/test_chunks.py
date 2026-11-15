@@ -74,6 +74,27 @@ def test_rule_chunks_one_per_paragraph_and_none_for_stubs():
                                                                            for n in range(3)]
 
 
+def test_section_text_outside_the_paragraphs_is_chunked():
+    lead = " ".join(["intro"] * 20) + "."
+    para = Paragraph(iri=paragraph_iri("195.9", ["a"]), section_number="195.9", path=("a",), label="(a)",
+                     text="(a) Paragraph body words here.")
+    short = Paragraph(iri=paragraph_iri("195.8", ["a"]), section_number="195.8", path=("a",), label="(a)",
+                      text="(a) Body.")
+    facts = FactSet(sections=[
+        Section(iri=section_iri("195.9"), number="195.9", part=195, title="T.",
+                text=f"{lead}  (a) Paragraph body words here.", paragraphs=[para]),
+        Section(iri=section_iri("195.8"), number="195.8", part=195, title="T.",
+                text="Too few words. (a) Body.", paragraphs=[short])])
+    chunks = rule_chunks(facts)
+    extra = [c for c in chunks if c.parent_iri == section_iri("195.9")]
+    assert [c.iri for c in extra] == [f"{section_iri('195.9')}/chunk/0"]
+    assert extra[0].text == lead and "Paragraph" not in extra[0].text
+    assert [c.iri for c in chunks if c.parent_iri == paragraph_iri("195.9", ["a"])] == [
+        f"{section_iri('195.9')}/a/chunk/0"]
+    assert not [c for c in chunks if c.parent_iri == section_iri("195.8")]  # under 15 words
+    assert len({c.iri for c in chunks}) == len(chunks)
+
+
 def _data_dir(tmp_path, tag: str):
     raw = tmp_path / "data" / "raw"
     for file, rows in (("hl", [hl_row("1", NARRATIVE="First made-up narrative."), hl_row("2", NARRATIVE=""),
@@ -94,9 +115,10 @@ def test_narratives_are_read_from_a_scrubbed_snapshot(tmp_path):
                                     incident_iri("gt", "9"): "Gas made-up narrative."}
     assert set(read_narratives(raw, operators=[2])) == {incident_iri("hl", "3")}
     assert read_narratives(_data_dir(tmp_path / "later", "data-2027-01"))  # a later snapshot is fine too
+    assert read_narratives(_data_dir(tmp_path / "prefixed", "fixtures-data-2026-11"))
 
 
-@pytest.mark.parametrize("tag", ["data-2026-10", "data-2025-12", "bespoke"])
+@pytest.mark.parametrize("tag", ["data-2026-10", "data-2025-12", "bespoke", "x-12026-11"])
 def test_narratives_are_refused_from_an_unscrubbed_snapshot(tmp_path, tag):
     raw = _data_dir(tmp_path, tag)
     with pytest.raises(UnscrubbedSnapshot) as failure:
