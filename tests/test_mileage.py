@@ -164,3 +164,28 @@ def test_read_all_material_mileage(raw_dir):
     material = read_material_mileage()
     assert Counter(r.system for r in material) == {"gt": 16536, "hl": 7817, "gg-a": 3914, "gg-b": 2723, "gg-c": 1424, "gg-offshore": 800}
     assert len(material) == 33214
+
+
+def test_a_report_year_that_is_not_a_year_is_set_aside_not_fatal(tmp_path):
+    write_annual(tmp_path, 2020, hl=[i_row(1, "Texas", PARTITOTAL=4), i_row(1, "Ohio", PARTITOTAL=5, REPORT_YEAR=99999,
+                                                                           REPORT_NUMBER="B")])
+    quarantine: list[str] = []
+    names: list = []
+    (rec,) = read_decade_mileage([1], years=range(2020, 2021), quarantine=quarantine, names=names,
+                                 dirs=(tmp_path, tmp_path))
+    assert (rec.state, rec.miles) == ("TX", 4) and len(names) == 1
+    assert len(quarantine) == 1 and quarantine[0].startswith("mileage ") and "99999" in quarantine[0]
+
+
+def test_data_rows_are_read_past_the_sheets_stated_size(tmp_path):
+    write_annual(tmp_path, 2020, hl=[i_row(1, "Texas", PARTITOTAL=4), i_row(1, "Ohio", PARTITOTAL=5, REPORT_NUMBER="B")])
+    path = tmp_path / "annual_hazardous_liquid_2020.xlsx"
+    with zipfile.ZipFile(path) as book:
+        members = {name: book.read(name) for name in book.namelist()}
+    sheet = next(name for name, xml in members.items() if b"PARTITOTAL" in xml)
+    members[sheet] = re.sub(rb'<dimension ref="[^"]*"', b'<dimension ref="A1:BZ3"', members[sheet])  # stops at the header
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as book:
+        for name, xml in members.items():
+            book.writestr(name, xml)
+    recs = read_decade_mileage([1], years=range(2020, 2021), dirs=(tmp_path, tmp_path))
+    assert sorted((r.state, r.miles) for r in recs) == [("OH", 5), ("TX", 4)]

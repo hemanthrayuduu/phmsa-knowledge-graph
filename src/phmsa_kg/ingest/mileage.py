@@ -170,6 +170,7 @@ def _sheet_rows(path: Path, sheet: str, measures: tuple[_Measure, ...], optional
     workbook = openpyxl.load_workbook(path, read_only=True)
     try:
         _check_contacts(workbook, path)
+        workbook[sheet].reset_dimensions()  # read every row, however small a size the sheet states for itself
         rows = workbook[sheet].iter_rows(values_only=True)
         header = _header(rows)
         if header is None:
@@ -236,8 +237,13 @@ def _totals(sources: tuple[_Source, ...], years: range, wanted: set[int] | None,
                     note(f"{operator} {row_year}: repeated report {report}, supplemental {supplemental} "
                          f"(supplemental {latest[report]} kept)")
                     continue
+                try:
+                    year_end = date(row_year, 12, 31)
+                except (ValueError, OverflowError):
+                    note(f"{operator}: unreadable report year {row_year}")
+                    continue
                 if names is not None:
-                    names.append((operator, date(row_year, 12, 31), _name(row[NAME_COLUMN])))
+                    names.append((operator, year_end, _name(row[NAME_COLUMN])))
                 state = state_code(row[STATE_COLUMN]) if by_state else None
                 if by_state and state is None:
                     note(f"{operator} {row_year}: unmapped state {row[STATE_COLUMN]!r}")

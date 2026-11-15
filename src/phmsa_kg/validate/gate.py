@@ -13,6 +13,7 @@ from rdflib.term import Node
 from phmsa_kg.facts.rdf import KG
 
 _WHERE = re.compile(r"\bWHERE\s*\{", re.IGNORECASE)
+_SUBQUERY = re.compile(r"\b(?:SELECT|(?:NOT\s+)?EXISTS|MINUS)\b", re.IGNORECASE)  # blocks the one-WHERE count can't see
 _PREFIXES = SH.prefixes / MulPath(OWL.imports, "*") / SH.declare  # where SHACL finds a query's prefixes
 _SHAPE_OPTIONS = (SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf, SH.target, SH.order, SH.deactivated)
 _RULE_OPTIONS = (SH.condition, SH.order, SH.deactivated)
@@ -33,7 +34,8 @@ def _refusals(rules: Graph, data: Graph, shape: Node, rule: Node) -> list[str]:
         found.append(f"{shape} is a class, so its instances are targets too")
     if (rule, RDF.type, SH.SPARQLRule) not in rules:
         found.append(f"a rule of {shape} isn't a sh:SPARQLRule")
-    if any(len(_WHERE.findall(str(query))) != 1 for query in rules.objects(rule, SH.construct)):
+    if any(len(_WHERE.findall(str(query))) != 1 or _SUBQUERY.search(str(query))
+           for query in rules.objects(rule, SH.construct)):
         found.append(f"a rule of {shape} has a subquery, or no WHERE")  # a subquery binds a ?this of its own
     found += [f"the data declares subclasses of {target}, which pyshacl would target too"
               for target in rules.objects(shape, SH.targetClass) if (None, RDFS.subClassOf, target) in data]

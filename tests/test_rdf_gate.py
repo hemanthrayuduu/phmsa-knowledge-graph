@@ -48,6 +48,18 @@ def test_rules_the_executor_cannot_run_are_refused(tmp_path, rules):
         apply_rules(Graph(), tmp_path / "rules.ttl")
 
 
+@pytest.mark.parametrize("construct", [
+    "CONSTRUCT { $this kg:significant true . } WHERE { { SELECT ?n { ?x kg:fatalities ?n } } $this kg:fatalities ?n }",
+    "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n FILTER NOT EXISTS { ?o kg:fatalities ?n } }"])
+def test_rules_with_a_subquery_or_a_not_exists_block_are_refused(tmp_path, construct):
+    rule = RULE.format(target="sh:targetClass kg:Incident", option="").replace(
+        "CONSTRUCT { $this kg:significant true . } WHERE { $this kg:fatalities ?n }", construct)
+    assert construct in rule
+    (tmp_path / "rules.ttl").write_text(rule)
+    with pytest.raises(NotImplementedError):
+        apply_rules(Graph(), tmp_path / "rules.ttl")
+
+
 def test_the_owl_class_uses_the_rules_thresholds():
     from rdflib import XSD  # not at module level, where pytest's fixture scan makes rdflib warn about XSD
 
