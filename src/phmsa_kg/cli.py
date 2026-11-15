@@ -241,7 +241,7 @@ def check_privacy_command() -> int:
         print(f"{name}: {count}")
     if not review.is_file():
         print(f"No name review list at {config.PRIVATE_DIR / 'name-review-<tag>.csv'}, so every name candidate counts "
-              "as not reviewed.")
+              "as not reviewed.", file=sys.stderr)  # stdout stays counts only
     return 1 if any(counts.values()) else 0
 
 
