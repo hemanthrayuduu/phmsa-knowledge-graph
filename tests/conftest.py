@@ -6,6 +6,14 @@ import pytest
 from phmsa_kg import config
 
 
+@pytest.fixture(autouse=True)
+def _no_graphdb_without_a_marker(request, monkeypatch, tmp_path_factory):
+    """A test that isn't marked `graphdb` never reaches GraphDB, even once a license file exists: a build it runs
+    finds no license and skips GraphDB."""
+    if request.node.get_closest_marker("graphdb") is None:
+        monkeypatch.setattr(config, "GRAPHDB_LICENSE", tmp_path_factory.getbasetemp() / "no-graphdb.license")
+
+
 @pytest.fixture
 def raw_dir():
     if not config.RAW_DIR.exists():

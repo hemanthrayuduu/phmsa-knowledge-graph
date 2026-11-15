@@ -123,3 +123,18 @@ def test_code_commit_names_the_commit_and_marks_changes(tmp_path, monkeypatch):
 @pytest.mark.data
 def test_current_snapshot_verifies(raw_dir):
     assert verify_snapshot(config.DATA_DIR, config.BUILD_SOURCES).tag.startswith("data-")
+
+
+def test_every_path_the_build_reads_is_verified():
+    from phmsa_kg.snapshot.verify import source_of
+
+    snapshot = load_snapshot()
+    read = [path for path, _ in config.INCIDENT_FILES.values()]
+    read += [config.ENFORCEMENT_FILE, config.ANNUAL_HL_DIR, config.ANNUAL_GT_DIR, config.ECFR_DIR, config.TOC_FILE,
+             config.ECFR_VERSIONS_DIR / "part-195" / "2020-01-01.xml"]
+    for part in ("191", "192", "195"):
+        read += [config.part_xml(part), config.part_versions_file(part)]
+    unverified = [path.relative_to(config.DATA_DIR).as_posix() for path in read
+                  if source_of(path, snapshot) not in config.BUILD_SOURCES]
+    assert unverified == []
+    assert source_of(config.RAW_DIR / "not-listed.txt", snapshot) is None

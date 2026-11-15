@@ -104,3 +104,19 @@ def test_rule_matches_phmsa_on_slice(raw_dir):
     incidents, operators, causes = read_incidents(config.INCIDENT_FILES["hl"][0], "hl", config.SLICE_OPERATORS)
     sig = significance(apply_rules(to_graph(FactSet(operators=operators, causes=causes, incidents=incidents)), RULES))
     assert {i.iri for i in incidents if i.phmsa_significant_flag} == set(sig)  # 263 of 263
+
+
+def test_a_version_of_a_non_section_fails_the_gate(tiny_facts_with_cases):
+    from datetime import date
+
+    from phmsa_kg.facts.models import SectionVersion
+    from phmsa_kg.ids import version_iri
+
+    facts = tiny_facts_with_cases.model_copy(deep=True)
+    facts.versions = [SectionVersion(iri=version_iri("195.402", date(2020, 1, 1)), section_number="195.402",
+                                     in_force_from=date(2020, 1, 1), substantive=True, removed=False)]
+    run_gate(to_graph(facts), SHAPES)  # a version of a section conforms
+    graph = to_graph(facts)
+    graph.set((URIRef(facts.versions[0].iri), KG.versionOf, URIRef(facts.operators[0].iri)))  # an operator, not a section
+    with pytest.raises(GateFailed):
+        run_gate(graph, SHAPES)

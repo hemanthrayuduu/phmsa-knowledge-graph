@@ -57,3 +57,11 @@ def test_each_neo4j_node_names_its_graph(every_kind_of_fact):
     assert all(nodes.values())  # a node of every label
     assert [row["iri"] for rows in nodes.values() for row in rows
             if row["source"] != graph_name(row["iri"], str(RDF.type))] == []
+
+
+def test_write_graphs_refuses_an_unrouted_subject(tiny_facts, tmp_path):
+    graph = to_graph(tiny_facts)
+    graph.add((URIRef("http://example.org/thing"), RDFS.label, Literal("not ours")))
+    with pytest.raises(ValueError, match="No named graph holds http://example.org/thing"):
+        write_graphs(graph, load_snapshot(), "b1", tmp_path)
+    assert not (tmp_path / "graphs.json").exists()  # nothing is written for a build that can't be routed

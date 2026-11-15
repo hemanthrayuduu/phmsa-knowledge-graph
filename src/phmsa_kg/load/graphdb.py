@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -147,15 +148,22 @@ def mcp_answers() -> bool:
     return True
 
 
-def ask_graphdb(cq: str, incident: str | None = None) -> list[dict]:
-    """The competency question's SPARQL, run over HTTP as the read-only user. Rows keyed by variable name."""
+def bind_incident(query: str, incident: str) -> str:
+    """The query with the variable `?incident` (not `?incidentDate` and the like) replaced by the incident's IRI.
+    `incident` is `hl/20100181`."""
     from rdflib import URIRef
 
     from phmsa_kg.ids import incident_iri
 
+    iri = f"<{URIRef(incident_iri(*incident.split('/')))}>"
+    return re.sub(r"\?incident\b", lambda _: iri, query)
+
+
+def ask_graphdb(cq: str, incident: str | None = None) -> list[dict]:
+    """The competency question's SPARQL, run over HTTP as the read-only user. Rows keyed by variable name."""
     query = (config.QUERIES_DIR / f"{cq}.sparql").read_text()
     if incident:  # the query leaves ?incident free: bind it as rdflib's initBindings does
-        query = query.replace("?incident", f"<{URIRef(incident_iri(*incident.split('/')))}>")
+        query = bind_incident(query, incident)
     return [{name: _value(cell) for name, cell in row.items()} for row in _sparql(query, user=READER)]
 
 

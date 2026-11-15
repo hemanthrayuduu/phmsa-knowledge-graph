@@ -53,3 +53,17 @@ def test_graphdb_counts_match_the_build(graphdb, built_tiny):
     loaded = load_graphdb(out_dir)
     graphs = json.loads((out_dir / "graphs.json").read_text())
     assert loaded == {info["iri"]: info["triples"] for info in graphs.values() if info["graphdb"]}
+
+
+def test_binding_leaves_longer_variables_alone():
+    from phmsa_kg.load.graphdb import bind_incident
+
+    query = "SELECT ?incident ?incidentDate WHERE { ?incident kg:date ?incidentDate . }"
+    bound = bind_incident(query, "hl/20100181")
+    assert bound.startswith("SELECT <") and "?incidentDate" in bound and "?incident " not in bound
+    assert bound.count("?incidentDate") == 2 and bound.count("<") == 2  # both ?incidentDate stay, ?incident goes
+
+
+def test_unmarked_tests_never_reach_graphdb():
+    assert config.GRAPHDB_LICENSE != config.ROOT / "secrets" / "graphdb.license"
+    assert not config.GRAPHDB_LICENSE.exists()

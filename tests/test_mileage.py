@@ -189,3 +189,16 @@ def test_data_rows_are_read_past_the_sheets_stated_size(tmp_path):
             book.writestr(name, xml)
     recs = read_decade_mileage([1], years=range(2020, 2021), dirs=(tmp_path, tmp_path))
     assert sorted((r.state, r.miles) for r in recs) == [("OH", 5), ("TX", 4)]
+
+
+def test_a_contact_sheet_without_prep_columns_is_refused(tmp_path):
+    write_annual(tmp_path, 2020, gt=[j_row(2, "Texas", PARTJTTOTAL=3)])
+    path = tmp_path / "annual_gas_transmission_gathering_2020.xlsx"
+    workbook = openpyxl.load_workbook(path)
+    people = workbook["GT AR Part N to O"]
+    for cell in people[3]:  # the header row: no column starts PARTNPREP or PARTOPREPSE any more
+        if cell.value and str(cell.value).startswith(("PARTNPREP", "PARTOPREPSE")):
+            cell.value = "SOMETHINGELSE"
+    workbook.save(path)
+    with pytest.raises(ValueError, match="no .*Part N to O.* sheet with PARTNPREP or PARTOPREPSE columns"):
+        read_decade_mileage(years=range(2020, 2021), dirs=(tmp_path, tmp_path))

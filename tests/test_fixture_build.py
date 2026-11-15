@@ -20,3 +20,22 @@ def test_fixture_build_passes_every_check(tmp_path):
                                               "cost of at least $50,000 in 1984 dollars"}
     cq1 = [(row["number"], row["refers_to"]) for row in ask("cq1", latest_graph(tmp_path, names=["ecfr"]))]
     assert cq1 == sorted(cq1, key=lambda pair: (_numeric(pair[0]), _numeric(pair[1])))  # 195.5 before 195.401
+
+
+def test_fixtures_refuse_a_filled_contact_column(tmp_path):
+    import pytest
+    from conftest import hl_row, write_incident_sheet
+
+    from phmsa_kg.ingest.incidents import ContactDetailsPresent
+    from phmsa_kg.snapshot.fixtures import copy_workbook
+
+    source = write_incident_sheet(tmp_path, "hl2010toPresent",
+                                  [hl_row("1", OPERATOR_ID="11169"), hl_row("2", OPERATOR_ID="11169",
+                                                                            PREPARER_TELEPHONE="5550100")])
+    target = tmp_path / "out" / "hl.xlsx"
+    with pytest.raises(ContactDetailsPresent) as failure:
+        copy_workbook(source, target, ["hl2010toPresent"], {11169})
+    assert failure.value.columns == ["hl2010toPresent.xlsx hl2010toPresent PREPARER_TELEPHONE"]
+    assert not target.exists()  # nothing is written
+    copy_workbook(source, target, ["hl2010toPresent"], {99999})  # a row nobody copies is no refusal
+    assert target.exists()

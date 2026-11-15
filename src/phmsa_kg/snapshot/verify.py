@@ -56,6 +56,14 @@ def _inside(path: str, listed: str) -> bool:
     return path == listed or (listed.endswith("/") and path.startswith(listed))
 
 
+def source_of(path: Path, snapshot: Snapshot, data_dir: Path = config.DATA_DIR) -> str | None:
+    """The name of the snapshot source that lists `path` (a file or a folder lying inside one of its paths), or None
+    when no source does, so that nothing checks it."""
+    relative = Path(path).relative_to(data_dir).as_posix()
+    return next((name for name, source in snapshot.sources.items()
+                 if any(_inside(relative, listed) or _inside(relative + "/", listed) for listed in source.paths)), None)
+
+
 def _sha256(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()

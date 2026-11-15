@@ -72,6 +72,14 @@ kg:ParagraphShape a sh:NodeShape ;
 kg:SectionVersionShape a sh:NodeShape ;
     sh:targetClass kg:SectionVersion ;
     sh:property [ sh:path kg:versionOf ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    # A version of a removed section points at a section the current rules no longer hold, so the target may have no
+    # node at all (sh:class would fail it); what it may not be is a node of another kind.
+    sh:sparql [ a sh:SPARQLConstraint ;
+                sh:message "A section version must be a version of a section." ;
+                sh:select """SELECT $this ?value WHERE {
+                    $this <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#versionOf> ?value .
+                    ?value a ?type .
+                    FILTER (?type != <https://hemanthrayuduu.github.io/phmsa-knowledge-graph/ontology#Section>) }""" ] ;
     sh:property [ sh:path kg:inForceFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
     sh:property [ sh:path kg:inForceUntil ; sh:maxCount 1 ; sh:datatype xsd:date ] .
 
