@@ -163,3 +163,19 @@ def test_the_client_setup_page_has_no_secret_and_no_local_path():
         assert name in page or name.replace("phmsa-kg ", "") in page
     assert "/Users/" not in page and "PASSWORD=" not in page and '"env"' not in page
     assert "NEO4J_MCP_READ_ONLY" in page and "write-cypher" in page
+
+
+@pytest.mark.neo4j
+def test_cypher_cannot_load_a_url_or_a_file(neo4j_driver):
+    """Neo4j loads only the plugin procedures the project uses, so even a read-only query can't make the database
+    fetch a URL or read a file (apoc.load.* isn't loaded); APOC's schema procedures and GDS still are."""
+    from neo4j.exceptions import ClientError
+
+    with neo4j_driver.session() as session:
+        for call in ("CALL apoc.load.json('http://127.0.0.1:9/x') YIELD value RETURN value",
+                     "CALL apoc.load.json('file:///etc/hosts') YIELD value RETURN value"):
+            with pytest.raises(ClientError) as refused:
+                session.execute_read(lambda tx, q=call: tx.run(q).data())
+            assert "no procedure" in str(refused.value).lower() or "not found" in str(refused.value).lower()
+        assert session.execute_read(lambda tx: tx.run("CALL apoc.meta.schema() YIELD value RETURN value").single())
+        assert session.execute_read(lambda tx: tx.run("RETURN gds.version() AS v").single()["v"])

@@ -9,6 +9,10 @@ services:
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
       NEO4J_PLUGINS: '["graph-data-science", "apoc"]'  # GDS and APOC (the official MCP server's get-schema needs it), downloaded when the container starts
+      # Only the plugin procedures the project uses: APOC's schema ones for the official MCP server, and GDS. Leaving
+      # out apoc.load.* and the rest means no Cypher, even read-only, can fetch a URL or read a file.
+      NEO4J_dbms_security_procedures_allowlist: "apoc.meta.*,gds.*"
+      NEO4J_dbms_security_procedures_unrestricted: "apoc.meta.*,gds.*"
       NEO4J_server_memory_heap_initial__size: 1536M
       NEO4J_server_memory_heap_max__size: 1536M
       NEO4J_server_memory_pagecache_size: 512M
