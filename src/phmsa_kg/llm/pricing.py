@@ -29,6 +29,10 @@ PRICES: dict[str, ModelPrices] = {
 }
 
 
+class UnknownModel(ValueError):
+    """A model that has no entry in PRICES."""
+
+
 def _count(usage: Any, name: str) -> int:
     return getattr(usage, name, None) or 0
 
@@ -42,7 +46,7 @@ def price_for(model: str, prompt: int) -> Price:
     try:
         prices = PRICES[model]
     except KeyError:
-        raise KeyError(f"No prices for model {model!r}: add them to phmsa_kg.llm.pricing.PRICES") from None
+        raise UnknownModel(f"No prices for model {model!r}: add them to phmsa_kg.llm.pricing.PRICES") from None
     return prices.long if prompt > LONG_PROMPT else prices.short
 
 

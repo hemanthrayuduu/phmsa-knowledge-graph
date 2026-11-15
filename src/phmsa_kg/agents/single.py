@@ -11,6 +11,7 @@ import json
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import anthropic
 import neo4j
@@ -21,11 +22,12 @@ from phmsa_kg import config
 from phmsa_kg.agents.brief import Brief, BriefDraft, check_citations, strip_failing
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.agents.tools import DomainTools
-from phmsa_kg.llm import calls, spend
+from phmsa_kg.llm import calls, pricing, spend
 from phmsa_kg.llm.calls import make_client
 from phmsa_kg.llm.trace import Trace, new_run_id
 
 MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 16000
 PURPOSE = "investigation"  # the spend ceiling both the investigator and the writer count against
 PROMPT_VERSION = "single-v1"
 SYSTEM_NAMES = {"hl": "hazardous liquid", "gt": "gas transmission"}
@@ -99,6 +101,17 @@ def default_question(state: str, system: str) -> str:
 def _check_stop(stop_reason: str | None, what: str) -> None:
     if stop_reason in ("refusal", "max_tokens"):
         raise AgentFailed(f"The {what} stopped with stop_reason {stop_reason!r}, so its answer can't be trusted.")
+
+
+TOOL_RESULT_TOKENS = 8000  # allowed for the results of the tools run between two turns
+
+
+def next_turn_estimate(message: Any) -> float:
+    """The worst case of the turn after `message`: its whole prompt so far, its reply and the tool results, then a
+    full `max_tokens` reply."""
+    prompt = (pricing.prompt_tokens(message.usage) + (getattr(message.usage, "output_tokens", None) or 0)
+              + TOOL_RESULT_TOKENS)
+    return spend.estimate(prompt, MAX_TOKENS, MODEL)
 
 
 def investigate(question: str, state: str, system: str, tools: DomainTools, client: anthropic.Anthropic,
@@ -182,7 +195,7 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
         return json.dumps(tools.similar_operators(operator_id, k))
 
     runner = client.beta.messages.tool_runner(
-        model=MODEL, max_tokens=16000, output_config={"effort": "medium"}, system=INVESTIGATOR_PROMPT,
+        model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": "medium"}, system=INVESTIGATOR_PROMPT,
         tools=[rank_operators, operator_profile, enforcement_history, cited_sections, section_text,
                operator_community, similar_operators],
         messages=[{"role": "user", "content": f"{question}\n\nState: {state}. System: {system} "
@@ -195,7 +208,9 @@ def investigate(question: str, state: str, system: str, tools: DomainTools, clie
         calls.account(message, model=MODEL, effort="medium", purpose=PURPOSE, role="investigator", trace=trace,
                       prompt_version=PROMPT_VERSION, latency=time.monotonic() - started)
         last = message
-        spend.guard(0.0, PURPOSE)  # the next turn is not requested once the stop or the ceiling is reached
+        if message.stop_reason == "tool_use":  # another turn follows: it is not requested once the stop or the
+            # ceiling would be reached. The last message is never guarded, so a finished investigation is kept.
+            spend.guard(next_turn_estimate(message), PURPOSE)
         started = time.monotonic()
     if last is None:
         raise AgentFailed("The investigation made no request.")

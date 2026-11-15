@@ -530,7 +530,7 @@ def brief_command(args: argparse.Namespace) -> int:
 
         from phmsa_kg.agents import single
         from phmsa_kg.agents.brief import render_markdown
-        from phmsa_kg.llm import spend
+        from phmsa_kg.llm import pricing, spend
     except ModuleNotFoundError as missing:
         if missing.name != "anthropic":
             raise
@@ -542,7 +542,7 @@ def brief_command(args: argparse.Namespace) -> int:
             brief = single.run_brief(single.default_question(args.state, args.system), args.state, args.system,
                                      tools=tools)
             ledger = tools.ledger
-    except (spend.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError) as failure:
+    except (spend.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError, pricing.UnknownModel) as failure:
         print(failure, file=sys.stderr)
         return 1
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:

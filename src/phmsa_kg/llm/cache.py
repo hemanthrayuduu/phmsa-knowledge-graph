@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -39,9 +40,11 @@ class ResultCache:
 
     def key_for(self, params: dict[str, Any], prompt_version: str) -> str:
         """The key of a request's parameters: its model, the schema in `output_config`, and its system and messages."""
-        schema = (params.get("output_config") or {}).get("format")
-        text = json.dumps({"system": params.get("system"), "messages": params.get("messages")}, sort_keys=True,
-                          default=str)
+        config_ = params.get("output_config") or {}
+        schema = config_.get("format")
+        text = json.dumps({"system": params.get("system"), "messages": params.get("messages"),
+                           "tools": params.get("tools"), "max_tokens": params.get("max_tokens"),
+                           "effort": config_.get("effort")}, sort_keys=True, default=str)
         return self.key(params["model"], prompt_version, schema, text)
 
     def path(self, key: str) -> Path:
@@ -54,4 +57,6 @@ class ResultCache:
     def put(self, key: str, result: dict[str, Any]) -> None:
         path = self.path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(result))
+        temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        temporary.write_text(json.dumps(result))
+        os.replace(temporary, path)

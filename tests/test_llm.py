@@ -1,3 +1,4 @@
+import itertools
 import json
 import subprocess
 from types import SimpleNamespace
@@ -33,8 +34,13 @@ class FakeClient:
         return next(self.replies)
 
 
-def log_lines():
+def raw_lines():
     return [json.loads(line) for line in spend.USAGE_LOG.read_text().splitlines()]
+
+
+def log_lines():
+    """The logged calls: reservations and releases are bookkeeping."""
+    return [line for line in raw_lines() if "kind" not in line]
 
 
 def params(text="hello", **extra):
@@ -276,8 +282,8 @@ class FakeBatches:
     def results(self, batch_id):
         for custom_id in reversed(self.current):  # any order
             outcome = self.script[custom_id].pop(0)
-            if outcome in ("error", "expired"):
-                result = SimpleNamespace(type="errored" if outcome == "error" else "expired")
+            if outcome in ("error", "expired", "canceled"):
+                result = SimpleNamespace(type={"error": "errored"}.get(outcome, outcome))
             else:
                 stop = {"ok": "end_turn", "refusal": "refusal", "truncated": "max_tokens"}[outcome]
                 result = SimpleNamespace(type="succeeded", message=message(stop, text=f"text-{custom_id}"))
@@ -321,6 +327,150 @@ def test_a_batch_that_would_pass_the_stop_is_never_submitted():
         batches.run_batch(client, {"a": params("a" * 40_000, max_tokens=100_000)}, purpose="qa",
                           cache=ResultCache("t"), prompt_version="v1", poll_seconds=0)
     assert batch.created == 0
+
+
+def _client(batch):
+    return SimpleNamespace(messages=SimpleNamespace(batches=batch))
+
+
+class Interrupted(RuntimeError):
+    pass
+
+
+def test_an_interrupted_batch_is_counted_and_resumed():
+    batch = FakeBatches({"a": ["ok"], "b": ["ok"]})
+    client = _client(batch)
+    original = batch.retrieve
+
+    def crash(batch_id):
+        raise Interrupted
+
+    batch.retrieve = crash
+    reqs = {k: params(k) for k in "ab"}
+    with pytest.raises(Interrupted):
+        batches.run_batch(client, reqs, purpose="smoke", cache=ResultCache("t"), prompt_version="v1", poll_seconds=0)
+    worst = 2 * spend.estimate(spend.prompt_estimate(params("a")), 100, MODEL, batch=True)
+    assert batch.created == 1 and spend.spent() == pytest.approx(worst) and spend.spent("smoke") == pytest.approx(worst)
+    assert len(list((config.cache_dir() / "batches").glob("*.json"))) == 1
+    batch.retrieve = original
+    out = batches.run_batch(client, reqs, purpose="smoke", cache=ResultCache("t"), prompt_version="v1",
+                            poll_seconds=0)
+    assert sorted(out) == ["a", "b"] and batch.created == 1  # resumed b1, create not called again
+    actual = 2 * (1000 * 0.10 + 200 * 0.50) / 1e6 / 2
+    assert spend.spent() == pytest.approx(actual) and spend.spent("smoke") == pytest.approx(actual)
+    assert not list((config.cache_dir() / "batches").glob("*.json"))
+
+
+def test_a_batch_that_never_ends_times_out_and_stays_resumable():
+    batch = FakeBatches({"a": ["ok"]})
+    client = _client(batch)
+    batch.statuses = itertools.repeat("in_progress")  # the stand-in never ends
+    with pytest.raises(batches.BatchTimeout):
+        batches.run_batch(client, {"a": params("a")}, purpose="smoke", cache=ResultCache("t"),
+                          prompt_version="v1", poll_seconds=0, max_wait_seconds=0.05)
+    assert batch.created == 1 and spend.spent() > 0  # the reservation stays
+    assert len(list((config.cache_dir() / "batches").glob("*.json"))) == 1
+    batch.statuses = iter(["ended"])
+    out = batches.run_batch(client, {"a": params("a")}, purpose="smoke", cache=ResultCache("t"),
+                            prompt_version="v1", poll_seconds=0, max_wait_seconds=5)
+    assert list(out) == ["a"] and batch.created == 1
+
+
+def test_a_failed_submit_releases_its_reservation():
+    batch = FakeBatches({"a": ["ok"]})
+
+    def refuse(requests):
+        raise Interrupted
+
+    batch.create = refuse
+    with pytest.raises(Interrupted):
+        batches.run_batch(_client(batch), {"a": params("a")}, purpose="smoke", cache=ResultCache("t"),
+                          prompt_version="v1", poll_seconds=0)
+    assert spend.spent() == 0 and not list((config.cache_dir() / "batches").glob("*.json"))
+    assert any(line.get("kind") == "release" for line in raw_lines())
+
+
+def test_a_corrupt_usage_log_line_stops_spending(tmp_path):
+    spend.USAGE_LOG.write_text(json.dumps({"cost": 1.0}) + "\n{not json\n")
+    for bad in ("{not json", json.dumps({"purpose": "x"})):
+        spend.USAGE_LOG.write_text(json.dumps({"cost": 1.0}) + "\n" + bad + "\n")
+        with pytest.raises(spend.BudgetExceeded, match="usage log line 2 is unreadable"):
+            spend.spent()
+        with pytest.raises(spend.BudgetExceeded, match="line 2"):
+            costs.cost_report(spend.USAGE_LOG, tmp_path)
+
+
+def test_estimate_uses_the_long_tier_near_the_limit_and_the_cache_write_rate():
+    near = int(0.8 * pricing.LONG_PROMPT) + 1
+    assert spend.estimate(near, 1000, MODEL) == pytest.approx((near * 0.50 + 1000 * 2.50) / 1e6)
+    assert spend.estimate(1000, 100, MODEL, cache=True) == pytest.approx((1000 * 0.125 + 100 * 0.50) / 1e6)
+    assert spend.estimate(near, 0, MODEL, cache=True) == pytest.approx(near * 0.625 / 1e6)
+    cached = params(system=[{"type": "text", "text": "x", "cache_control": {"type": "ephemeral"}}])
+    assert spend.has_cache_control(cached) and not spend.has_cache_control(params())
+
+
+def test_create_guards_with_the_cache_write_price(monkeypatch):
+    seen = []
+    monkeypatch.setattr(spend, "guard", lambda estimate, purpose: seen.append(estimate))
+    text = "x" * 60_000
+    p = params(system=[{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}])
+    plain = params(system=[{"type": "text", "text": text}])
+    calls.create(FakeClient([message()]), purpose="smoke", role="t", trace=trace(), prompt_version="v1", **p)
+    calls.create(FakeClient([message()]), purpose="smoke", role="t", trace=trace(), prompt_version="v1", **plain)
+    assert seen[0] > seen[1] * 1.2
+
+
+def test_the_cache_writes_atomically_and_keys_on_tools_tokens_and_effort(monkeypatch):
+    import os
+
+    cache = ResultCache("t")
+    replaced = []
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: (replaced.append((str(a), str(b))), real(a, b))[1])
+    key = cache.key_for(params(), "v1")
+    cache.put(key, {"x": 1})
+    assert replaced and replaced[0][0] != replaced[0][1] and cache.get(key) == {"x": 1}
+    assert not [p for p in cache.path(key).parent.iterdir() if p.suffix != ".json"]
+    base = cache.key_for(params(), "v1")
+    for change in ({"tools": [{"name": "t"}]}, {"max_tokens": 5}, {"output_config": {"effort": "high"}}):
+        assert cache.key_for({**params(), **change}, "v1") != base
+
+
+def test_a_canceled_result_is_resubmitted_like_an_expired_one():
+    batch = FakeBatches({"a": ["canceled", "ok"]})
+    out = batches.run_batch(_client(batch), {"a": params("a")}, purpose="smoke", cache=ResultCache("t"),
+                            prompt_version="v1", poll_seconds=0)
+    assert list(out) == ["a"] and batch.created == 2
+
+
+def test_a_truncated_batch_reply_is_logged_for_review_without_text():
+    batch = FakeBatches({"b": ["truncated"]})
+    out = batches.run_batch(_client(batch), {"b": params("b")}, purpose="smoke", cache=ResultCache("t"),
+                            prompt_version="v1", poll_seconds=0)
+    assert out == {}
+    entry = json.loads((config.cache_dir() / "review" / "truncations.jsonl").read_text())
+    assert entry["custom_id"] == "b" and entry["purpose"] == "smoke" and "request_hash" in entry
+    assert "text-b" not in json.dumps(entry)
+
+
+def test_a_result_for_an_unknown_custom_id_is_skipped():
+    batch = FakeBatches({"a": ["ok"]})
+    original = batch.results
+
+    def extra(batch_id):
+        yield SimpleNamespace(custom_id="stray", result=SimpleNamespace(type="succeeded", message=message()))
+        yield from original(batch_id)
+
+    batch.results = extra
+    out = batches.run_batch(_client(batch), {"a": params("a")}, purpose="smoke", cache=ResultCache("t"),
+                            prompt_version="v1", poll_seconds=0)
+    assert list(out) == ["a"] and batch.created == 1
+
+
+def test_an_unknown_model_is_named_not_a_key_error():
+    with pytest.raises(pricing.UnknownModel, match="claude-nope"):
+        spend.estimate(10, 10, "claude-nope")
+    assert issubclass(pricing.UnknownModel, ValueError)
 
 
 # --- the cost report ---

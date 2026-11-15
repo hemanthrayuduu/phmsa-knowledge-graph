@@ -7,9 +7,16 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from phmsa_kg.llm import spend
+
 
 def _lines(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+
+
+def _calls(path: Path) -> list[dict[str, Any]]:
+    """The logged calls: reservations and releases are bookkeeping, not spend."""
+    return [entry for entry in spend.read_log(path) if "kind" not in entry]
 
 
 def _table(title: str, heads: list[str], rows: list[list[str]]) -> list[str]:
@@ -20,7 +27,7 @@ def _table(title: str, heads: list[str], rows: list[list[str]]) -> list[str]:
 
 
 def cost_report(usage_log: Path, traces_dir: Path) -> str:
-    entries = _lines(usage_log)
+    entries = _calls(usage_log)
     total = sum(entry["cost"] for entry in entries)
     out = ["# LLM costs", "", f"Spent in all: ${total:.2f} over {len(entries)} calls.", ""]
     for title, head, key in (("By purpose", "Purpose", lambda e: e.get("purpose", "unknown")),

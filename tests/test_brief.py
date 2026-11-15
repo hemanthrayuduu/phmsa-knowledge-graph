@@ -257,3 +257,46 @@ def test_brief_end_to_end():
     assert len(brief.ranking) >= 3
     assert check_citations(brief, tools.ledger) == []
     assert cost < 0.10
+
+
+def _tool_use_then_end(uses):
+    def tool_runner(**kwargs):
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
+        text = [SimpleNamespace(type="text", text="notes")]
+        return iter([SimpleNamespace(usage=usage, stop_reason="tool_use", content=text)] * uses
+                    + [SimpleNamespace(usage=usage, stop_reason="end_turn", content=text)])
+    return tool_runner
+
+
+def test_tool_turns_are_guarded_with_a_real_estimate_and_the_last_is_not(monkeypatch):
+    seen = []
+    monkeypatch.setattr(spend, "guard", lambda estimate, purpose: seen.append(estimate))
+    client = FakeClient([])
+    client.beta.messages.tool_runner = _tool_use_then_end(2)
+    notes = single.investigate("q", "TX", "hl", StubTools(ledger_with_e1(), 1), client)
+    assert notes == "notes" and len(seen) == 2  # two turns continue; none after the final message
+    assert all(estimate > spend.estimate(1000, 16000, single.MODEL) * 0.99 for estimate in seen)
+
+
+def test_a_finished_investigation_is_never_discarded_by_the_guard():
+    spend.USAGE_LOG.write_text(json.dumps({"cost": 24.99999, "purpose": "earlier"}) + "\n")
+    client = FakeClient([])
+    client.beta.messages.tool_runner = _tool_use_then_end(0)
+    # the only message is the final one: its cost is logged, then no guard runs, so the notes come back
+    assert single.investigate("q", "TX", "hl", StubTools(ledger_with_e1(), 1), client) == "notes"
+
+
+def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
+    from contextlib import nullcontext
+
+    from phmsa_kg import cli
+    from phmsa_kg.llm import pricing
+
+    def unknown(*args, **kwargs):
+        raise pricing.UnknownModel("No prices for model 'claude-nope'")
+
+    monkeypatch.setattr(single, "open_tools", lambda: nullcontext(SimpleNamespace(ledger=None)))
+    monkeypatch.setattr(single, "run_brief", unknown)
+    args = SimpleNamespace(state="TX", system="hl")
+    assert cli.brief_command(args) == 1
+    assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"

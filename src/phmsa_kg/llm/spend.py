@@ -4,7 +4,9 @@ purpose. Nothing is sent to the API without passing `guard`."""
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from phmsa_kg import config
@@ -27,15 +29,61 @@ class UnknownPurpose(ValueError):
     """A call named a purpose that has no ceiling."""
 
 
-def _entries() -> list[dict[str, Any]]:
-    if not USAGE_LOG.exists():
+def read_log(path: Path) -> list[dict[str, Any]]:
+    """Every line of a usage log. An unreadable line raises BudgetExceeded: skipping it would under-count."""
+    if not path.exists():
         return []
-    return [json.loads(line) for line in USAGE_LOG.read_text().splitlines() if line.strip()]
+    entries = []
+    for number, line in enumerate(path.read_text().splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+            if not isinstance(entry, dict) or (entry.get("kind") != "release" and "cost" not in entry):
+                raise ValueError
+            if entry.get("kind") != "release":
+                float(entry["cost"])
+        except (ValueError, TypeError):
+            raise BudgetExceeded(f"usage log line {number} is unreadable; repair it before spending more") from None
+        entries.append(entry)
+    return entries
+
+
+def _entries() -> list[dict[str, Any]]:
+    return read_log(USAGE_LOG)
+
+
+def counted(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The entries that count as spent: calls, and reservations that have no release yet."""
+    released = {entry.get("reservation_id") for entry in entries if entry.get("kind") == "release"}
+    return [entry for entry in entries if entry.get("kind") != "release"
+            and not (entry.get("kind") == "reservation" and entry.get("reservation_id") in released)]
 
 
 def spent(purpose: str | None = None) -> float:
-    """Dollars logged so far, for one purpose or for all."""
-    return sum(entry["cost"] for entry in _entries() if purpose is None or entry.get("purpose") == purpose)
+    """Dollars logged so far, for one purpose or for all, with every unreleased reservation counted at its worst
+    case."""
+    return sum(entry["cost"] for entry in counted(_entries()) if purpose is None or entry.get("purpose") == purpose)
+
+
+def _append(entry: dict[str, Any]) -> None:
+    USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with USAGE_LOG.open("a") as log:
+        log.write(json.dumps(entry) + "\n")
+
+
+def reserve(cost: float, purpose: str, run_id: str) -> str:
+    """Log a worst-case cost before it can be incurred. Returns the reservation ID."""
+    reservation_id = uuid.uuid4().hex
+    _append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "kind": "reservation", "run_id": run_id,
+             "purpose": purpose, "reservation_id": reservation_id, "cost": cost})
+    return reservation_id
+
+
+def release(reservation_id: str) -> None:
+    """End a reservation: the actual costs are logged, or nothing was spent."""
+    _append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "kind": "release",
+             "reservation_id": reservation_id})
 
 
 def record(usage: Any, *, model: str, purpose: str, run_id: str, batch: bool = False) -> float:
@@ -48,16 +96,17 @@ def record(usage: Any, *, model: str, purpose: str, run_id: str, batch: bool = F
              "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None) or 0,
              "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None) or 0,
              "cost": cost}
-    USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with USAGE_LOG.open("a") as log:
-        log.write(json.dumps(entry) + "\n")
+    _append(entry)
     return cost
 
 
-def estimate(prompt_tokens: int, max_tokens: int, model: str, batch: bool = False) -> float:
-    """The worst case for one request: the whole prompt at the input price and every output token used."""
-    price = pricing.price_for(model, prompt_tokens)
-    total = (prompt_tokens * price.input + max_tokens * price.output) / 1_000_000
+def estimate(prompt_tokens: int, max_tokens: int, model: str, batch: bool = False, cache: bool = False) -> float:
+    """The worst case for one request: the whole prompt at the input price (the cache-write price when the request
+    carries `cache_control`) and every output token used. A prompt within 20% of the long-prompt limit is priced
+    at the long tier, since the count is only an estimate."""
+    tier = prompt_tokens if prompt_tokens <= 0.8 * pricing.LONG_PROMPT else pricing.LONG_PROMPT + 1
+    price = pricing.price_for(model, tier)
+    total = (prompt_tokens * (price.cache_write if cache else price.input) + max_tokens * price.output) / 1_000_000
     return total * pricing.BATCH if batch else total
 
 
@@ -65,6 +114,11 @@ def prompt_estimate(params: dict[str, Any]) -> int:
     """Prompt tokens of a request's parameters, counted from their length."""
     size = sum(len(json.dumps(params[key], default=str)) for key in ("system", "messages", "tools") if key in params)
     return size // CHARS_PER_TOKEN + 1
+
+
+def has_cache_control(params: dict[str, Any]) -> bool:
+    return "cache_control" in json.dumps({key: params[key] for key in ("system", "messages", "tools") if key in params},
+                                         default=str)
 
 
 def guard(estimate: float, purpose: str) -> None:

@@ -94,7 +94,8 @@ def create(client: Any, *, purpose: str, role: str, trace: Trace, prompt_version
            custom_id: str | None = None, **params: Any) -> Any:
     """`messages.create` behind the guard. Raises Refused or Truncated after recording what the call cost."""
     refuse_forbidden(params)
-    spend.guard(spend.estimate(spend.prompt_estimate(params), params.get("max_tokens", 0), params["model"]), purpose)
+    spend.guard(spend.estimate(spend.prompt_estimate(params), params.get("max_tokens", 0), params["model"],
+                               cache=spend.has_cache_control(params)), purpose)
     started = time.monotonic()
     message = client.messages.create(**params)
     account(message, model=params["model"], effort=(params.get("output_config") or {}).get("effort"),
