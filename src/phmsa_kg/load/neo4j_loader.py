@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date
 
+import numpy as np
+
+from phmsa_kg.facts.chunks import Chunk
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.ids import community_iri, operator_iri
 from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
@@ -13,6 +16,7 @@ from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
 BATCH = 1000
 PROJECT = "phmsa-kg"
 EXTRA_LABELS = {"Build", "Investigation", "RiskAssessment", "Community"}  # the build marker, and what is saved later
+VECTOR_INDEXES = {"narrative_chunks": "NarrativeChunk", "rule_chunks": "RuleChunk"}  # index name: label it covers
 
 
 class ForeignDatabase(Exception):
@@ -48,10 +52,11 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z0-9])", "_", name).lower()
 
 
-def to_rows(facts: FactSet, significance: dict[str, list[str]],
-            mapping: dict) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
+def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, chunks: Sequence[Chunk] = (),
+            vectors: np.ndarray | None = None) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     """Nodes by label and relationships by type, named through the ontology's Neo4j mapping. Each node's `source` is
-    the named graph its facts are in."""
+    the named graph its facts are in. `chunks` become NarrativeChunk and RuleChunk nodes, each carrying its vector
+    from the matching row of `vectors` when there is one."""
     label, rel = mapping["labels"], mapping["relationships"]
     sections = {s.iri for s in facts.sections}
     section_iri = {s.number: s.iri for s in facts.sections}
@@ -128,6 +133,21 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]],
             "iri": mm.iri, "system": mm.system, "year": mm.year, "miles": mm.miles, "onshore_miles": mm.onshore_miles,
             **{f"onshore_miles_{_snake(MATERIAL_NAMES[material])}": miles for material, miles in mm.by_material.items()}})
         link("materialMileageFor", mm.iri, mm.operator_iri)
+    section_of = {s.iri: s.iri for s in facts.sections} | {p.iri: s.iri for s in facts.sections for p in s.paragraphs}
+    incidents = {i.iri for i in facts.incidents}
+    for index, chunk in enumerate(chunks):
+        row = {"iri": chunk.iri, "n": chunk.n, "text": chunk.text}
+        if vectors is not None:
+            row["embedding"] = vectors[index].tolist()
+        if chunk.kind == "narrative":
+            nodes[label["narrative_chunk"]].append(row)
+            if chunk.parent_iri in incidents:
+                link("hasNarrative", chunk.parent_iri, chunk.iri)
+        else:
+            nodes[label["rule_chunk"]].append(row | {"paragraph_iri": None if chunk.parent_iri in sections
+                                                     else chunk.parent_iri})
+            if chunk.parent_iri in section_of:
+                link("hasText", section_of[chunk.parent_iri], chunk.iri)
     for name, rows in nodes.items():
         for row in rows:
             row["source"] = mapping["sources"][name]  # the node's named graph in the RDF build
@@ -180,6 +200,23 @@ def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapp
         found = {name: session.run(f"MATCH (n:{name}) RETURN count(n) AS c").single()["c"] for name in labels}
         found |= {kind: session.run(f"MATCH ()-[r:{kind}]->() RETURN count(r) AS c").single()["c"] for kind in rels}
         return found
+
+
+def create_vector_indexes(driver, dim: int | None) -> list[str]:
+    """Drop the two vector indexes, then create them (cosine, `dim` dimensions) once the chunks are loaded, and wait
+    until they are online. `dim` None drops them and creates none, for a build without embeddings. Returns the
+    names created."""
+    with driver.session() as session:
+        for name in VECTOR_INDEXES:
+            session.run(f"DROP INDEX {name} IF EXISTS").consume()
+        if dim is None:
+            return []
+        for name, label in VECTOR_INDEXES.items():
+            session.run(f"CREATE VECTOR INDEX {name} IF NOT EXISTS FOR (n:{label}) ON (n.embedding) "
+                        "OPTIONS {indexConfig: {`vector.dimensions`: $dim, `vector.similarity_function`: 'cosine'}}",
+                        dim=dim).consume()
+        session.run("CALL db.awaitIndexes(300)").consume()
+    return list(VECTOR_INDEXES)
 
 
 def save_assessments(driver, rows: list[dict]) -> int:

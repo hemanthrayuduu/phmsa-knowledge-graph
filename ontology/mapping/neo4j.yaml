@@ -10,6 +10,8 @@ labels:
   mileage: Mileage
   material_mileage: MaterialMileage
   manufacturer: Manufacturer
+  narrative_chunk: NarrativeChunk
+  rule_chunk: RuleChunk
 relationships:
   reportedBy: REPORTED_BY
   hasCause: HAS_CAUSE
@@ -24,6 +26,8 @@ relationships:
   inMileageUnit: IN_UNIT
   materialMileageFor: MATERIAL_FOR_OPERATOR
   manufacturedBy: MANUFACTURED_BY
+  hasNarrative: HAS_NARRATIVE
+  hasText: HAS_TEXT
 endpoints:  # relationship type: [start label, end label], from each object property's domain and range
   REPORTED_BY: [Incident, Operator]
   HAS_CAUSE: [Incident, Cause]
@@ -38,6 +42,8 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   IN_UNIT: [Incident, Mileage]
   MATERIAL_FOR_OPERATOR: [MaterialMileage, Operator]
   MANUFACTURED_BY: [Incident, Manufacturer]
+  HAS_NARRATIVE: [Incident, NarrativeChunk]
+  HAS_TEXT: [Section, RuleChunk]
 sources:  # label: the named graph of the RDF build its nodes come from, stored on each node as its `source`
   Operator: ids
   Manufacturer: ids
@@ -49,3 +55,5 @@ sources:  # label: the named graph of the RDF build its nodes come from, stored 
   Section: ecfr
   Mileage: phmsa-annual-reports
   MaterialMileage: phmsa-annual-reports
+  NarrativeChunk: phmsa-incidents  # chunks are in Neo4j only: their text isn't written to RDF
+  RuleChunk: ecfr

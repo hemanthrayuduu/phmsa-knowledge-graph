@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+import numpy as np
 import pytest
 import yaml
 from rdflib import URIRef
@@ -161,3 +162,36 @@ def test_cq3_query_runs_read_only(neo4j_driver, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "QUERIES_DIR", tmp_path)
     with pytest.raises(neo4j.exceptions.ClientError):
         ask_neo4j_cq3(neo4j_driver)
+
+
+@pytest.mark.neo4j
+def test_a_chunk_is_its_own_nearest_neighbour(neo4j_driver, every_kind_of_fact):
+    from phmsa_kg.embed import StubEmbedder
+    from phmsa_kg.facts.chunks import narrative_chunks, rule_chunks
+    from phmsa_kg.load.neo4j_loader import create_vector_indexes
+
+    facts = every_kind_of_fact
+    chunks = [c for i in facts.incidents for c in narrative_chunks(i.iri, f"The made-up narrative of {i.iri}.")]
+    chunks += rule_chunks(facts)
+    stub = StubEmbedder(dim=16)
+    vectors = np.array(stub.embed([c.text for c in chunks]), dtype=np.float32)
+    nodes, rels = to_rows(facts, {}, MAPPING, chunks, vectors)
+    counts = load(nodes, rels, neo4j_driver, MAPPING)
+    assert create_vector_indexes(neo4j_driver, stub.dim) == ["narrative_chunks", "rule_chunks"]
+    assert reconcile(expected_counts(nodes, rels), counts, "Neo4j") == []
+    assert counts["NarrativeChunk"] == len(facts.incidents) and counts["HAS_NARRATIVE"] == len(facts.incidents)
+    assert counts["RuleChunk"] == 2 and counts["HAS_TEXT"] == 2
+    with neo4j_driver.session() as session:
+        for index, kind in (("narrative_chunks", "narrative"), ("rule_chunks", "rule")):
+            for chunk in (c for c in chunks if c.kind == kind):
+                top = session.run("CALL db.index.vector.queryNodes($index, 3, $vector) YIELD node, score "
+                                  "RETURN node.iri AS iri, score ORDER BY score DESC",
+                                  index=index, vector=stub.embed([chunk.text])[0]).data()
+                assert top[0]["iri"] == chunk.iri and top[0]["score"] > 0.99 > top[1]["score"]
+        paragraph = session.run("MATCH (:Section {number: '195.452'})-[:HAS_TEXT]->(c:RuleChunk) "
+                                "RETURN c.paragraph_iri AS p ORDER BY p").data()
+        assert [r["p"] for r in paragraph] == [f"{facts.sections[1].iri}/h", f"{facts.sections[1].iri}/h/2"]
+    assert create_vector_indexes(neo4j_driver, None) == []  # a build without vectors leaves no index behind
+    with neo4j_driver.session() as session:
+        assert session.run("SHOW INDEXES YIELD name WHERE name IN ['narrative_chunks', 'rule_chunks'] "
+                           "RETURN count(*) AS c").single()["c"] == 0

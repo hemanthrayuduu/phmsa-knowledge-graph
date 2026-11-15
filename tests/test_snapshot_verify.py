@@ -91,7 +91,8 @@ def test_build_json_records_the_snapshot_and_the_code(tmp_path, monkeypatch, tin
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts)
     result = build_slice(build_dir=tmp_path, operators=iter([11169]), load_neo4j=False)  # even a one-shot iterable
     record = json.loads((result.out_dir / "build.json").read_text())
-    assert list(record) == ["build_id", "snapshot", "code_commit", "started", "finished", "operators"]
+    assert list(record) == ["build_id", "snapshot", "code_commit", "started", "finished", "operators",
+                          "embedding"]
     assert record["build_id"] == result.build_id and record["snapshot"] == load_snapshot().tag
     assert record["code_commit"] == code_commit() and record["operators"] == [11169]
     started, finished = datetime.fromisoformat(record["started"]), datetime.fromisoformat(record["finished"])

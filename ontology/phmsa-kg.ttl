@@ -55,6 +55,14 @@ kg:Section a owl:Class ;
     rdfs:label "CFR section"@en ;
     rdfs:comment "A section of Title 49 of the Code of Federal Regulations. Sections in parts the graph doesn't load are stubs: number and title only."@en .
 
+kg:NarrativeChunk a owl:Class ;
+    rdfs:label "Narrative chunk"@en ;
+    rdfs:comment "A piece of an incident's narrative, with a text and a vector for similarity search. Chunks live in Neo4j only; the RDF graphs keep no narrative text."@en .
+
+kg:RuleChunk a owl:Class ;
+    rdfs:label "Rule chunk"@en ;
+    rdfs:comment "A piece of rule text: one paragraph of a section, or the whole section when it has no paragraphs, with a vector for similarity search. Chunks live in Neo4j only."@en .
+
 kg:DecadeMileage a owl:Class ;
     rdfs:label "Decade mileage"@en ;
     rdfs:comment "Miles of pipe an operator reported for one system, year and state, with the onshore miles by decade installed."@en .
@@ -141,6 +149,14 @@ kg:inCategory a owl:ObjectProperty ;
 kg:refersTo a owl:ObjectProperty ;
     rdfs:label "refers to"@en ; rdfs:comment "Another section this section's text refers to."@en ;
     rdfs:domain kg:Section ; rdfs:range kg:Section .
+
+kg:hasNarrative a owl:ObjectProperty ;
+    rdfs:label "has narrative"@en ; rdfs:comment "A chunk of the incident's narrative."@en ;
+    rdfs:domain kg:Incident ; rdfs:range kg:NarrativeChunk .
+
+kg:hasText a owl:ObjectProperty ;
+    rdfs:label "has text"@en ; rdfs:comment "A chunk of the section's rule text."@en ;
+    rdfs:domain kg:Section ; rdfs:range kg:RuleChunk .
 
 kg:forOperator a owl:ObjectProperty ;
     rdfs:label "for operator"@en ; rdfs:comment "The operator whose miles this record counts."@en ;

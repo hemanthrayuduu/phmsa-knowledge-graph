@@ -8,14 +8,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import neo4j
+import numpy as np
 import yaml
 
 from phmsa_kg import config
 from phmsa_kg.cfr.parse import parse_part, stub_sections
 from phmsa_kg.cfr.terms import terms_in_part
 from phmsa_kg.cfr.versions import read_versions
+from phmsa_kg.embed import Embedder, embed_all, local_embedder
+from phmsa_kg.facts.chunks import Chunk, narrative_chunks, rule_chunks
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer, Section
 from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
@@ -23,11 +27,13 @@ from phmsa_kg.ingest.enforcement import link_citations, read_cases
 from phmsa_kg.ingest.incidents import read_incidents
 from phmsa_kg.ingest.manufacturers import read_lookup
 from phmsa_kg.ingest.mileage import mileage_unit, read_decade_mileage, read_material_mileage
+from phmsa_kg.ingest.narratives import read_narratives
 from phmsa_kg.ingest.operators import Observation, collect_operators
 from phmsa_kg.load.graphdb import GraphDBError, graphdb_unavailable, load_graphdb, mcp_answers, setup_graphdb
 from phmsa_kg.load.neo4j_loader import (
     ForeignDatabase,
     clear_database,
+    create_vector_indexes,
     expected_counts,
     load,
     mark_build,
@@ -49,6 +55,7 @@ class BuildResult:
     neo4j_message: str = ""
     links: dict[str, Rate] | None = None
     graphdb_message: str = ""
+    embeddings_message: str = ""
 
 
 class LinksBelowBaseline(Exception):
@@ -179,7 +186,30 @@ def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tup
     return len(facts.incidents), sorted(disagree)
 
 
-def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) -> tuple[bool, str]:
+def build_chunks(facts: FactSet, raw_dir: Path, operators: Iterable[int] | None) -> tuple[list[Chunk], int]:
+    """The narrative chunks of the incidents in `facts`, then the rule chunks, and how many narratives were read.
+    Raises `UnscrubbedSnapshot` when the snapshot's narratives aren't scrubbed."""
+    narratives = read_narratives(raw_dir, operators)
+    known = {i.iri for i in facts.incidents}
+    chunks = [c for iri in sorted(narratives) if iri in known for c in narrative_chunks(iri, narratives[iri])]
+    return chunks + rule_chunks(facts), len({c.parent_iri for c in chunks})
+
+
+def _embed(chunks: list[Chunk], embedder: Embedder | Literal["local", "none"]) -> tuple[Embedder | None, np.ndarray | None, str]:
+    """The embedder used, the chunks' vectors, and a line saying what happened. Never reaches the network."""
+    if embedder == "none":
+        return None, None, "Embeddings skipped: not requested"
+    if embedder == "local":
+        found, message = local_embedder()
+        if found is None:
+            return None, None, message
+        embedder = found
+    vectors = embed_all(embedder, [c.text for c in chunks])
+    return embedder, vectors, f"Embedded {len(chunks):,} chunks with {embedder.model_id} ({embedder.revision[:12]})"
+
+
+def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str, chunks: list[Chunk] = (),  # type: ignore[assignment]
+                vectors: np.ndarray | None = None) -> tuple[bool, str]:
     """A full rebuild of the local Neo4j: clear it (only if it holds nothing but this project's data), then load."""
     uri, user, password = config.neo4j_settings()
     mapping = yaml.safe_load(config.MAPPING_FILE.read_text())
@@ -197,8 +227,9 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str) ->
         except errors as exc:
             return False, f"failed: Neo4j couldn't be cleared ({exc}); run the build again"
         try:
-            nodes, rels = to_rows(facts, reasons, mapping)
+            nodes, rels = to_rows(facts, reasons, mapping, chunks, vectors)
             counts = load(nodes, rels, driver, mapping)
+            create_vector_indexes(driver, None if vectors is None else vectors.shape[1])
             mismatches = reconcile(expected_counts(nodes, rels), counts, "Neo4j")
             if mismatches:
                 return False, "failed: Neo4j doesn't hold what was built (" + "; ".join(mismatches) + ")"
@@ -228,8 +259,12 @@ def _load_graphdb(out_dir: Path) -> str:
 
 
 def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD_DIR,
-                operators: Iterable[int] | None = config.SLICE_OPERATORS, load_neo4j: bool = True) -> BuildResult:
-    """Build the slice, or every operator when `operators` is None (the build ID then starts `all-`, not `slice-`)."""
+                operators: Iterable[int] | None = config.SLICE_OPERATORS, load_neo4j: bool = True,
+                embedder: Embedder | Literal["local", "none"] = "none") -> BuildResult:
+    """Build the slice, or every operator when `operators` is None (the build ID then starts `all-`, not `slice-`).
+
+    The chunks (narratives and rule text) are always written. `embedder` "local" embeds them with the model in the
+    cache folder when it is there, and skips the vectors when it isn't; "none" skips them; an object is used as is."""
     started = datetime.now(UTC)
     snapshot = verify_snapshot(data_dir, config.BUILD_SOURCES)  # raises SnapshotMismatch: nothing is read unchecked
     commit = code_commit()
@@ -237,6 +272,7 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     operators = None if operators is None else list(operators)
     quarantine: list[str] = []
     facts = build_facts(Path(data_dir) / "raw", operators, quarantine)
+    chunks, narratives_read = build_chunks(facts, Path(data_dir) / "raw", operators)  # UnscrubbedSnapshot stops here
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
     reasons = significance(graph)
     checked, disagree = significance_agreement(facts, reasons)
@@ -276,6 +312,9 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "section_versions_without_text": sum(v.text is None and not v.removed for v in facts.versions),
         "mileage": len(facts.mileage),
         "material_mileage": len(facts.material_mileage),
+        "narratives": narratives_read,
+        "narrative_chunks": sum(c.kind == "narrative" for c in chunks),
+        "rule_chunks": sum(c.kind == "rule" for c in chunks),
         "triples": len(graph),
         "quarantined": len(quarantine),
         "significance_agreement": f"{checked - len(disagree)}/{checked}",
@@ -294,16 +333,27 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         raise failures[0]
     write_graphs(graph, snapshot, build_id, out_dir, commit=commit, started=started)  # graphs/*.nt, graphs.json
     (out_dir / "facts.json").write_text(facts.model_dump_json())
+    with (out_dir / "chunks.jsonl").open("w") as handle:  # narrative text: stays in data/build, which git ignores
+        for c in chunks:
+            handle.write(json.dumps({"iri": c.iri, "kind": c.kind, "parent": c.parent_iri, "n": c.n, "text": c.text}) + "\n")
+    used, vectors, embeddings_message = _embed(chunks, embedder)
+    embedding = None
+    if used is not None and vectors is not None:
+        embedding = {"model": used.model_id, "revision": used.revision, "dim": used.dim}
+        np.save(out_dir / "embeddings.npy", vectors)
+        (out_dir / "embeddings.json").write_text(json.dumps(embedding | {"rows": [c.iri for c in chunks]}))
     (out_dir / "significance.json").write_text(json.dumps(reasons))  # incident IRI -> the rule's reasons
     (out_dir / "counts.json").write_text(json.dumps(counts, indent=2))
     (out_dir / "rules-notes.txt").write_text(_rules_notes(facts))
     record = {"build_id": build_id, "snapshot": snapshot.tag, "code_commit": commit,
               "started": started.isoformat(timespec="seconds"),
-              "finished": datetime.now(UTC).isoformat(timespec="seconds"), "operators": operators}
+              "finished": datetime.now(UTC).isoformat(timespec="seconds"), "operators": operators,
+              "embedding": embedding}
     (out_dir / "build.json").write_text(json.dumps(record, indent=2))
     (Path(build_dir) / "latest.txt").write_text(build_id)
 
-    loaded, message = (_load_neo4j(facts, reasons, build_id) if load_neo4j
+    loaded, message = (_load_neo4j(facts, reasons, build_id, chunks, vectors) if load_neo4j
                        else (False, "skipped (--no-neo4j)"))
     graphdb_message = _load_graphdb(out_dir) if load_neo4j else ""  # --no-neo4j builds the RDF graph only
-    return BuildResult(build_id, out_dir, counts, loaded, message, links=rates, graphdb_message=graphdb_message)
+    return BuildResult(build_id, out_dir, counts, loaded, message, links=rates, graphdb_message=graphdb_message,
+                       embeddings_message=embeddings_message)

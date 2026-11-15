@@ -53,9 +53,14 @@ def test_each_graph_says_where_it_came_from(tiny_facts, tmp_path):
 
 
 def test_each_neo4j_node_names_its_graph(every_kind_of_fact):
-    nodes, _ = to_rows(every_kind_of_fact, {}, yaml.safe_load(config.MAPPING_FILE.read_text()))
+    from phmsa_kg.facts.chunks import narrative_chunks, rule_chunks
+
+    facts = every_kind_of_fact
+    chunks = narrative_chunks(facts.incidents[0].iri, "A made-up narrative.") + rule_chunks(facts)
+    nodes, _ = to_rows(facts, {}, yaml.safe_load(config.MAPPING_FILE.read_text()), chunks)
     assert all(nodes.values())  # a node of every label
-    assert [row["iri"] for rows in nodes.values() for row in rows
+    # Chunks are in Neo4j only: their text isn't in the RDF graphs, so they have no graph of their own to name.
+    assert [row["iri"] for label, rows in nodes.items() if not label.endswith("Chunk") for row in rows
             if row["source"] != graph_name(row["iri"], str(RDF.type))] == []
 
 

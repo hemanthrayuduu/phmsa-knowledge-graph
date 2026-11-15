@@ -67,6 +67,7 @@ from phmsa_kg.ask import (
 from phmsa_kg.build import LinksBelowBaseline, SignificanceMismatch, build_slice
 from phmsa_kg.ingest.incidents import ContactDetailsPresent
 from phmsa_kg.ingest.manufacturers import draft_lookup, incident_spellings, write_lookup
+from phmsa_kg.ingest.narratives import UnscrubbedSnapshot
 from phmsa_kg.load.graphdb import GraphDBError, ask_graphdb
 from phmsa_kg.load.neo4j_loader import PROJECT, save_assessments, save_communities, save_similarities
 from phmsa_kg.prune import BUILD_ID, prune
@@ -298,6 +299,22 @@ def backtest_command(report: bool = False) -> int:
         REPORT_FILE.write_text(render_report(result))
         written += f", report {REPORT_FILE}"
     print(f"Backtest of build {result['build_id']}: {written}")
+    return 0
+
+
+def fetch_model_command() -> int:
+    """Download the embedding model once, and say where it is."""
+    from phmsa_kg.embed import MODEL_ID, fetch_model, model_revision
+
+    try:
+        directory = fetch_model()
+    except ImportError:
+        print("The embed extra isn't installed: pip install -e '.[embed]'", file=sys.stderr)
+        return 1
+    except (OSError, RuntimeError, ValueError) as failure:  # a network or disk failure of the download
+        print(f"The model wasn't fetched: {failure}", file=sys.stderr)
+        return 1
+    print(f"{MODEL_ID} (revision {model_revision(directory)}) is in {directory}")
     return 0
 
 
@@ -648,6 +665,9 @@ def main(argv: list[str] | None = None) -> int:
     costing.add_argument("--write", action="store_true", help="also write docs/evaluation/costs.md")
     checking = commands.add_parser("verify", help="check a build's answers against the raw files, independently")
     checking.add_argument("--build", help="a build ID in data/build (default: the latest)")
+    embedding = commands.add_parser("embed", help="the local embedding model")
+    embedding.add_subparsers(dest="step", required=True).add_parser(
+        "fetch-model", help="download the model into the cache folder (the only command that downloads anything)")
     snapshot = commands.add_parser("snapshot", help="maintainer tools that build the next data snapshot")
     steps = snapshot.add_subparsers(dest="step", required=True)
     tagged = argparse.ArgumentParser(add_help=False)
@@ -682,6 +702,8 @@ def main(argv: list[str] | None = None) -> int:
         return backtest_command(args.report)
     if args.command == "prune":
         return prune_command()
+    if args.command == "embed":
+        return fetch_model_command()
     if args.command == "rank":
         return rank_command(args)
     if args.command == "communities":
@@ -716,8 +738,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in ("build", "slice"):
         try:
             result = build_slice(operators=None if getattr(args, "all", False) else config.SLICE_OPERATORS,
-                                 load_neo4j=not args.no_neo4j)
-        except (SnapshotMismatch, ContactDetailsPresent) as failure:
+                                 load_neo4j=not args.no_neo4j, embedder="local")
+        except (SnapshotMismatch, ContactDetailsPresent, UnscrubbedSnapshot) as failure:
             print(failure, file=sys.stderr)
             return 1
         except SignificanceMismatch as failure:
@@ -734,6 +756,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Build {result.build_id} → {result.out_dir}")
         print("  " + ", ".join(f"{k} {v:,}" if isinstance(v, int) else f"{k} {v}" for k, v in result.counts.items()))
         print("  SHACL gate: conforms")
+        print(f"  {result.embeddings_message}")
         print(f"  Neo4j: {result.neo4j_message}")
         if result.graphdb_message:
             print(f"  {result.graphdb_message}")
