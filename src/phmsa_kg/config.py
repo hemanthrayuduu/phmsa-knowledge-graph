@@ -112,7 +112,7 @@ MAPPING_FILE = ONTOLOGY_DIR / "mapping" / "neo4j.yaml"
 QUERIES_DIR = ROOT / "queries"
 
 
-GRAPHDB_URL = "http://localhost:7200"
+GRAPHDB_URL = "http://127.0.0.1:7200"  # the port is published on 127.0.0.1 only; localhost may resolve to ::1
 GRAPHDB_REPOSITORY = "phmsa-kg"
 GRAPHDB_LICENSE = ROOT / "secrets" / "graphdb.license"  # absent until the license key is obtained: GraphDB is then skipped
 GRAPHDB_REPOSITORY_FILE = ONTOLOGY_DIR / "graphdb" / "repository.ttl"

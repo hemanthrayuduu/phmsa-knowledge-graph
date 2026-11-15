@@ -49,3 +49,14 @@ PHMSA's own significance flag is an answer key. It is in no Neo4j node, and in t
 - **Neo4j.** The launcher sets `NEO4J_MCP_READ_ONLY=true`, so the server never registers `write-cypher`. Ask Claude Desktop to list the tools of `phmsa-neo4j`: it should show `get-schema`, `read-cypher` and `list-gds-procedures` only. Then ask it to run `CREATE (n:Check) RETURN n` through `read-cypher`: the server refuses it, and `MATCH (n:Check) RETURN count(n)` stays 0. `pytest -m neo4j tests/test_mcp_clients.py` runs the same check.
 - **GraphDB.** The proxy logs in as `phmsa-reader`, which holds read access to the repository and nothing else. Ask Claude Desktop to run `INSERT DATA { <urn:x:a> <urn:x:b> <urn:x:c> }` through `phmsa-graphdb`: GraphDB refuses it (401 or 403), and `ASK { <urn:x:a> ?p ?o }` stays false.
 - **Domain tools.** Every tool runs a read transaction. `save_investigation` is the one write, and it writes `Investigation` nodes and their relationships only. The `sparql` tool accepts only SELECT, ASK, CONSTRUCT and DESCRIBE, with no `SERVICE`, no `FROM`, no unbounded property path and at most 50 rows.
+
+## A known limit: LOAD CSV over http
+
+The official Neo4j server's `read-cypher` tool runs any read-only Cypher. Neo4j loads only the plugin procedures this
+project uses, so no procedure can fetch a URL or read a file, and `LOAD CSV` may not read files. But Neo4j 5
+Community has no setting that turns off `LOAD CSV` over `http` or `https`, so a `read-cypher` call can make the
+database fetch a web address. A model that read instructions planted in some text could be led to send data out in
+such an address. The project's own agents never use this server: they work through the domain server, which runs no
+free-form Cypher. Connect the official Neo4j server only when you want to explore the graph yourself, and watch what
+it is asked to run.
+

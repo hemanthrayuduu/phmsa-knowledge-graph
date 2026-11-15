@@ -28,6 +28,8 @@ def neo4j_command() -> tuple[list[str], dict[str, str]]:
     if not NEO4J_MCP_BINARY.exists():
         raise LauncherError("The official Neo4j MCP server isn't installed: run `make neo4j-mcp`.")
     uri, user, password = config.neo4j_settings()
+    if not password:
+        raise LauncherError("Set NEO4J_PASSWORD in .env first.")
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG") if key in os.environ}
     env |= {"NEO4J_MCP_URI": uri, "NEO4J_MCP_USERNAME": user, "NEO4J_MCP_PASSWORD": password,
             "NEO4J_MCP_DATABASE": "neo4j", "NEO4J_MCP_READ_ONLY": "true", "NEO4J_MCP_TELEMETRY": "false"}
@@ -53,6 +55,7 @@ def graphdb_proxy(url: str | None = None) -> None:
     from mcp.client.streamable_http import streamable_http_client
     from mcp.server.stdio import stdio_server
     from mcp.shared._httpx_utils import create_mcp_http_client
+    from mcp.shared.message import SessionMessage
 
     base, _, reader_password = config.graphdb_settings()
     if not reader_password:
@@ -63,6 +66,9 @@ def graphdb_proxy(url: str | None = None) -> None:
     async def pump(source, sink) -> None:
         async with sink:
             async for message in source:
+                if not isinstance(message, SessionMessage):  # a transport error, not a message: report it, keep going
+                    print(f"GraphDB proxy: {type(message).__name__}", file=sys.stderr)
+                    continue
                 await sink.send(message)
 
     async def run() -> None:

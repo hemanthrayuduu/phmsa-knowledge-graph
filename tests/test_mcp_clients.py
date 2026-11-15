@@ -179,3 +179,6 @@ def test_cypher_cannot_load_a_url_or_a_file(neo4j_driver):
             assert "no procedure" in str(refused.value).lower() or "not found" in str(refused.value).lower()
         assert session.execute_read(lambda tx: tx.run("CALL apoc.meta.schema() YIELD value RETURN value").single())
         assert session.execute_read(lambda tx: tx.run("RETURN gds.version() AS v").single()["v"])
+        with pytest.raises(ClientError) as refused:  # LOAD CSV may not read files at all
+            session.execute_read(lambda tx: tx.run("LOAD CSV FROM 'file:///x.csv' AS row RETURN row").data())
+        assert "file" in str(refused.value).lower()
