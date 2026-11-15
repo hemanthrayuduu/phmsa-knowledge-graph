@@ -239,6 +239,9 @@ def check_privacy_command() -> int:
     print("Privacy check of the installed narratives and order texts (counts only):")
     for name, count in counts.items():
         print(f"{name}: {count}")
+    if not review.is_file():
+        print(f"No name review list at {config.PRIVATE_DIR / 'name-review-<tag>.csv'}, so every name candidate counts "
+              "as not reviewed.")
     return 1 if any(counts.values()) else 0
 
 
