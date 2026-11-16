@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -19,6 +22,23 @@ CEILINGS: dict[str, float] = {  # dollars, by purpose (the plan's budget table)
     "investigation": 4.00, "judge": 0.50, "qa": 6.00,
 }
 CHARS_PER_TOKEN = 3  # a pessimistic count, so an estimate runs high
+
+_PURPOSE_AS: ContextVar[str | None] = ContextVar("purpose_as", default=None)
+
+
+@contextmanager
+def purpose_as(purpose: str) -> Iterator[None]:
+    """Count every call made inside the block, in this task and the tasks it starts, under `purpose` whatever purpose
+    the code that makes it names: the agents say `investigation`, and test 6 counts their runs under `qa`."""
+    token = _PURPOSE_AS.set(purpose)
+    try:
+        yield
+    finally:
+        _PURPOSE_AS.reset(token)
+
+
+def _counted_as(purpose: str) -> str:
+    return _PURPOSE_AS.get() or purpose
 
 
 class BudgetExceeded(RuntimeError):
@@ -76,7 +96,7 @@ def reserve(cost: float, purpose: str, run_id: str) -> str:
     """Log a worst-case cost before it can be incurred. Returns the reservation ID."""
     reservation_id = uuid.uuid4().hex
     _append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "kind": "reservation", "run_id": run_id,
-             "purpose": purpose, "reservation_id": reservation_id, "cost": cost})
+             "purpose": _counted_as(purpose), "reservation_id": reservation_id, "cost": cost})
     return reservation_id
 
 
@@ -90,7 +110,7 @@ def record(usage: Any, *, model: str, purpose: str, run_id: str, batch: bool = F
     """Append one response's four token counts and its cost to the usage log. Returns the cost in dollars."""
     cost = pricing.cost(model, usage, batch=batch)
     entry = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "run_id": run_id, "model": model,
-             "purpose": purpose, "batch": batch,
+             "purpose": _counted_as(purpose), "batch": batch,
              "input_tokens": getattr(usage, "input_tokens", None) or 0,
              "output_tokens": getattr(usage, "output_tokens", None) or 0,
              "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None) or 0,
@@ -123,6 +143,7 @@ def has_cache_control(params: dict[str, Any]) -> bool:
 
 def guard(estimate: float, purpose: str) -> None:
     """Raise BudgetExceeded when the spend plus this estimate reaches the stop or passes the purpose's ceiling."""
+    purpose = _counted_as(purpose)
     if purpose not in CEILINGS:
         raise UnknownPurpose(f"{purpose!r} has no ceiling: add it to phmsa_kg.llm.spend.CEILINGS")
     total = spent()

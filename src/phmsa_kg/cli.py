@@ -335,6 +335,39 @@ def prune_command() -> int:
     return 0
 
 
+def eval_qa_command(args: argparse.Namespace) -> int:
+    """Test 6: `--pin` writes the gold answers for the database's build and says which changed; `--draft` writes the
+    questions; otherwise run the questions with `--setup` and print where the results went (no text of an answer)."""
+    from phmsa_kg.evaluation import qa
+
+    uri, user, password = config.neo4j_settings()
+    try:
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            if args.draft:
+                from phmsa_kg.evaluation.drafting import draft_questions
+
+                if qa.QUESTIONS_FILE.exists() and any(q.review != "pending" for q in qa.load_questions()):
+                    print("Some questions are already reviewed: not overwritten.", file=sys.stderr)
+                    return 1
+                questions = draft_questions(driver)
+                qa.write_questions(questions)
+                print(f"Drafted {len(questions)} questions in {qa.QUESTIONS_FILE}, all pending review.")
+                return 0
+            questions = qa.load_questions()
+            if args.pin:
+                for line in qa.pin(driver, questions).lines():
+                    print(line)
+                return 0
+            if args.subset == "dev":
+                questions = qa.dev_subset(questions)
+            out = qa.run(args.setup, questions, driver=driver)
+            print(f"Wrote {len(questions)} results to {out}")
+            return 0
+    except (qa.WrongBuild, qa.GoldError, FileNotFoundError, neo4j.exceptions.DriverError) as failure:
+        print(f"eval qa stopped: {failure}", file=sys.stderr)
+        return 1
+
+
 def rank_command(args: argparse.Namespace) -> int:
     """Print the top units in a state and system, and with --save keep every scored unit's assessment in Neo4j."""
     try:
@@ -714,6 +747,17 @@ def main(argv: list[str] | None = None) -> int:
                                "only on purpose)")
     commands.add_parser("prune", help="delete the builds in data/build that nothing keeps (the latest, keep.txt and "
                                       "benchmark/qa/gold.json keep one)")
+    evaluate = commands.add_parser("eval", help="the project's tests of its own answers")
+    evaluation = evaluate.add_subparsers(dest="test", required=True)
+    qa_test = evaluation.add_parser("qa", help="test 6: answer the 80 questions with a setup and score them against "
+                                               "gold answers pinned to one build")
+    qa_test.add_argument("--setup", choices=["vector", "single", "multi"], default="vector")
+    qa_test.add_argument("--subset", choices=["dev", "full"], default="dev",
+                         help="dev: 16 questions, two for each CQ (default); full: all 80")
+    qa_test.add_argument("--pin", action="store_true",
+                         help="run every gold query and write benchmark/qa/gold.json for the build in Neo4j, then "
+                              "list the questions whose gold changed")
+    qa_test.add_argument("--draft", action="store_true", help="draft questions.jsonl from the gold query templates")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     ranking.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -805,6 +849,8 @@ def main(argv: list[str] | None = None) -> int:
         return backtest_command(args.report)
     if args.command == "prune":
         return prune_command()
+    if args.command == "eval":
+        return eval_qa_command(args)
     if args.command == "embed":
         return fetch_model_command()
     if args.command == "app":

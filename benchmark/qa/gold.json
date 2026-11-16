@@ -1,0 +1,724 @@
+{
+ "build": "all-20261116T052149Z",
+ "checksums": {
+  "assessments": "43183db51c5753af",
+  "communities": "a3958834c0d3f7d8",
+  "lookalikes": "ff021bb98ad9c9d0"
+ },
+ "neo4j": {
+  "build": "all-20261116T052149Z",
+  "loaded_at": "2026-11-16T05:23:50.979Z"
+ },
+ "questions": {
+  "cq1-01": {
+   "items": [
+    "195.551",
+    "195.553",
+    "195.555",
+    "195.557",
+    "195.559",
+    "195.561",
+    "195.563",
+    "195.565",
+    "195.567",
+    "195.569",
+    "195.571",
+    "195.573",
+    "195.575",
+    "195.577",
+    "195.579",
+    "195.581",
+    "195.583",
+    "195.585",
+    "195.587",
+    "195.588",
+    "195.589",
+    "195.591"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-02": {
+   "items": [
+    "195.401",
+    "195.5",
+    "195.571",
+    "195.573"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-03": {
+   "items": [
+    "195.3",
+    "195.402",
+    "195.563"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-04": {
+   "items": [
+    "195.401",
+    "195.424",
+    "195.5",
+    "195.559"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-05": {
+   "items": [
+    "195.3",
+    "195.401",
+    "195.402",
+    "195.452",
+    "195.571"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-06": {
+   "items": [
+    "195.402"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-07": {
+   "items": [
+    "195.557",
+    "195.563"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-08": {
+   "items": [
+    "195.589"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-09": {
+   "items": [
+    "195.569",
+    "195.579",
+    "195.587"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq1-10": {
+   "items": [
+    "195.565",
+    "195.571",
+    "195.573",
+    "195.579",
+    "195.587",
+    "195.588",
+    "195.591"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq2-01": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq2-02": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq2-03": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq2-04": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq2-05": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq2-06": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq2-07": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq2-08": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq2-09": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq2-10": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq3-01": {
+   "items": [
+    "192.614",
+    "195.402",
+    "192.935",
+    "195.404",
+    "195.442"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-02": {
+   "items": [
+    "195.440",
+    "195.452",
+    "195.402"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-03": {
+   "items": [
+    "192.481",
+    "192.605",
+    "192.736"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-04": {
+   "items": [
+    "195.402",
+    "195.452",
+    "195.52"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-05": {
+   "items": [
+    "195.452",
+    "195.402",
+    "195.54"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-06": {
+   "items": [
+    "191.5",
+    "192.605",
+    "192.625"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-07": {
+   "items": [
+    "195.452",
+    "195.402",
+    "195.52",
+    "195.54",
+    "195.505"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-08": {
+   "items": [
+    "195.452",
+    "195.402",
+    "195.446",
+    "191.5",
+    "195.583"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-09": {
+   "items": [
+    "195.402",
+    "195.52",
+    "195.505"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq3-10": {
+   "items": [
+    "195.442",
+    "192.614",
+    "195.402",
+    "195.52",
+    "195.404"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq4-01": {
+   "items": [],
+   "kind": "number",
+   "value": 0.46702505295265234
+  },
+  "cq4-02": {
+   "items": [],
+   "kind": "number",
+   "value": 0.07867130614960435
+  },
+  "cq4-03": {
+   "items": [],
+   "kind": "number",
+   "value": 0.45547428262123496
+  },
+  "cq4-04": {
+   "items": [],
+   "kind": "number",
+   "value": 20
+  },
+  "cq4-05": {
+   "items": [],
+   "kind": "number",
+   "value": 0.1782708242220012
+  },
+  "cq4-06": {
+   "items": [],
+   "kind": "number",
+   "value": 8.440076860966618
+  },
+  "cq4-07": {
+   "items": [
+    "NATIONAL TUBE",
+    "US STEEL",
+    "REPUBLIC STEEL",
+    "REPUBLIC",
+    "LONE STAR STEEL"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq4-08": {
+   "items": [
+    "A O SMITH",
+    "US STEEL",
+    "AO SMITH"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq4-09": {
+   "items": [],
+   "kind": "number",
+   "value": 11
+  },
+  "cq4-10": {
+   "items": [],
+   "kind": "number",
+   "value": 25
+  },
+  "cq5-01": {
+   "items": [
+    "12696",
+    "19160",
+    "19235",
+    "19270",
+    "19610",
+    "2616",
+    "2714",
+    "3",
+    "31728",
+    "32005",
+    "405",
+    "6660"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq5-02": {
+   "items": [
+    "13120",
+    "13845",
+    "18516",
+    "19570",
+    "2564",
+    "26330",
+    "31286",
+    "31531",
+    "31613",
+    "31618",
+    "31711",
+    "32099",
+    "4070",
+    "4900",
+    "5304",
+    "602"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq5-03": {
+   "items": [
+    "12696",
+    "15105",
+    "19160",
+    "19235",
+    "19270",
+    "19610",
+    "2616",
+    "2714",
+    "3",
+    "31728",
+    "405",
+    "6660"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq5-04": {
+   "items": [
+    "20160",
+    "2170",
+    "26065",
+    "26125",
+    "30781",
+    "30826",
+    "31724",
+    "32283",
+    "32619",
+    "38933",
+    "39348",
+    "39433",
+    "39534",
+    "39823",
+    "40026",
+    "40149",
+    "515"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq5-05": {
+   "items": [],
+   "kind": "number",
+   "value": 17
+  },
+  "cq5-06": {
+   "items": [],
+   "kind": "number",
+   "value": 18
+  },
+  "cq5-07": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq5-08": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq5-09": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq5-10": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq6-01": {
+   "items": [
+    "39023",
+    "32678",
+    "39462"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-02": {
+   "items": [
+    "31455",
+    "2730",
+    "3527",
+    "4908",
+    "39587"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-03": {
+   "items": [
+    "31994",
+    "26120",
+    "31816"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-04": {
+   "items": [
+    "32262",
+    "22655",
+    "30740",
+    "31543",
+    "15084"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-05": {
+   "items": [
+    "18718",
+    "300",
+    "31178"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-06": {
+   "items": [
+    "18516",
+    "13750",
+    "602",
+    "1248",
+    "13120"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq6-07": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq6-08": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "cq6-09": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq6-10": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "cq7-01": {
+   "items": [
+    "PUMP OR PUMP-RELATED EQUIPMENT",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20180264/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-02": {
+   "items": [
+    "MISCELLANEOUS",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20120107/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-03": {
+   "items": [
+    "PUMP OR PUMP-RELATED EQUIPMENT",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20190006/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-04": {
+   "items": [
+    "TEMPERATURE",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20170430/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-05": {
+   "items": [
+    "INTERNAL CORROSION",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20130141/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-06": {
+   "items": [
+    "INTERNAL CORROSION",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20100190/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-07": {
+   "items": [
+    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20250006/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-08": {
+   "items": [
+    "EXTERNAL CORROSION",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20110386/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-09": {
+   "items": [
+    "OTHER INCORRECT OPERATION",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20250085/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq7-10": {
+   "items": [
+    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT",
+    "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20110031/narrative/0"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "cq8-01": {
+   "items": [
+    "32147",
+    "32109",
+    "31178",
+    "300",
+    "22610"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-02": {
+   "items": [
+    "15774",
+    "11169",
+    "10012"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-03": {
+   "items": [
+    "10012",
+    "31554",
+    "3445",
+    "30782",
+    "39084",
+    "39138",
+    "31684",
+    "31174",
+    "32614",
+    "15674"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-04": {
+   "items": [
+    "31878",
+    "39043",
+    "32147",
+    "39841",
+    "473"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-05": {
+   "items": [
+    "473",
+    "32147",
+    "18718"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-06": {
+   "items": [
+    "31728",
+    "19160",
+    "5304",
+    "19235",
+    "18516",
+    "32341",
+    "19730",
+    "19270",
+    "41012",
+    "19570"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-07": {
+   "items": [
+    "3",
+    "31728",
+    "19570",
+    "19270",
+    "2620"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-08": {
+   "items": [
+    "31711",
+    "14210",
+    "31286"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-09": {
+   "items": [
+    "1007",
+    "30826",
+    "473",
+    "15359",
+    "31582"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "cq8-10": {
+   "items": [
+    "13120",
+    "13750",
+    "31711",
+    "39317",
+    "32363",
+    "15105",
+    "10035",
+    "405",
+    "15359",
+    "2564"
+   ],
+   "kind": "ranking",
+   "value": null
+  }
+ }
+}
