@@ -124,13 +124,14 @@ def plain(value):
     return str(value)
 
 
-def leaves(value):
-    """Every string, number and boolean in a value, depth first, in order."""
+def keyed(value, key: str = ""):
+    """Every string, number and boolean in a value with the key it is held under, depth first, in order. A list's
+    items are held under the list's key."""
     if isinstance(value, dict):
-        for inner in value.values():
-            yield from leaves(inner)
+        for inner_key, inner in value.items():
+            yield from keyed(inner, str(inner_key))
     elif isinstance(value, list):
         for inner in value:
-            yield from leaves(inner)
+            yield from keyed(inner, key)
     else:
-        yield value
+        yield key, value

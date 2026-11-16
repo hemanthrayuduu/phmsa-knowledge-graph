@@ -15,7 +15,7 @@ from phmsa_kg.agents import mcp_client
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.ids import incident_iri, operator_iri, risk_iri
 from phmsa_kg.llm.trace import Trace
-from phmsa_kg.mcp_server import guards
+from phmsa_kg.mcp_server import guards, memory
 from phmsa_kg.mcp_server.cypher import CypherRefused, checked_cypher
 from phmsa_kg.mcp_server.graph_tools import BUILD, RANK
 from phmsa_kg.mcp_server.server import build_server
@@ -50,11 +50,11 @@ def test_every_tool_result_is_in_the_ledger_before_the_model_sees_it(tmp_path):
                 assert len(ledger.items) == held + 1  # recorded, with its ID, by the time the model can read it
                 (block,) = content
                 seen.append(json.loads(block["text"]))
-            with pytest.raises(ToolError):  # an error result is no evidence, and the ledger doesn't take it
+            with pytest.raises(ToolError):  # an error result is recorded too: see the test below
                 await tools["rank_operators"].call({"state": "TX", "system": "zz"})
 
     asyncio.run(go())
-    assert seen == [item.model_dump() for item in ledger.items]
+    assert seen == [item.model_dump() for item in ledger.items[:2]] and len(ledger.items) == 3
     assert [item["evidence_id"] for item in seen] == ["E1", "E2"]
     assert seen[0]["values"]["units"][0]["operator_id"] == 7 and ledger.build_id == "b-test"
     steps = [json.loads(line) for line in trace.path.read_text().splitlines()]
@@ -63,6 +63,40 @@ def test_every_tool_result_is_in_the_ledger_before_the_model_sees_it(tmp_path):
     assert steps[0]["result_bytes"] == len(json.dumps(seen[0]).encode()) or steps[0]["result_bytes"] > 0
     assert all(len(step["args_hash"]) == 16 for step in steps)
     assert "acme" not in trace.path.read_text() and "A CO" not in trace.path.read_text()  # no text in a trace
+
+
+def test_a_server_error_is_recorded_and_the_model_sees_only_its_ledger_item(tmp_path):
+    ledger = EvidenceLedger()
+
+    async def go():
+        async with mcp_client.open_tools(in_memory()) as box:
+            (rank,) = box.runner_tools(ledger, ["rank_operators"], trace_in(tmp_path))
+            with pytest.raises(ToolError) as failed:  # still an error to the runner
+                await rank.call({"state": "TX", "system": "zz"})
+            return failed.value
+
+    error = asyncio.run(go())
+    (item,) = ledger.items
+    assert (item.evidence_id, item.tool, item.arguments["system"], item.sources) == ("E1", "rank_operators", "zz", [])
+    assert set(item.values) == {"error"} and item.values["error"]
+    assert [json.loads(block["text"]) for block in error.content] == [item.model_dump()]
+
+
+def test_the_agents_recall_leaves_out_client_saves_and_the_model_cannot_ask_for_them(tmp_path):
+    driver = ReadDriver({**ROWS, memory.RECALL: []})
+
+    async def go():
+        async with mcp_client.open_tools(build_server(driver)) as box:
+            (recall,) = box.runner_tools(EvidenceLedger(), ["recall_investigations"], trace_in(tmp_path))
+            assert "include_client_saved" not in recall.to_dict()["input_schema"]["properties"]
+            await recall.call({"operator_id": 7})
+            await recall.call({"operator_id": 7, "include_client_saved": True})  # the code's choice stands
+            (asked,) = box.runner_tools(EvidenceLedger(), ["recall_investigations"], trace_in(tmp_path),
+                                        include_client_saved=True)
+            await asked.call({"operator_id": 7})
+
+    asyncio.run(go())
+    assert [params["everyone"] for query, params in driver.asked if query == memory.RECALL] == [False, False, True]
 
 
 def test_the_model_never_gets_the_save_tool(tmp_path):
@@ -116,11 +150,22 @@ def test_tool_calls_stop_at_the_cap(tmp_path):
 
 # --- the cypher tool ---------------------------------------------------------------------------------------------
 
+def test_cypher_sources_come_only_from_iri_keys():
+    query = "MATCH (o:Operator) RETURN o.iri AS operator_iri, o, 'made up' AS note, [o.iri] AS list_iri"
+    rows = [{"operator_iri": operator_iri(1), "o": {"iri": operator_iri(2), "name": "A CO"}, "note": operator_iri(999),
+             "list_iri": [operator_iri(3)], "iris": [operator_iri(4)]}]
+
+    item = call(build_server(ReadDriver({query: rows})), "cypher", {"query": query}).structured_content
+
+    assert item["sources"] == [operator_iri(1), operator_iri(2), operator_iri(3)]  # RETURN '…/id/x' mints none
+
+
 def test_cypher_rows_become_evidence_with_iri_sources():
-    query = "MATCH (o:Operator)<-[:REPORTED_BY]-(i:Incident) RETURN o.iri AS operator, i.iri AS incident, i.date AS day"
-    rows = [{"operator": operator_iri(n), "incident": incident_iri("hl", f"2010{n:04d}"), "day": Date(2010, 7, 25)}
-            for n in range(60)]
-    rows[0] |= {"kind": config.ONT + "Incident", "note": "a made-up note", "nested": [{"also": operator_iri(1000)}]}
+    query = ("MATCH (o:Operator)<-[:REPORTED_BY]-(i:Incident) RETURN o.iri AS operator_iri, i.iri AS incident_iri, "
+             "i.date AS day")
+    rows = [{"operator_iri": operator_iri(n), "incident_iri": incident_iri("hl", f"2010{n:04d}"),
+             "day": Date(2010, 7, 25)} for n in range(60)]
+    rows[0] |= {"kind_iri": config.ONT + "Incident", "note": "a made-up note", "nested": [{"iri": operator_iri(1000)}]}
     driver = ReadDriver({BUILD: [{"id": "b-test"}], query: rows})
 
     result = call(build_server(driver), "cypher", {"query": query})

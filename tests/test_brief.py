@@ -18,10 +18,12 @@ from phmsa_kg.agents.brief import (
     check_answer,
     check_citations,
     check_claims,
+    check_saved,
+    strip_answer,
     strip_failing,
 )
 from phmsa_kg.agents.ledger import EvidenceLedger
-from phmsa_kg.ids import operator_iri
+from phmsa_kg.ids import incident_iri, operator_iri
 from phmsa_kg.llm import spend
 from phmsa_kg.llm.trace import Trace
 from phmsa_kg.mcp_server.evidence import evidence
@@ -166,6 +168,101 @@ def test_a_claim_of_a_violation_without_alleged_fails():
                                                                                             "rank 1 rule 1"]
 
 
+def labels(failures: list[str]) -> list[str]:
+    return [line.split(' "')[0] for line in failures]
+
+
+def test_a_number_is_matched_only_against_the_numbers_of_the_items_a_claim_cites():
+    ledger = EvidenceLedger("test-build")
+    dated = add(ledger, "operator_profile", {"operator_id": 3},
+                {"latest": [{"iri": incident_iri("hl", "20190003"), "date": "2019-03-04",
+                             "operator_iri": operator_iri(3)}], "note": "3 made-up words"},
+                [operator_iri(3)]).evidence_id
+    counted = add(ledger, "incident_counts", {"field": "cause"},
+                  {"counts": [{"value": "CORROSION FAILURE", "count": 12, "share": 0.35812, "miles": "1,234.5"}]},
+                  []).evidence_id
+    claims = [Claim(text="3 incidents", evidence=[dated]),  # its only 3 is in a date, an IRI and a sentence
+              Claim(text="12 incidents", evidence=[counted]),
+              Claim(text="12 incidents", evidence=[dated]),  # the 12 is in an item the claim doesn't cite
+              Claim(text="A share of 0.358", evidence=[counted]),  # at the claim's own precision
+              Claim(text="A share of 36%", evidence=[counted]),  # a percent sign reads the share as a percent
+              Claim(text="A share of 36", evidence=[counted]),  # without one, 36 is not 0.35812
+              Claim(text="1,234.5 miles", evidence=[counted]),  # a string that is a number and nothing else is one
+              Claim(text="Its latest incident was on 2019-03-04", evidence=[dated]),  # a date the item holds
+              Claim(text="Its latest incident was on 2019-03-05", evidence=[dated])]
+    assert labels(check_claims(claims, ledger)) == ["claim 1", "claim 3", "claim 6", "claim 9"]
+
+    def answer(result: AnswerResult) -> AnswerDraft:
+        return AnswerDraft(question="q", claims=[Claim(text="Its latest incident was on 2019-03-04", evidence=[dated])],
+                           result=result, caveats=[])
+
+    for wrong in (AnswerResult(kind="number", items=[], value=3), AnswerResult(kind="list", items=["3"], value=None)):
+        assert labels(check_answer(answer(wrong), ledger)) == ["result"]  # a result's number too
+
+
+def test_alleged_must_sit_beside_the_violation_word():
+    ledger = EvidenceLedger("test-build")
+    cited = add(ledger, "enforcement_history", {"operator_id": 1},
+                {"most_cited_sections": [{"number": "195.452", "citations": 3}]}, [SOURCE]).evidence_id
+    failing = ["Operator X violated 195.452 (the case is alleged elsewhere)",  # the review's example
+               "Operator X violated 195.452; the case is alleged",
+               "Operator X violated 195.452 — the case is alleged",
+               "There were no violations of 195.452",
+               "An alleged violation in one case and a violation of 195.452 in three more",
+               "Operator X breached 195.452", "A breach of 195.452", "Its non-compliance with 195.452",
+               "It was noncompliant with 195.452", "It was non-compliant with 195.452", "It contravened 195.452",
+               "A contravention of 195.452", "An infraction of 195.452", "It failed to comply with 195.452",
+               "It fails to comply with 195.452"]
+    passing = ["An alleged violation of 195.452", "It allegedly breached 195.452", "195.452 was violated, as alleged",
+               "Its alleged non-compliance with 195.452", "It allegedly failed to comply with 195.452",
+               "An alleged (and later settled) violation of 195.452", "Its cases fall in 3 violation categories"]
+    failures = check_claims([Claim(text=text, evidence=[cited]) for text in failing + passing], ledger)
+    assert labels(failures) == [f"claim {number}" for number in range(1, len(failing) + 1)]
+    assert all("alleged" in line for line in failures)
+
+
+def test_caveats_are_checked_and_a_failing_one_is_removed():
+    ledger = ledger_with_e1()  # E1: incidents 31; E2: the ranking, as of 2026-08-31
+    caveats = ["Rates are per 1,000 mile-years, as of 2026-08-31", "The operator violated 195.452",
+               "Only 99 incidents name a manufacturer", "The operator had 31 incidents"]
+    brief = BriefDraft(question="q", ranking=[unit()], caveats=caveats)
+    failures = check_citations(brief, ledger)
+    assert labels(failures) == ["caveat 2", "caveat 3"]
+    stripped = strip_failing(brief, failures, as_of="2026-08-31", build_id="test-build")
+    assert stripped.caveats == [caveats[0], caveats[3]] and stripped.removed_claims == failures
+    answer = AnswerDraft(question="q", claims=[], result=AnswerResult(kind="list", items=[], value=None),
+                         caveats=["Operator 1 breached 195.452", "31 incidents in all"])
+    lines = check_answer(answer, ledger)
+    assert labels(lines) == ["caveat 1"]
+    stripped_answer = strip_answer(answer, lines, as_of="2026-08-31", build_id="test-build")
+    assert stripped_answer.caveats == ["31 incidents in all"] and stripped_answer.removed_claims == lines
+
+
+def test_a_yes_no_or_number_result_must_be_given_and_backed():
+    ledger = EvidenceLedger("test-build")
+    e1 = add(ledger, "incident_counts", {"field": "cause"},
+             {"counts": [{"value": "CORROSION FAILURE", "incidents": 31}], "latest": "2019-03-04"}, [SOURCE]).evidence_id
+
+    def answer(result: AnswerResult, text: str) -> AnswerDraft:
+        return AnswerDraft(question="q", claims=[Claim(text=text, evidence=[e1])], result=result, caveats=[])
+
+    yes, no = AnswerResult(kind="yes_no", items=[], value=True), AnswerResult(kind="yes_no", items=[], value=False)
+    says_yes, says_no = "Corrosion is the cause of 31 incidents", "Corrosion is not the cause of 31 incidents"
+    assert check_answer(answer(yes, says_yes), ledger) == []
+    assert check_answer(answer(no, says_no), ledger) == []
+    assert check_answer(answer(AnswerResult(kind="list", items=[], value=None), says_yes), ledger) == []
+    wrong = [answer(no, says_yes), answer(yes, says_no),  # no passing claim states that answer
+             answer(AnswerResult(kind="yes_no", items=[], value=None), says_yes),  # empty
+             answer(AnswerResult(kind="number", items=[], value=None), says_yes),  # empty
+             answer(AnswerResult(kind="number", items=[], value=3), "The latest was on 2019-03-04")]  # only in a date
+    for draft_answer in wrong:
+        lines = check_answer(draft_answer, ledger)
+        assert labels(lines) == ["result"], draft_answer.result
+        stripped = strip_answer(draft_answer, lines, as_of="2026-08-31", build_id="test-build")
+        assert stripped.result.value is None and stripped.removed_claims == lines
+        assert check_saved(stripped.model_dump(), ledger) == []  # an emptied result says nothing, so it can be saved
+
+
 def test_an_answer_result_must_be_in_the_evidence_its_claims_cite():
     ledger = EvidenceLedger("test-build")
     e1 = add(ledger, "incident_counts", {"field": "cause"},
@@ -223,9 +320,9 @@ class FakeRunner:
                                   content=[SimpleNamespace(type="tool_use", name=name, input=arguments)])
             try:
                 (block,) = await self.tools[name].call(arguments)
-                self.seen.append(json.loads(block["text"]))
-            except ToolError as error:
-                self.seen.append({"error": json.dumps(error.content)})
+            except ToolError as error:  # an error result: what the model reads is still the ledger's item
+                (block,) = error.content
+            self.seen.append(json.loads(block["text"]))
         yield SimpleNamespace(usage=usage, stop_reason="end_turn",
                               content=[SimpleNamespace(type="text", text=self.notes)])
 
@@ -378,21 +475,48 @@ def test_answer_returns_a_checked_structured_result(tmp_path, monkeypatch):
 
 
 def test_tool_turns_are_guarded_with_a_real_estimate_and_the_last_is_not(tmp_path, monkeypatch):
-    seen = []
+    seen, checked = [], []
     monkeypatch.setattr(spend, "guard", lambda estimate, purpose: seen.append(estimate))
+    monkeypatch.setattr(single.calls, "refuse_forbidden", checked.append)
     client = FakeClient([], uses=[("rank_operators", RANK_TX)] * 2, notes="notes")
     trace = Trace("test-run", "investigation", traces_dir=tmp_path)
     notes = over_mcp(lambda box: single.investigate("q", "TX", "hl", box, client, EvidenceLedger(), trace))
-    assert notes == "notes" and len(seen) == 2  # two turns continue; none after the final message
+    assert notes == "notes" and len(seen) == 3  # the first turn, then two that continue; none after the final message
     assert all(estimate > spend.estimate(1000, 16000, single.MODEL) * 0.99 for estimate in seen)
+    assert checked == client.runner_calls  # the runner's parameters go through the same refusal as every call
 
 
-def test_a_finished_investigation_is_never_discarded_by_the_guard(tmp_path):
-    spend.USAGE_LOG.write_text(json.dumps({"cost": 24.99999, "purpose": "earlier"}) + "\n")
+def test_a_failed_save_keeps_the_brief(tmp_path, monkeypatch):
+    monkeypatch.setattr(spend, "USAGE_LOG", tmp_path / "llm-usage.jsonl")
+    good = ranked_unit([Reason(text="A score of 9.5", evidence=["E1"])])
+    client = FakeClient([drafted(good)], uses=[("rank_operators", RANK_TX)])
+
+    async def work(box):
+        async def reset(*args, **kwargs):
+            raise ConnectionResetError("the connection to the database was reset")
+
+        box.save = reset  # a transport error, not a refusal
+        return await single.run_brief("Which units first?", "TX", "hl", client=client, tools=box)
+
+    with pytest.warns(RuntimeWarning, match="was reset"):
+        brief = over_mcp(work)
+    assert brief.investigation is None and [reason.text for reason in brief.ranking[0].reasons] == ["A score of 9.5"]
+
+
+def test_a_finished_investigation_is_never_discarded_by_the_guard(tmp_path, monkeypatch):
+    guarded = []
+
+    def guard(estimate, purpose):  # passes the first turn, then the stop is reached
+        guarded.append(estimate)
+        if len(guarded) > 1:
+            raise spend.BudgetExceeded("the stop is reached")
+
+    monkeypatch.setattr(spend, "guard", guard)
     client = FakeClient([], notes="notes")
     trace = Trace("test-run", "investigation", traces_dir=tmp_path)
     # the only message is the final one: its cost is logged, then no guard runs, so the notes come back
     assert over_mcp(lambda box: single.investigate("q", "TX", "hl", box, client, EvidenceLedger(), trace)) == "notes"
+    assert len(guarded) == 1  # the first turn's, before anything was sent
 
 
 def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):

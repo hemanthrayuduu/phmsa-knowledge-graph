@@ -188,17 +188,21 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
         none fits."""
         return await run(lambda: graph.cypher(query))
 
-    async def recall_investigations(operator_id: int, k: int = 5) -> Evidence:
+    async def recall_investigations(operator_id: int, k: int = 5, include_client_saved: bool = False) -> Evidence:
         """The latest saved investigations about an operator, newest first, each with its question, its checked
-        brief or answer and the build it was made on: earlier_build is true when that is not the build loaded now."""
-        return await run(lambda: memory.recall_investigations(operator_id, k))
+        brief or answer, who saved it and the build it was made on: earlier_build is true when that is not the build
+        loaded now. Those an MCP client saved (saved_by client) were checked only against the ledger they came with,
+        so they are left out unless include_client_saved is true."""
+        return await run(lambda: memory.recall_investigations(operator_id, k, include_client_saved))
 
     async def save_investigation(result: dict[str, Any], ledger: list[dict[str, Any]],
                                  run: dict[str, Any]) -> dict[str, str]:
         """Save a finished, checked investigation (the one write): an Investigation node with its question, result,
         evidence ledger and PROV-O properties, linked ABOUT its operators and CITES the records its claims cite.
-        run gives run_id, setup (single or multi), model and prompt_versions. Returns the investigation's IRI."""
-        return await in_thread(lambda: memory.save_investigation(result, ledger, run))
+        run gives run_id, setup (single or multi), model and prompt_versions. The citation check runs again on the
+        result against the ledger: when any claim fails, nothing is saved. A run_id saved already is refused, never
+        overwritten. Every save through this tool is marked saved_by client. Returns the investigation's IRI."""
+        return await in_thread(lambda: memory.save_investigation(result, ledger, run, saved_by="client"))
 
     tools = [strict(Tool.from_function(function)) for function in (
         rank_operators, explain_score, incident_rates, incident_counts, operator_communities, similar_operators,

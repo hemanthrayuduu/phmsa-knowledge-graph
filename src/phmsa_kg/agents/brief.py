@@ -1,27 +1,39 @@
 """The inspection brief and the answer to a general question, and the check that every claim in them is backed by the
 evidence ledger.
 
-A model writes a `BriefDraft`; `check_citations` tests each unit's header against the ranking in the ledger and each
-reason and rule against the evidence it cites, and `strip_failing` moves what fails into `removed_claims` (a unit whose
-header fails goes whole), so nobody reads a claim the ledger doesn't support. Caveats are not checked.
+A model writes a `BriefDraft`; `check_citations` tests each unit's header against the ranking in the ledger, each
+reason and rule against the evidence it cites, and each caveat against the whole ledger (a caveat cites nothing), and
+`strip_failing` moves what fails into `removed_claims` (a unit whose header fails goes whole), so nobody reads a claim
+the ledger doesn't support.
 
 An `AnswerDraft` has claims and a structured result (what test 6 scores). `check_answer` runs the same claim checks
-(`check_claims`), then tests the result against the evidence the passing claims cite; `strip_answer` removes what
-fails. A claim that says a rule was violated without saying "alleged" fails: a citation in an enforcement case is an
-allegation, and only a final order's outcome, in the cited evidence, can say more.
+(`check_claims`), then tests the result against the evidence the passing claims cite, then the caveats; `strip_answer`
+removes what fails. `check_saved` runs them again on a result about to be saved, against the ledger saved with it.
+
+The rules:
+- A figure in a claim is matched only against numbers: the int and float values of the items the claim cites, and
+  their strings that are a number and nothing else (`1,234.5`), never digits inside a date, an IRI or a sentence. It
+  matches when the value, rounded to as many decimal places as the claim writes, is the claim's number; with a percent
+  sign, the value times 100 may match too (`36%` is 0.36 or 36, `36` is not 0.36). An ISO date in a claim must be one
+  of the cited string values (or begin one, before a `T`). The rate unit's 1,000 and the rule sections the cited items
+  name are not figures.
+- A claim that says a rule was violated fails unless "alleged" or "allegedly" is within 5 words of each violation
+  word, in the same clause: a citation in an enforcement case is an allegation. Only a final order's outcome, in the
+  cited evidence, can say more.
 """
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import re
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phmsa_kg.agents.ledger import EvidenceItem, EvidenceLedger
 
@@ -89,7 +101,9 @@ class Answer(AnswerDraft):
     investigation: str | None = None  # the IRI it was saved under, once saved
 
 
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+FIGURE = re.compile(r"(?P<number>\d[\d,]*(?:\.\d+)?)(?P<percent>\s?%)?")  # a figure in a claim, and its percent sign
+WHOLE_NUMBER = re.compile(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")  # a string value that is a number and nothing else
+DATE = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])")  # a date in a claim is matched as a date, not as figures
 SECTION_NUMBER = re.compile(r"\d+\.\d+")
 # 195.452, 195.452(b)(1) and 49 CFR 195.452 look like rule references. One that the cited evidence names is a reference,
 # not a figure; one that it doesn't stays a figure (193.7 miles), which must match a cited value like any other.
@@ -98,13 +112,24 @@ SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])(?P<number>1
 RATE_UNIT = re.compile(r"\bper\s+1,?000\b", re.IGNORECASE)
 CLAIM_KEY = re.compile(r"rank -?\d+ (?:reason|rule) \d+")  # how a reason's or a rule's failure line begins
 ANSWER_KEY = re.compile(r"claim \d+")  # how an answer's claim's failure line begins
+CAVEAT_KEY = re.compile(r"caveat \d+")  # how a caveat's failure line begins
 RESULT_LINE = "result "  # how the failure line of an answer's result begins
-VIOLATED = re.compile(r"\bviolat", re.IGNORECASE)  # violated, violation, violates ...
-ALLEGED = re.compile(r"\balleged", re.IGNORECASE)  # alleged, allegedly
-CATEGORY = re.compile(r"\bviolation\s+categor(?:y|ies)\b", re.IGNORECASE)  # PHMSA's name for a kind of violation
+# The words that say a rule was broken. "violation category" is PHMSA's name for a kind of violation, not one.
+VIOLATION = re.compile(r"\b(?:violat\w*\b(?!\s+categor)|breach\w*|contraven\w*|infractions?|non-?\s?complian(?:ce|t)"
+                       r"|fail(?:s|ed|ing)?\s+to\s+comply|failure\s+to\s+comply)\b", re.IGNORECASE)
+ALLEGED = re.compile(r"\balleged(?:ly)?\b", re.IGNORECASE)
+ALLEGED_WITHIN = 5  # words before or after a violation word
+WORD = re.compile(r"[^\W_](?:[\w.'\u2019-]*[^\W_])?")  # 195.452, non-compliance and isn't are one word each
+ASIDE = re.compile(r"[(\[]([^()\[\]]*)[)\]]")  # a parenthesis or a bracket: a clause of its own
+# Where a clause ends: a sentence's end, a semicolon, a dash, or a parenthesis or bracket left unclosed.
+CLAUSE_END = re.compile(r"(?<=[.!?])\s+|[;()\[\]\u2013\u2014]|\s--?\s")
 FINAL_ORDER = re.compile(r"\bfinal\s+order", re.IGNORECASE)
-NOT_ALLEGED = ('says a rule was violated without saying "alleged": a citation in an enforcement case is an '
-               "allegation, and only a final order's outcome in the cited evidence can say more")
+NOT_ALLEGED = ('says a rule was violated without "alleged" within 5 words of the violation, in the same clause: a '
+               "citation in an enforcement case is an allegation, and only a final order's outcome in the cited "
+               "evidence can say more")
+YES = re.compile(r"\byes\b", re.IGNORECASE)
+AFFIRMS = re.compile(r"\b(?:is|are|was|were|has|have|had|does|do|did)\b", re.IGNORECASE)
+NEGATES = re.compile(r"\b(?:no|not|never|cannot)\b|n['\u2019]t\b", re.IGNORECASE)
 
 
 def _leaves(value: Any) -> Iterator[int | float | str]:
@@ -118,41 +143,63 @@ def _leaves(value: Any) -> Iterator[int | float | str]:
         yield value
 
 
-def claim_numbers(text: str, items: list[EvidenceItem]) -> list[str]:
-    """The figures in a claim, commas removed, without the rate unit's 1,000 and the rule references `items` name."""
+class Figure(NamedTuple):
+    number: str  # as the claim writes it, commas removed
+    percent: bool  # written with a percent sign
+
+    def __str__(self) -> str:
+        return self.number + ("%" if self.percent else "")
+
+
+def _strings(items: list[EvidenceItem]) -> list[str]:
+    return [leaf for item in items for leaf in _leaves(item.values) if isinstance(leaf, str)]
+
+
+def claim_figures(text: str, items: list[EvidenceItem]) -> tuple[list[Figure], list[str]]:
+    """The figures in a claim, and the ISO dates it writes that none of `items` holds as a value. Not figures: the
+    dates, the rate unit's 1,000 and the rule references `items` name."""
+    held = _strings(items)
+    missing = [day for day in DATE.findall(text)
+               if not any(value == day or value.startswith(f"{day}T") for value in held)]
 
     def reference(found: re.Match[str]) -> str:
         return " " if _section_found(found.group("number"), items) else found.group("number")
 
-    text = SECTION_REFERENCE.sub(reference, RATE_UNIT.sub(" ", text))
-    return [found.replace(",", "") for found in NUMBER.findall(text)]
+    text = SECTION_REFERENCE.sub(reference, RATE_UNIT.sub(" ", DATE.sub(" ", text)))
+    return [Figure(found["number"].replace(",", ""), bool(found["percent"])) for found in FIGURE.finditer(text)], missing
 
 
 def evidence_numbers(items: list[EvidenceItem]) -> list[Decimal]:
+    """The numbers of `items`: their int and float values, and the strings that are a number and nothing else. No
+    digits from inside a date, an IRI, an ID or a sentence."""
     numbers: list[Decimal] = []
     for item in items:
         for leaf in _leaves(item.values):
             if isinstance(leaf, str):
-                numbers += [Decimal(found.replace(",", "")) for found in NUMBER.findall(leaf)]
+                if WHOLE_NUMBER.fullmatch(leaf.strip()):
+                    numbers.append(Decimal(leaf.strip().replace(",", "")))
             elif math.isfinite(leaf):  # NaN and infinity are not figures
                 numbers.append(Decimal(str(leaf)))
     return numbers
 
 
-def _matches(claimed: str, value: Decimal) -> bool:
-    """True when the evidence value, rounded to as many decimal places as the claim states, is the claimed number.
+def _matches(claimed: str, value: Decimal, percent: bool = False) -> bool:
+    """True when the evidence value, rounded to as many decimal places as the claim states, is the claimed number. A
+    claim with a percent sign may also match the value times 100: 36% is 0.36, and 36% is 36.
 
     A value too large to carry that many places (more than Decimal's 28 digits) is no match, not an error."""
     places = len(claimed.split(".")[1]) if "." in claimed else 0
-    try:
-        return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == Decimal(claimed)
-    except InvalidOperation:
-        return False
+    for candidate in (value, value * 100) if percent else (value,):
+        try:
+            if candidate.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == Decimal(claimed):
+                return True
+        except InvalidOperation:
+            continue
+    return False
 
 
 def _section_found(section: str, items: list[EvidenceItem]) -> bool:
-    strings = [source for item in items for source in item.sources]
-    strings += [leaf for item in items for leaf in _leaves(item.values) if isinstance(leaf, str)]
+    strings = [source for item in items for source in item.sources] + _strings(items)
     if section.startswith(("http://", "https://")):
         return section in strings
     found = SECTION_NUMBER.search(section)  # 195.452(b) is cited as part of section 195.452
@@ -177,12 +224,57 @@ def _outcome_held(items: list[EvidenceItem]) -> bool:
     return any(True for item in items for _ in outcomes(item.values))
 
 
+def _clauses(text: str) -> list[str]:
+    """A claim's clauses: its sentences, split again at semicolons and dashes, with each parenthesis or bracket a clause
+    of its own (the text around one stays one clause)."""
+    asides: list[str] = []
+
+    def aside(found: re.Match[str]) -> str:
+        asides.append(found.group(1))
+        return " "
+
+    count = 1
+    while count:  # the innermost first, so nested ones come out too
+        text, count = ASIDE.subn(aside, text)
+    return [clause for piece in (text, *asides) for clause in CLAUSE_END.split(piece)]
+
+
+def _unalleged(clause: str) -> bool:
+    """True when a violation word in the clause has no "alleged" or "allegedly" within ALLEGED_WITHIN words of it."""
+    starts = [found.start() for found in WORD.finditer(clause)]
+
+    def word(position: int) -> int:
+        return bisect.bisect_right(starts, position) - 1
+
+    alleged = [word(found.start()) for found in ALLEGED.finditer(clause)]
+    for found in VIOLATION.finditer(clause):
+        first, last = word(found.start()), word(found.end() - 1)
+        if not any(first - ALLEGED_WITHIN <= at <= last + ALLEGED_WITHIN for at in alleged):
+            return True
+    return False
+
+
 def _says_violated(text: str, items: list[EvidenceItem]) -> bool:
-    """True when a claim says a rule was violated without calling it alleged, and isn't a final order's outcome that
-    the cited evidence holds."""
-    if not VIOLATED.search(CATEGORY.sub(" ", text)) or ALLEGED.search(text):
+    """True when a claim says a rule was violated without calling it alleged beside the violation, and isn't a final
+    order's outcome that the cited evidence holds."""
+    if not any(_unalleged(clause) for clause in _clauses(text)):
         return False
+    # TODO(Task 12): any non-empty `outcome` in the cited evidence excuses the claim. The outcome the claim states (the
+    # violation found, withdrawn or reduced) must match the cited outcome.
     return not (FINAL_ORDER.search(text) and _outcome_held(items))
+
+
+def _text_problems(text: str, items: list[EvidenceItem], cited: str, orders: list[EvidenceItem]) -> list[str]:
+    """What is wrong with a text against `items` (named `cited` in the lines): a violation not called alleged (unless
+    `orders` holds a final order's outcome), a date none of them holds, a figure none of their numbers matches."""
+    problems = [NOT_ALLEGED] if _says_violated(text, orders) else []
+    figures, missing = claim_figures(text, items)
+    problems += [f"the date {day} is in none of the values of {cited}" for day in missing]
+    values = evidence_numbers(items)
+    for figure in figures:
+        if not any(_matches(figure.number, value, figure.percent) for value in values):
+            problems.append(f"the number {figure} is in none of the values of {cited}")
+    return problems
 
 
 def _problems(text: str, evidence: list[str], section: str | None, ledger: EvidenceLedger) -> list[str]:
@@ -194,11 +286,7 @@ def _problems(text: str, evidence: list[str], section: str | None, ledger: Evide
         return [f"{', '.join(unknown)} is not in the ledger"]
     held = [item for item in items if item is not None]
     cited = ", ".join(evidence)
-    problems = [NOT_ALLEGED] if _says_violated(text, held) else []
-    values = evidence_numbers(held)
-    for claimed in claim_numbers(text, held):
-        if not any(_matches(claimed, value) for value in values):
-            problems.append(f"the number {claimed} is in none of the values of {cited}")
+    problems = _text_problems(text, held, cited, held)
     if section is not None and not _section_found(section, held):
         problems.append(f"the section {section} is in neither the sources nor the values of {cited}")
     return problems
@@ -258,10 +346,29 @@ def check_claims(claims: Sequence[Claim | Reason | RuleToCheck], ledger: Evidenc
     return failures
 
 
+def check_caveats(caveats: Sequence[str], ledger: EvidenceLedger) -> list[str]:
+    """One line for each caveat, like `caveat 2 "its text": what is wrong`, that calls a violation anything but alleged
+    or writes a figure or a date the ledger doesn't hold. A caveat cites no evidence, so its figures are matched against
+    every item of the ledger, and no final order's outcome excuses its violation."""
+    failures = []
+    for number, caveat in enumerate(caveats, 1):
+        problems = _text_problems(caveat, ledger.items, "the ledger", [])
+        if problems:
+            failures.append(f'caveat {number} "{caveat}": {"; ".join(problems)}')
+    return failures
+
+
+def _kept_caveats(caveats: list[str], failures: list[str]) -> tuple[list[str], list[str]]:
+    """The caveats that `failures` doesn't name, and the failure lines of those it does."""
+    failed = {key.group(0): line for line in failures if (key := CAVEAT_KEY.match(line))}
+    kept = [caveat for number, caveat in enumerate(caveats, 1) if f"caveat {number}" not in failed]
+    return kept, [failed[f"caveat {number}"] for number in range(1, len(caveats) + 1) if f"caveat {number}" in failed]
+
+
 def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
-    """One line for each unit header, reason or rule the ledger doesn't back, naming its rank and its place in the
-    unit. A unit's header must match a unit row of a rank_operators result in the ledger, and no two units may share a
-    rank. The caveats aren't checked."""
+    """One line for each unit header, reason, rule or caveat the ledger doesn't back, naming its rank and its place in
+    the unit, or the caveat's number. A unit's header must match a unit row of a rank_operators result in the ledger,
+    and no two units may share a rank."""
     failures = []
     rows = _ranked_units(ledger)
     ranks = Counter(unit.rank for unit in brief.ranking)
@@ -271,7 +378,7 @@ def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
             failures.append(f'{_unit_label(unit)}: {"; ".join(problems)}')
         failures += check_claims(unit.reasons, ledger, f"rank {unit.rank} reason")
         failures += check_claims(unit.rules_to_check, ledger, f"rank {unit.rank} rule")
-    return failures
+    return failures + check_caveats(brief.caveats, ledger)
 
 
 def _plain_text(text: str) -> str:
@@ -279,16 +386,53 @@ def _plain_text(text: str) -> str:
 
 
 def _item_found(item: str, cited: list[EvidenceItem]) -> bool:
-    """True when the cited evidence names a result's item: as a number among its values, as a rule section, or as one
-    of its texts or sources, ignoring case and spacing."""
+    """True when the cited evidence names a result's item: a figure as one of its numbers (by the claims' rule), a rule
+    section, or one of its texts or sources, ignoring case and spacing."""
     wanted = item.strip()
-    if NUMBER.fullmatch(wanted.replace(",", "")):
-        return any(_matches(wanted.replace(",", ""), value) for value in evidence_numbers(cited))
-    if SECTION_REFERENCE.fullmatch(wanted) and _section_found(wanted, cited):
+    figure = FIGURE.fullmatch(wanted)
+    if figure and any(_matches(figure["number"].replace(",", ""), value, bool(figure["percent"]))
+                      for value in evidence_numbers(cited)):
         return True
-    texts = [leaf for item_ in cited for leaf in _leaves(item_.values) if isinstance(leaf, str)]
-    texts += [source for item_ in cited for source in item_.sources]
+    if SECTION_REFERENCE.fullmatch(wanted) and _section_found(wanted, cited):  # 195.452, named in a source
+        return True
+    texts = _strings(cited) + [source for item_ in cited for source in item_.sources]
     return any(_plain_text(text) == _plain_text(wanted) for text in texts)
+
+
+def _states(text: str, value: bool) -> bool:
+    """True when a claim reads as that answer: yes when it says "yes", or "is" (or are, was, has, did ...) without a
+    negation; no when it says "no", "not", "never" or "n't"."""
+    if value:
+        return bool(YES.search(text)) or bool(AFFIRMS.search(text) and not NEGATES.search(text))
+    return bool(NEGATES.search(text))
+
+
+def _result_problems(result: AnswerResult, passing: list[Claim], cited: list[EvidenceItem],
+                     empty_result_fails: bool) -> list[str]:
+    if not result.items and result.value is None:  # an empty result says nothing that needs backing
+        if empty_result_fails and result.kind in ("yes_no", "number"):
+            return [f"a {result.kind} result can't be empty"]
+        return []
+    if not cited:
+        return ["no claim that passes the check backs it"]
+    problems = [f"the item {item} is in none of the evidence its claims cite" for item in result.items
+                if not _item_found(item, cited)]
+    value = result.value
+    if result.kind == "yes_no":
+        if not isinstance(value, bool):
+            problems.append("a yes_no result's value must be true or false")
+        elif not any(_states(claim.text, value) for claim in passing):
+            answer = "yes" if value else "no"
+            problems.append(f"no claim that passes the check says {answer} (as {answer!r}, or \"is\" or \"is not\")")
+    elif isinstance(value, bool):
+        problems.append(f"a {result.kind} result's value can't be true or false")
+    elif value is not None:
+        claimed = format(Decimal(repr(float(value))).normalize(), "f")
+        if not any(_matches(claimed, number) for number in evidence_numbers(cited)):
+            problems.append(f"the number {claimed} is in none of the values its claims cite")
+    elif result.kind == "number":
+        problems.append("a number result needs its value")
+    return problems
 
 
 def _result_label(result: AnswerResult) -> str:
@@ -296,35 +440,37 @@ def _result_label(result: AnswerResult) -> str:
     return f'{RESULT_LINE}"{result.kind}: {shown}"'
 
 
-def check_answer(answer: AnswerDraft, ledger: EvidenceLedger) -> list[str]:
+def check_answer(answer: AnswerDraft, ledger: EvidenceLedger, *, empty_result_fails: bool = True) -> list[str]:
     """`check_claims` on the answer's claims, then a line for the result when the evidence of the claims that pass
-    doesn't back it: each item must be named there, and a number must be among its values. A yes or no needs a
-    passing claim."""
+    doesn't back it, then the caveats' lines. Each item of the result must be named in that evidence, and a number must
+    be one of its numbers. A yes_no result needs a passing claim that reads as that answer. An empty yes_no or number
+    result fails, unless `empty_result_fails` is False (a result the check has emptied says nothing)."""
     failures = check_claims(answer.claims, ledger)
     failed = {key.group(0) for line in failures if (key := ANSWER_KEY.match(line))}
     passing = [claim for number, claim in enumerate(answer.claims, 1) if f"claim {number}" not in failed]
     cited = [item for claim in passing for evidence_id in dict.fromkeys(claim.evidence)
              if (item := ledger.get(evidence_id)) is not None]
-    result, problems = answer.result, []
-    if not result.items and result.value is None:
-        return failures  # an empty result says nothing that needs backing
-    if not cited:
-        problems.append("no claim that passes the check backs it")
-    else:
-        problems += [f"the item {item} is in none of the evidence its claims cite" for item in result.items
-                     if not _item_found(item, cited)]
-        if isinstance(result.value, (int, float)) and not isinstance(result.value, bool):
-            claimed = format(Decimal(repr(float(result.value))).normalize(), "f")
-            if not any(_matches(claimed, value) for value in evidence_numbers(cited)):
-                problems.append(f"the number {claimed} is in none of the values its claims cite")
+    problems = _result_problems(answer.result, passing, cited, empty_result_fails)
     if problems:
-        failures.append(f"{_result_label(result)}: {'; '.join(problems)}")
-    return failures
+        failures.append(f"{_result_label(answer.result)}: {'; '.join(problems)}")
+    return failures + check_caveats(answer.caveats, ledger)
+
+
+def check_saved(result: dict[str, Any], ledger: EvidenceLedger) -> list[str]:
+    """The check again, on a result about to be saved, against the ledger saved with it: a brief (it has a ranking)
+    through `check_citations`, an answer through `check_answer`, where a result the check emptied passes. A result that
+    is neither a brief nor an answer fails whole."""
+    try:
+        if "ranking" in result:
+            return check_citations(Brief.model_validate(result), ledger)
+        return check_answer(Answer.model_validate(result), ledger, empty_result_fails=False)
+    except ValidationError as invalid:
+        return [f"the result is neither a brief nor an answer ({invalid.error_count()} fields don't fit)"]
 
 
 def strip_answer(draft: AnswerDraft, failures: list[str], **meta: str) -> Answer:
-    """The draft without the claims named in `failures`, and with an empty result when its line is there. What is
-    removed moves to `removed_claims`."""
+    """The draft without the claims and caveats named in `failures`, and with an empty result when its line is there.
+    What is removed moves to `removed_claims`."""
     failed = {key.group(0): line for line in failures if (key := ANSWER_KEY.match(line))}
     claims = [claim for number, claim in enumerate(draft.claims, 1) if f"claim {number}" not in failed]
     removed = [failed[f"claim {number}"] for number in range(1, len(draft.claims) + 1) if f"claim {number}" in failed]
@@ -333,13 +479,15 @@ def strip_answer(draft: AnswerDraft, failures: list[str], **meta: str) -> Answer
     if result_line is not None:
         removed.append(result_line)
         result = AnswerResult(kind=result.kind, items=[], value=None)
-    return Answer(question=draft.question, claims=claims, result=result, caveats=draft.caveats,
-                  removed_claims=removed, **meta)
+    caveats, failed_caveats = _kept_caveats(draft.caveats, failures)
+    return Answer(question=draft.question, claims=claims, result=result, caveats=caveats,
+                  removed_claims=removed + failed_caveats, **meta)
 
 
 def strip_failing(draft: BriefDraft, failures: list[str], **meta: str) -> Brief:
-    """The draft without the reasons and rules named in `failures`, and without any unit whose header they name. What
-    is removed moves to `removed_claims`: one line for a whole unit, and one for each reason or rule."""
+    """The draft without the reasons, rules and caveats named in `failures`, and without any unit whose header they
+    name. What is removed moves to `removed_claims`: one line for a whole unit, and one for each reason, rule or
+    caveat."""
     failed = {key.group(0): line for line in failures if (key := CLAIM_KEY.match(line))}
     removed: list[str] = []
     ranking = []
@@ -362,7 +510,9 @@ def strip_failing(draft: BriefDraft, failures: list[str], **meta: str) -> Brief:
             else:
                 removed.append(line)
         ranking.append(unit.model_copy(update={"reasons": reasons, "rules_to_check": rules}))
-    return Brief(question=draft.question, ranking=ranking, caveats=draft.caveats, removed_claims=removed, **meta)
+    caveats, failed_caveats = _kept_caveats(draft.caveats, failures)
+    return Brief(question=draft.question, ranking=ranking, caveats=caveats, removed_claims=removed + failed_caveats,
+                 **meta)
 
 
 def render_markdown(brief: Brief, ledger: EvidenceLedger | None = None) -> str:

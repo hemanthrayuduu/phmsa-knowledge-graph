@@ -8,6 +8,7 @@ from datetime import date
 
 from phmsa_kg.config import ID
 
+BUILD_ID = re.compile(r"(?:all|slice)-\d{8}T\d{6}Zx*")  # a build's ID, as `phmsa-kg build` writes it
 _SECTION_CITATION = re.compile(r"^(\d{2,3}\.\d+[a-z]?)((?:\([0-9a-zA-Z]+\))*)$")
 
 

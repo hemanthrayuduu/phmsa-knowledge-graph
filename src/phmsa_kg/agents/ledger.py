@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -38,6 +38,20 @@ class EvidenceLedger:
             self.build_id = item.build_id
         self.items.append(item)
         return item
+
+    @classmethod
+    def of(cls, items: Sequence[Mapping[str, Any]]) -> EvidenceLedger:
+        """A ledger of items that already carry their evidence IDs, as a saved ledger's do. Raises ValueError (a
+        pydantic ValidationError is one) for an item that isn't an evidence item, or an ID held twice."""
+        ledger = cls()
+        for fields in items:
+            item = EvidenceItem.model_validate(fields)
+            if ledger.get(item.evidence_id) is not None:
+                raise ValueError(f"{item.evidence_id} is in the ledger twice")
+            if ledger.build_id == UNKNOWN:
+                ledger.build_id = item.build_id
+            ledger.items.append(item)
+        return ledger
 
     def get(self, evidence_id: str) -> EvidenceItem | None:
         return next((item for item in self.items if item.evidence_id == evidence_id), None)

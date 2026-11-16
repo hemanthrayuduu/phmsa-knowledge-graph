@@ -76,6 +76,14 @@ def _check_stop(stop_reason: str | None, what: str, trace: Trace) -> None:
 TOOL_RESULT_TOKENS = 8000  # allowed for the results of the tools run between two turns
 
 
+def first_turn_estimate(params: dict[str, Any]) -> float:
+    """The worst case of a tool loop's first turn: its system prompt, its tools' definitions and its question, written
+    to the cache, then a full `max_tokens` reply."""
+    prompt = {"system": params["system"], "messages": params["messages"],
+              "tools": [tool.to_dict() for tool in params["tools"]]}
+    return spend.estimate(spend.prompt_estimate(prompt), params["max_tokens"], params["model"], cache=True)
+
+
 def next_turn_estimate(message: Any) -> float:
     """The worst case of the turn after `message`: its whole prompt so far, its reply and the tool results, written to
     the cache, then a full `max_tokens` reply."""
@@ -86,13 +94,17 @@ def next_turn_estimate(message: Any) -> float:
 
 async def _tool_loop(client: Any, version: str, tools: list[Any], content: str, trace: Trace,
                      max_iterations: int) -> str:
-    """Run one tool loop to its end and return the model's last text. Each turn is recorded and traced, and a turn
-    that asks for another is guarded, so the next is not requested once the stop or the ceiling would be reached.
-    The last message is never guarded, so a finished investigation is kept."""
-    runner = client.beta.messages.tool_runner(
-        model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": TOOL_EFFORT}, cache_control=CACHE,
-        system=[{"type": "text", "text": prompt(version)}], tools=tools,
-        messages=[{"role": "user", "content": content}], max_iterations=max_iterations)
+    """Run one tool loop to its end and return the model's last text. The runner's parameters pass the same refusal as
+    every call, and the first turn is guarded with its worst case. Each turn is recorded and traced, and a turn that
+    asks for another is guarded, so the next is not requested once the stop or the ceiling would be reached. The last
+    message is never guarded, so a finished investigation is kept."""
+    params: dict[str, Any] = {
+        "model": MODEL, "max_tokens": MAX_TOKENS, "output_config": {"effort": TOOL_EFFORT}, "cache_control": CACHE,
+        "system": [{"type": "text", "text": prompt(version)}], "tools": tools,
+        "messages": [{"role": "user", "content": content}], "max_iterations": max_iterations}
+    calls.refuse_forbidden(params)
+    spend.guard(first_turn_estimate(params), PURPOSE)
+    runner = client.beta.messages.tool_runner(**params)
     last = None
     started = time.monotonic()
     async for message in runner:  # one message for each turn of the loop
@@ -182,12 +194,14 @@ def ranking_date(ledger: EvidenceLedger) -> str:
 
 async def _save(tools: ToolBox, result: Brief | Answer, ledger: EvidenceLedger, trace: Trace,
                 versions: list[str]) -> str | None:
-    """Save the checked result, the one write. A failed save keeps the result: it warns, and returns None."""
+    """Save the checked result, the one write. A failed save (a refusal, the database or its connection failing)
+    keeps the result: it warns, and returns None."""
     run = {"run_id": trace.run_id, "setup": SETUP, "model": MODEL, "prompt_versions": versions}
     try:
         return await tools.save(result.model_dump(exclude={"investigation"}), ledger, run)
-    except RuntimeError as failure:
-        warnings.warn(str(failure), RuntimeWarning, stacklevel=2)
+    except Exception as failure:  # noqa: BLE001  whatever stopped the save, the checked result is kept
+        warnings.warn(f"The investigation wasn't saved: {type(failure).__name__}: {failure}", RuntimeWarning,
+                      stacklevel=2)
         return None
 
 
