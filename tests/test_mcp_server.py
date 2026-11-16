@@ -318,6 +318,14 @@ def test_find_operator_matches_the_name_then_an_alias_then_words_ignoring_case_a
         "found": False, "candidates": [], "ambiguous": False}
 
 
+def test_find_operator_reads_an_ampersand_as_the_word_and():
+    rows = operator_rows((1, "A&B PIPELINE", []), (2, "C AND D GAS", []))
+    found = GraphTools(ReadDriver(rows)).find_operator("A and B Pipeline").values
+    assert [(c["operator_id"], c["matched"]) for c in found["candidates"]] == [(1, "name")]
+    found = GraphTools(ReadDriver(rows)).find_operator("C&D Gas").values
+    assert [(c["operator_id"], c["matched"]) for c in found["candidates"]] == [(2, "name")]
+
+
 def test_find_operator_returns_ten_candidates_at_most():
     driver = ReadDriver(operator_rows(*[(n, f"ACME {n}", []) for n in range(1, 30)]))
 
@@ -465,8 +473,20 @@ def test_find_operator_ignores_punctuation_in_the_stored_name(neo4j_driver):
     assert [c["operator_id"] for c in tools.find_operator("ABC Pipeline").values["candidates"]] == [1]
     assert [c["operator_id"] for c in tools.find_operator("MidAmerica").values["candidates"]] == [2]
     assert [c["operator_id"] for c in tools.find_operator("OBrien").values["candidates"]] == [3, 5]
-    assert [c["operator_id"] for c in tools.find_operator("Smith and Sons").values["candidates"]] == []
+    assert [c["operator_id"] for c in tools.find_operator("Smith and Sons").values["candidates"]] == [4]
     assert [c["operator_id"] for c in tools.find_operator("smith sons").values["candidates"]] == [4]
+
+
+@pytest.mark.neo4j
+def test_find_operator_treats_an_ampersand_and_the_word_and_alike(neo4j_driver):
+    _operators(neo4j_driver, (1, "A&B PIPELINE", []), (2, "C AND D GAS", []), (3, "E & F OIL", ["G&H"]),
+               (4, "BANDERA PIPELINE", []))
+    tools = GraphTools(neo4j_driver)
+
+    assert [c["operator_id"] for c in tools.find_operator("A and B Pipeline").values["candidates"]] == [1]
+    assert [c["operator_id"] for c in tools.find_operator("C&D Gas").values["candidates"]] == [2]
+    assert [c["operator_id"] for c in tools.find_operator("E and F Oil").values["candidates"]] == [3]
+    assert [c["operator_id"] for c in tools.find_operator("G and H").values["candidates"]] == [3]
 
 
 @pytest.mark.neo4j

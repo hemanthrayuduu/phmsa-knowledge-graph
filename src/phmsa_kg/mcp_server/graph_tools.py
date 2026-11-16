@@ -237,11 +237,11 @@ RETURN i.material AS value, count(i) AS incidents ORDER BY incidents DESC, value
 """
 
 def _plain(text: str) -> str:
-    """Cypher for `text` lower-cased with . - ' , and & removed: the same as `words_of` does."""
+    """Cypher for `text` lower-cased with . - ' , removed and & read as ` and `: the same as `words_of` does."""
     expression = f"toLower({text})"
-    for mark in (".", "-", "'", ",", "&"):
+    for mark in (".", "-", "'", ","):
         expression = f"replace({expression}, \"{mark}\", '')"
-    return expression
+    return f"replace({expression}, '&', ' and ')"
 
 
 FIND_OPERATOR = f"""
@@ -266,9 +266,10 @@ def whole_percent(share: float) -> int:
 
 
 def words_of(text: str) -> list[str]:
-    """The lower-case words of a name, ignoring punctuation: "Acme Pipeline, Inc." gives acme, pipeline, inc. A . - ' , or
-    & is dropped without a break ("A.B.C." is abc, "Mid-America" is midamerica); any other mark splits."""
-    return re.findall(r"[a-z0-9]+", re.sub(r"[.'\-,&]", "", text.lower()))
+    """The lower-case words of a name, ignoring punctuation: "Acme Pipeline, Inc." gives acme, pipeline, inc. A . - ' or ,
+    is dropped without a break ("A.B.C." is abc, "Mid-America" is midamerica); "&" is the word "and" ("A&B" is
+    a, and, b, the same as "A and B"); any other mark splits."""
+    return re.findall(r"[a-z0-9]+", re.sub(r"[.'\-,]", "", text.lower()).replace("&", " and "))
 
 
 def mileage_year(as_of: date) -> int:
