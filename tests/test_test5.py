@@ -36,6 +36,15 @@ def test_f1_per_outcome():
     assert scores["macro"].f1 == pytest.approx((0.4 + 2 / 3 + 0) / 3)
 
 
+def test_the_macro_averages_only_outcomes_with_support():
+    scores = test5.f1_per_outcome({"a": "upheld", "b": "upheld"}, {"a": "upheld", "b": "withdrawn"})
+    assert scores["withdrawn"].support == 0 and scores["not decided"].support == 0
+    assert scores["macro"].f1 == pytest.approx(scores["upheld"].f1)
+    assert scores["macro"].recall == pytest.approx(0.5) and scores["macro"].precision == pytest.approx(1.0)
+    assert "macro average over the outcomes with a labeled violation" in test5.render(
+        test5.run({"a": "upheld"}, {"a": "upheld"}, cases=cases(), dropped=0, quote_checked=0))
+
+
 def test_the_sheet_has_a_row_per_alleged_violation_and_nothing_from_the_text(tmp_path):
     path = tmp_path / "labels.csv"
     assert test5.write_sheet(path, cases()) == 4
@@ -57,6 +66,16 @@ def test_a_sheet_with_labels_is_never_overwritten(tmp_path):
     assert path.read_text() == text
     path.write_text(text.replace("upheld", ""))
     assert test5.write_sheet(path, cases()) == 4  # a blank sheet may be written again
+
+
+def test_a_filled_where_cell_also_stops_an_overwrite(tmp_path):
+    path = tmp_path / "labels.csv"
+    test5.write_sheet(path, cases())
+    text = path.read_text().replace("195.452(h),,", "195.452(h),,p. 3", 1)
+    path.write_text(text)
+    with pytest.raises(test5.SheetHasLabels):
+        test5.write_sheet(path, cases())
+    assert path.read_text() == text
 
 
 def test_the_run_scores_labeled_violations_only(tmp_path):

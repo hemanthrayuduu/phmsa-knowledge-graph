@@ -19,8 +19,10 @@ The rules:
   name are not figures.
 - A claim that says a rule was violated fails unless "alleged" or "allegedly" is within 5 words of each violation
   word, in the same clause: a citation in an enforcement case is an allegation. Only a final order's outcome, in the
-  cited evidence, can say more, and only when it is the outcome the claim states: "upheld" or "found" needs `upheld`,
-  "withdrawn" or "dismissed" needs `withdrawn`, and any other wording or pairing fails.
+  cited evidence, can say more, and only the outcome of the one record the
+  claim names (its section number, citation or IRI): "upheld" or "found a violation" needs `upheld`, "withdrawn" or
+  "dismissed" needs `withdrawn` (any inflection, none negated within 3 words), and any other wording or pairing, or a
+  claim naming no single record, fails.
 """
 
 from __future__ import annotations
@@ -125,8 +127,12 @@ ASIDE = re.compile(r"[(\[]([^()\[\]]*)[)\]]")  # a parenthesis or a bracket: a c
 # Where a clause ends: a sentence's end, a semicolon, a dash, or a parenthesis or bracket left unclosed.
 CLAUSE_END = re.compile(r"(?<=[.!?])\s+|[;()\[\]\u2013\u2014]|\s--?\s")
 FINAL_ORDER = re.compile(r"\bfinal\s+order", re.IGNORECASE)
-STATED_OUTCOME = {"upheld": "upheld", "found": "upheld", "withdrawn": "withdrawn", "dismissed": "withdrawn"}
-STATED = re.compile(r"\b(" + "|".join(STATED_OUTCOME) + r")\b", re.IGNORECASE)
+# What a claim can state about a final order. "found" counts only directly before a violation word (found a violation).
+STATED = re.compile(r"\b(?:(?P<upheld>uphold(?:s|ing)?|upheld)|(?P<withdrawn>withdraw(?:s|n|ing)?|withdrew"
+                    r"|dismiss(?:es|ed|ing)?)|(?P<found>found)(?=\s+(?:(?:an?|the|any)\s+)?" + VIOLATION.pattern[2:-2]
+                    + r"))\b", re.IGNORECASE)
+NEGATION = re.compile(r"^(?:no|not|never|cannot)$|n['\u2019]t$", re.IGNORECASE)
+NEGATION_WITHIN = 3  # words before a stated outcome
 NOT_ALLEGED = ('says a rule was violated without "alleged" within 5 words of the violation, in the same clause: a '
                "citation in an enforcement case is an allegation, and only a final order's outcome in the cited "
                "evidence can say more")
@@ -212,27 +218,64 @@ def _section_found(section: str, items: list[EvidenceItem]) -> bool:
     return any(number.search(text) for text in strings)
 
 
-def _outcomes_held(items: list[EvidenceItem]) -> set[str]:
-    """The final-order outcomes the cited evidence holds: every non-empty `outcome` value, lower-cased."""
-    def outcomes(value: Any) -> Iterator[str]:
+def _outcome_records(items: list[EvidenceItem]) -> list[tuple[str, str]]:
+    """The (record key, outcome) pairs of the cited evidence: each non-empty `outcome` value, lower-cased, with the
+    section number, violation IRI, citation or IRI of the record that holds it (an outcome inside a section's
+    `order_outcomes` belongs to that section)."""
+    pairs: list[tuple[str, str]] = []
+
+    def keys_of(value: dict) -> list[str]:
+        return [value[key].strip() for key in ("number", "violation", "citation", "iri")
+                if isinstance(value.get(key), str) and value[key].strip()]
+
+    def walk(value: Any, keys: list[str]) -> None:
         if isinstance(value, dict):
-            for key, inner in value.items():
-                if key == "outcome" and isinstance(inner, str) and inner.strip():
-                    yield inner.strip().lower()
-                yield from outcomes(inner)
+            keys = keys_of(value) or keys
+            outcome = value.get("outcome")
+            if isinstance(outcome, str) and outcome.strip():
+                pairs.extend((key, outcome.strip().lower()) for key in keys)
+            for inner in value.values():
+                walk(inner, keys)
         elif isinstance(value, list):
             for inner in value:
-                yield from outcomes(inner)
+                walk(inner, keys)
 
-    return {found for item in items for found in outcomes(item.values)}
+    for item in items:
+        walk(item.values, [])
+    return pairs
+
+
+def _names(key: str, text: str) -> bool:
+    """True when the text names the record `key`: as a whole (a section number is not part of a longer number)."""
+    return re.search(rf"(?<![\w.]){re.escape(key)}(?![\w]|\.\d)", text, re.IGNORECASE) is not None
+
+
+def _stated(text: str) -> set[str] | None:
+    """The outcomes a claim states (`upheld`, `withdrawn`); None when a stated word is negated (within
+    NEGATION_WITHIN words before it)."""
+    words = [(found.start(), found.group(0)) for found in WORD.finditer(text)]
+    stated: set[str] = set()
+    for found in STATED.finditer(text):
+        before = [word for start, word in words if start < found.start()][-NEGATION_WITHIN:]
+        if any(NEGATION.search(word) for word in before):
+            return None
+        stated.add("upheld" if found.group("found") or found.group("upheld") else "withdrawn")
+    return stated
 
 
 def _outcome_matches(text: str, items: list[EvidenceItem]) -> bool:
-    """True when the claim names what a final order decided, and the cited evidence holds that outcome: "upheld" or
-    "found" needs `upheld`, "withdrawn" or "dismissed" needs `withdrawn`. A claim that names both needs both, and any
-    other wording or pairing fails."""
-    stated = {STATED_OUTCOME[word.lower()] for word in STATED.findall(text)}
-    return bool(stated) and stated <= _outcomes_held(items)
+    """True when the claim names one record of the cited evidence and states that record's own outcome: "upheld" or
+    "found a violation" needs `upheld`, "withdrawn" or "dismissed" needs `withdrawn` (any inflection; a negated word
+    fails). A claim naming no record, or several, or a record with another outcome, fails."""
+    stated = _stated(text)
+    if not stated:
+        return False
+    pairs = _outcome_records(items)
+    named = {key for key, _ in pairs if _names(key, text)}
+    if len(named) != 1:
+        return False
+    (key,) = named
+    return stated <= {outcome for held, outcome in pairs if held == key}
 
 
 def _clauses(text: str) -> list[str]:

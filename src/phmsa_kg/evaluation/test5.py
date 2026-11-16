@@ -54,8 +54,9 @@ def sheet_rows(cases: Iterable[Any]) -> list[dict[str, str]]:
 
 
 def write_sheet(path: Path, cases: Iterable[Any]) -> int:
-    """Write the blank sheet and return its row count. Refuses (SheetHasLabels) when `path` holds any label."""
-    if Path(path).exists() and hand_labels.read_labels(path):
+    """Write the blank sheet and return its row count. Refuses (SheetHasLabels) when `path` holds any outcome or
+    where cell."""
+    if Path(path).exists() and (hand_labels.read_labels(path) or hand_labels.wheres(path)):
         raise SheetHasLabels(f"{path} already holds labels: it is not overwritten")
     rows = sheet_rows(cases)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -68,7 +69,8 @@ def write_sheet(path: Path, cases: Iterable[Any]) -> int:
 
 def f1_per_outcome(gold: dict[str, str], predicted: dict[str, str]) -> dict[str, Score]:
     """Precision, recall and F1 for each outcome, and their macro average. A labeled violation the model gave no
-    outcome for is a miss for its label and a wrong guess for nothing. A score with nothing to divide is 0."""
+    outcome for is a miss for its label and a wrong guess for nothing. A score with nothing to divide is 0. The macro
+    average is over the outcomes with a labeled violation only."""
     scores: dict[str, Score] = {}
     for name in OUTCOMES:
         true = sum(1 for key, label in gold.items() if label == name and predicted.get(key) == name)
@@ -78,7 +80,7 @@ def f1_per_outcome(gold: dict[str, str], predicted: dict[str, str]) -> dict[str,
         recall = true / support if support else 0.0
         f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
         scores[name] = Score(precision, recall, f1, support)
-    each = list(scores.values())
+    each = [score for score in scores.values() if score.support] or list(scores.values())
     scores["macro"] = Score(sum(score.precision for score in each) / len(each),
                             sum(score.recall for score in each) / len(each), sum(score.f1 for score in each) / len(each),
                             sum(score.support for score in each))
@@ -123,7 +125,8 @@ def render(result: Test5Result) -> str:
     lines += ["## Scores", "", "| Outcome | Precision | Recall | F1 | Labeled |", "|---|---|---|---|---|"]
     lines += [f"| {name} | {_percent(score.precision)} | {_percent(score.recall)} | {_percent(score.f1)} | "
               f"{score.support} |" for name, score in result.scores.items()]
-    lines += ["", "A labeled violation the model gave no checked outcome for counts as a miss for its label.", ""]
+    lines += ["", ("A labeled violation the model gave no checked outcome for counts as a miss for its label. The macro "
+                   "average over the outcomes with a labeled violation leaves out any outcome with none."), ""]
     return "\n".join(lines)
 
 

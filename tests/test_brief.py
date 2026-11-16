@@ -180,23 +180,77 @@ def test_a_final_order_excuses_a_claim_only_when_its_outcome_matches():
                                                  held("upheld", "withdrawn"))
     cases = [  # (the claim, the evidence it cites, whether it passes)
         ("The final order upheld the violation of 195.452", upheld, True),
-        ("The final order found the operator violated 195.452", upheld, True),
+        ("The final order found a violation of 195.452", upheld, True),
         ("The final order upheld the violation of 195.452", withdrawn, False),
-        ("The final order found the operator violated 195.452", withdrawn, False),
+        ("The final order found a violation of 195.452", withdrawn, False),
         ("The final order withdrawn the violation of 195.452", withdrawn, True),
         ("The final order dismissed the violation of 195.452", withdrawn, True),
         ("The final order dismissed the violation of 195.452", upheld, False),
         ("The final order withdrew the violation of 195.452, which it dismissed", withdrawn, True),
         ("The final order upheld the violation of 195.452", undecided, False),
         ("The final order upheld the violation of 195.452", blank, False),
-        ("The final order upheld one violation and withdrawn another violation", upheld, False),
-        ("The final order upheld one violation and withdrawn another violation", both, True),
+        ("The final order upheld the violation of 195.452 and withdrew another violation of 195.452", upheld, False),
+        ("The final order upheld the violation of 195.452 and withdrew another violation of 195.452", both, True),
+        ("The final order upheld one violation and withdrawn another violation", both, False),  # names no record
         ("The final order reduced the violation of 195.452", upheld, False),  # neither word: no pairing to match
         ("The final order upheld the violation of 195.452", both, True),
         ("The operator violated 195.452", upheld, False)]  # not about a final order at all
     failures = check_claims([Claim(text=text, evidence=[evidence]) for text, evidence, _ in cases], ledger)
     failed = {int(line.split(" ")[1]) - 1 for line in failures}
     assert failed == {i for i, (_, _, passes) in enumerate(cases) if not passes}
+
+
+def test_a_final_order_claim_is_excused_only_by_the_record_it_names():
+    ledger = EvidenceLedger("test-build")
+    rows = [{"number": "195.452", "order_outcomes": [{"outcome": "upheld", "violations": 1, "sources": ["o/1"]}]},
+            {"number": "195.402", "order_outcomes": [{"outcome": "withdrawn", "violations": 1, "sources": ["o/2"]}]}]
+    one = add(ledger, "cited_sections", {"cause_category": "CORROSION FAILURE"}, {"sections": rows},
+              [SOURCE]).evidence_id
+    cases = [("The final order withdrew the 195.402 violation", True),
+             ("The final order withdrew the 195.452 violation", False),
+             ("The final order upheld the 195.452 violation", True),
+             ("The final order withdrew the violation", False),
+             ("The final order upheld 195.452 and withdrew 195.402, both violations", False)]
+    failures = check_claims([Claim(text=text, evidence=[one]) for text, _ in cases], ledger)
+    assert {int(line.split(" ")[1]) - 1 for line in failures} == {i for i, (_, ok) in enumerate(cases) if not ok}
+
+
+def test_a_violation_record_is_named_by_its_citation_or_iri():
+    ledger = EvidenceLedger("test-build")
+    rows = [{"violation": "id/case/alpha/violation/first", "citation": "195.452(h)", "outcome": "upheld"},
+            {"violation": "id/case/alpha/violation/second", "citation": "195.402(a)", "outcome": "withdrawn"}]
+    one = add(ledger, "cited_sections", {"cause_category": "X"}, {"decided": rows}, [SOURCE]).evidence_id
+    cases = [("The final order upheld the violation id/case/alpha/violation/first", True),
+             ("The final order withdrew the violation id/case/alpha/violation/first", False),
+             ("The final order withdrew the violation of 195.402(a)", True)]
+    failures = check_claims([Claim(text=text, evidence=[one]) for text, _ in cases], ledger)
+    assert {int(line.split(" ")[1]) - 1 for line in failures} == {i for i, (_, ok) in enumerate(cases) if not ok}
+
+
+def test_outcome_words_are_read_with_negation_inflections_and_a_narrow_found():
+    ledger = EvidenceLedger("test-build")
+    upheld = add(ledger, "cited_sections", {"c": "1"}, {"sections": [{"number": "195.452", "outcome": "upheld"}]},
+                 [SOURCE]).evidence_id
+    withdrawn = add(ledger, "cited_sections", {"c": "2"}, {"sections": [{"number": "195.452", "outcome": "withdrawn"}]},
+                    [SOURCE]).evidence_id
+    cases = [("The final order was not upheld as a violation of 195.452", upheld, False),
+             ("The final order did not uphold the violation of 195.452", upheld, False),
+             ("The final order never upheld the violation of 195.452", upheld, False),
+             ("The final order didn't dismiss the violation of 195.452", withdrawn, False),
+             ("The final order did not find a violation of 195.452", upheld, False),
+             ("The final order upholds the violation of 195.452", upheld, True),
+             ("The final order is upholding the violation of 195.452", upheld, True),
+             ("The final order withdrew the violation of 195.452", withdrawn, True),
+             ("The final order withdraws the violation of 195.452", withdrawn, True),
+             ("The final order is withdrawing the violation of 195.452", withdrawn, True),
+             ("The final order dismisses the violation of 195.452", withdrawn, True),
+             ("The final order is dismissing the violation of 195.452", withdrawn, True),
+             ("The final order found a violation of 195.452", upheld, True),
+             ("The final order found violations of 195.452", upheld, True),
+             ("The final order found the operator violated 195.452", upheld, False),
+             ("The final order found the operator slow on 195.452, a violation", upheld, False)]
+    failures = check_claims([Claim(text=text, evidence=[ev]) for text, ev, _ in cases], ledger)
+    assert {int(line.split(" ")[1]) - 1 for line in failures} == {i for i, (*_, ok) in enumerate(cases) if not ok}
 
 
 def test_no_todo_is_left_for_the_final_order_exception():

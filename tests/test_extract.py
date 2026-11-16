@@ -240,6 +240,23 @@ def test_labels_become_outcomes_only_when_decided(tmp_path):
     assert len(problems) == 2 and all("label" in p for p in problems)
 
 
+def test_a_label_for_a_case_outside_the_slice_is_counted_not_quarantined(tmp_path):
+    from phmsa_kg.extract import labels
+
+    v = violations()
+    other = "id/case/other/violation/195.1"
+    path = sheet(tmp_path, [[case_iri(CPF), v[0].iri, "195.452(h)", "upheld", ""],
+                            [case_iri("other"), other, "195.1", "upheld", ""],
+                            ["id/case/none", "id/case/none/violation/y", "195.1", "upheld", ""]])
+    cases = [SimpleNamespace(iri=case_iri(CPF), violations=v)]
+    problems: list[str] = []
+    counts: dict[str, int] = {}
+    found = labels.outcomes_from_labels(path, cases, [final_order()], problems, sample=[CPF, "other"], counts=counts)
+    assert [o.violation_iri for o in found] == [v[0].iri]
+    assert counts == {"out_of_slice": 1}
+    assert len(problems) == 1 and "id/case/none/violation/y" in problems[0]
+
+
 def test_no_labels_means_no_outcomes_and_a_missing_sheet_is_fine(tmp_path):
     from phmsa_kg.extract import labels
 

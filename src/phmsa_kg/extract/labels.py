@@ -14,7 +14,7 @@ from typing import Any
 
 from phmsa_kg import config
 from phmsa_kg.facts.models import FinalOrder, OrderOutcome
-from phmsa_kg.ids import final_order_iri
+from phmsa_kg.ids import case_iri, final_order_iri
 
 LABEL_COLUMNS = ["case", "violation", "citation", "outcome", "where"]
 OUTCOMES = ("upheld", "withdrawn", "not decided")
@@ -81,20 +81,28 @@ def read_labels(path: Path = config.ORDER_LABELS_FILE) -> dict[str, str]:
     return labels
 
 
-def _wheres(path: Path) -> dict[str, str]:
+def wheres(path: Path) -> dict[str, str]:
     with Path(path).open(newline="") as handle:
         return {row["violation"]: row["where"].strip() for row in csv.DictReader(handle) if row.get("where", "").strip()}
 
 
-def outcomes_from_labels(path: Path, cases: Iterable[Any], orders: Iterable[FinalOrder],
-                         problems: list[str]) -> list[OrderOutcome]:
+def _cases(path: Path) -> dict[str, str]:
+    """The case IRI of each violation on the sheet."""
+    with Path(path).open(newline="") as handle:
+        return {row["violation"]: row["case"] for row in csv.DictReader(handle)}
+
+
+def outcomes_from_labels(path: Path, cases: Iterable[Any], orders: Iterable[FinalOrder], problems: list[str], *,
+                         sample: Iterable[str] | None = None, counts: dict[str, int] | None = None) -> list[OrderOutcome]:
     """An outcome for each decided label (upheld or withdrawn) whose violation belongs to a case with a final order
-    here. `not decided` and blank labels add nothing. A label for a violation these cases don't hold, or for a case
-    with no order, is listed in `problems` (counts only). Nothing is read when the sheet is absent."""
+    here. `not decided` and blank labels add nothing. A label for a case with no order is listed in `problems`, and so
+    is one for a violation absent from the whole sample (`sample`: every manifest case number; `cases` may be a slice of
+    it). A label for a sampled case outside `cases` is only counted, in `counts["out_of_slice"]`. Nothing is read when
+    the sheet is absent."""
     if not Path(path).exists():
         return []
     labeled = read_labels(path)
-    wheres = _wheres(path)
+    placed = wheres(path)
     order_of = {order.case_iri: order.iri for order in orders}
     found: list[OrderOutcome] = []
     seen: set[str] = set()
@@ -106,9 +114,15 @@ def outcomes_from_labels(path: Path, cases: Iterable[Any], orders: Iterable[Fina
             seen.add(violation.iri)
             if label in DECIDED and case.iri in order_of:
                 found.append(OrderOutcome(violation_iri=violation.iri, order_iri=order_of[case.iri],
-                                          outcome=label, where=wheres.get(violation.iri) or None))  # type: ignore[arg-type]
+                                          outcome=label, where=placed.get(violation.iri) or None))  # type: ignore[arg-type]
             elif label in DECIDED:
                 problems.append(f"order label for a violation of case {case.iri.rsplit('/', 1)[1]}: the case has no "
                                 "final order in the sample")
-    problems += [f"order label for a violation no case here holds: {iri}" for iri in sorted(set(labeled) - seen)]
+    outside = sorted(set(labeled) - seen)
+    in_sample = {case_iri(cpf) for cpf in sample or ()}
+    sheet_case = _cases(path)
+    elsewhere = [iri for iri in outside if sheet_case.get(iri) in in_sample]
+    if counts is not None:
+        counts["out_of_slice"] = len(elsewhere)
+    problems += [f"order label for a violation no case here holds: {iri}" for iri in outside if iri not in elsewhere]
     return found
