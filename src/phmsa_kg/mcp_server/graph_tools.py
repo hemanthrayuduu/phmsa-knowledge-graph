@@ -173,7 +173,8 @@ WITH max(c.as_of) AS latest
 MATCH (c:Community {system: $system, as_of: latest})
 OPTIONAL MATCH (m:Operator)-[:IN_COMMUNITY]->(c)
 WITH c, m ORDER BY m.name, m.iri
-WITH c, collect({iri: m.iri, operator_id: m.operator_id, name: m.name})[0..$members] AS members
+WITH c, collect(CASE WHEN m IS NULL THEN null  // collect skips a null, not a map of nulls: a memberless community
+                ELSE {iri: m.iri, operator_id: m.operator_id, name: m.name} END)[0..$members] AS members
 RETURN c.iri AS iri, toString(c.as_of) AS as_of, c.size AS size, c.top_causes AS top_causes,
        c.top_shares AS top_shares, members
 ORDER BY size DESC, iri LIMIT $rows

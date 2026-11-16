@@ -200,3 +200,16 @@ def test_tools_read_saved_communities_and_look_alikes(neo4j_driver):
     assert [row["similarity"] for row in similar["similar"]] == pytest.approx([1.0, 1.0])
     assert [row["rank"] for row in tools.similar_operators(101, k=1).values["similar"]] == [1]
     assert tools.similar_operators(999).values["found"] is False
+
+
+def test_a_saved_community_whose_members_are_gone_lists_no_members(neo4j_driver):
+    # a community can outlive its members' links, e.g. saved with IDs the graph no longer holds
+    nodes, rels = to_rows(analytics_facts(enforcement=True), {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    as_of = date(2021, 12, 31)
+    save_communities(neo4j_driver, [{"community": 1, "size": 2, "members": [998, 999],
+                                     "top_causes": [{"cause": "CORROSION FAILURE", "share": 1.0}]}], "hl", as_of)
+
+    item = GraphTools(neo4j_driver).operator_communities("hl")
+    assert [c["members"] for c in item.values["communities"]] == [[]]
+    assert item.sources == [community_iri("hl", as_of, 1)]
