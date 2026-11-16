@@ -157,7 +157,7 @@ def test_finder_shapes(text, found):
 
 @pytest.mark.parametrize("text, scrubbed", [
     ("MR.SMITH-DR JONES SAID", "[NAME] SAID"),  # two candidates share DR: replacing one would break up the other
-    ("Dear Mr. Smith-Dr. Jones, thank you", "Dear [NAME], thank you"),
+    ("Dear Mr. Quarvel-Dr. Jones, thank you", "Dear [NAME], thank you"),
     ("MR SMITH-DR JONES SAID", "[NAME] SAID"),  # the same with the earlier shapes alone
     ("Dear Ms. Jane O'Brien, thank you", "Dear [NAME], thank you"),  # one candidate inside another
     ("Dear Ms. Jane Élise Roe, thank you", "Dear [NAME], thank you"),
