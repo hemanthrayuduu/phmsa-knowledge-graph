@@ -105,6 +105,7 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
             link("broader", c.iri, c.broader_iri)
     for category in facts.categories:
         nodes[label["category"]].append({"iri": category.iri, "label": category.label})
+    read_as = {r.incident_iri: r.category for r in facts.readings}  # the model's reading: only after the decision (D40)
     for i in facts.incidents:
         reasons = significance.get(i.iri, [])
         nodes[label["incident"]].append({
@@ -114,6 +115,7 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
             "significant": bool(reasons),
             "significance_reasons": reasons, "gathering_type": i.gathering_type, "offshore": i.offshore,
             "installation_year": i.installation_year, "material": i.material,
+            "read_cause_category": read_as.get(i.iri),  # None (no property) without a reading
         })
         link("reportedBy", i.iri, i.operator_iri)
         link("hasCause", i.iri, i.cause_iri)
@@ -121,6 +123,10 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
             link("inMileageUnit", i.iri, i.mileage_unit_iri)
         if i.manufacturer_iri:
             link("manufacturedBy", i.iri, i.manufacturer_iri)
+    for found in facts.findings:
+        nodes[label["finding"]].append({"iri": found.iri, "type": found.type, "quote": found.quote,
+                                        "start": found.start, "end": found.end})
+        link("hasFinding", found.incident_iri, found.iri)
     for s in facts.sections:
         nodes[label["section"]].append({"iri": s.iri, "number": s.number, "part": s.part, "title": s.title,
                                         "subpart": s.subpart, "subpart_title": s.subpart_title, "stub": s.stub,

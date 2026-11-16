@@ -196,6 +196,35 @@ class OrderOutcome(BaseModel):
     decided_by: str = "maintainer's hand label"
 
 
+FINDING_TYPES = ("missed_by_inspection", "prior_failure_here", "contributing_condition", "action_taken",
+                 "cause_uncertain")
+
+
+class NarrativeFinding(BaseModel):
+    """What the model found in one narrative: one of five types, with the words it rests on and where they stand."""
+
+    iri: str
+    incident_iri: str
+    type: Literal["missed_by_inspection", "prior_failure_here", "contributing_condition", "action_taken",
+                  "cause_uncertain"]
+    quote: str
+    start: int
+    end: int
+    run: str  # the run the findings were read in
+    model: str
+    prompt_version: str
+
+
+class NarrativeReadingFact(BaseModel):
+    """The cause category the model read in an incident's narrative, in the name PHMSA's own cause for it uses."""
+
+    incident_iri: str
+    category: str
+    run: str
+    model: str
+    prompt_version: str
+
+
 class FactSet(BaseModel):
     operators: list[Operator] = []
     manufacturers: list[Manufacturer] = []
@@ -210,3 +239,5 @@ class FactSet(BaseModel):
     material_mileage: list[MaterialMileage] = []
     final_orders: list[FinalOrder] = []
     order_outcomes: list[OrderOutcome] = []
+    findings: list[NarrativeFinding] = []  # only once the read-all decision is made (D40)
+    readings: list[NarrativeReadingFact] = []

@@ -9,11 +9,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from rdflib import OWL, RDF, RDFS, SKOS, XSD, Graph, Literal, Namespace, URIRef
+from rdflib.namespace import PROV
 
-from phmsa_kg.config import BASE, GRAPH, ID, ONT, ONTOLOGY_FILE
+from phmsa_kg.config import BASE, GRAPH, ID, NARRATIVE_PROMPT, ONT, ONTOLOGY_FILE
 from phmsa_kg.facts.models import FactSet
 from phmsa_kg.facts.provenance import provenance
-from phmsa_kg.ids import scheme_iri, section_iri
+from phmsa_kg.ids import run_iri, scheme_iri, section_iri
 from phmsa_kg.ingest.mileage import BUCKET_NAMES, MATERIAL_NAMES
 from phmsa_kg.snapshot.verify import Snapshot, code_commit
 
@@ -21,7 +22,8 @@ KG = Namespace(ONT)
 ONTOLOGY = BASE + "ontology"  # the ontology's own IRI
 
 SOURCE_GRAPHS = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr")  # named after their source
-GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "answer-key", "order-outcomes", "ontology", "provenance")
+GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "answer-key", "order-outcomes", "extraction", "ontology",
+          "provenance")
 # the mileage lives in Neo4j only; the answer key (PHMSA's significance flag) reaches neither store an agent can query
 NOT_FOR_GRAPHDB = {"phmsa-annual-reports", "answer-key"}
 _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first prefix it starts with
@@ -47,6 +49,15 @@ _ANSWER_KEY = str(KG.phmsaSignificantFlag)  # PHMSA's own label, kept in a graph
 # outcome with its source (the maintainer's hand labels, Decision 4)
 _OUTCOMES = {str(KG.orderOutcome), str(KG.outcomeSource), str(KG.outcomeQuote), str(KG.outcomeWhere)}
 ORDER_OUTCOMES_GRAPH = "hand-labels"  # `graph/order-outcomes/hand-labels`: who decided the outcomes
+# What a model read in the narratives goes in a graph of its own, `graph/extraction/narrative-v1`, once the read-all
+# decision is made (D40): the findings, and the cause category the model read beside the one PHMSA coded
+_EXTRACTION = {str(KG.hasFinding), str(KG.readCauseCategory)}
+AGENT = ID + "agent/claude-haiku-5-5"  # the model that reads the narratives
+
+
+def type_iri(name: str) -> URIRef:
+    """The SKOS concept of a finding type: `action_taken` is `kg:ActionTaken`."""
+    return KG["".join(part.title() for part in name.split("_"))]
 
 
 def graph_name(subject: str, predicate: str) -> str:
@@ -54,6 +65,8 @@ def graph_name(subject: str, predicate: str) -> str:
     `derived`, and PHMSA's own flag in `answer-key`. Raises ValueError for a subject no graph holds."""
     if subject in _SCHEMES:
         return _SCHEMES[subject]
+    if predicate in _EXTRACTION or "/finding/" in subject or subject.startswith(ID + "run/") or subject == AGENT:
+        return "extraction"
     if predicate in _OUTCOMES or (subject.startswith(ID + "case/") and subject.endswith("/order")):
         return "order-outcomes"
     for prefix, name in _ROUTES:
@@ -79,6 +92,8 @@ def graph_iri(name: str, snapshot: Snapshot) -> str:
         return f"{GRAPH}answer-key"
     if name == "order-outcomes":
         return f"{GRAPH}order-outcomes/{ORDER_OUTCOMES_GRAPH}"
+    if name == "extraction":
+        return f"{GRAPH}extraction/{NARRATIVE_PROMPT}"
     if name == "provenance":
         return f"{GRAPH}provenance"
     raise ValueError(f"No named graph is called {name!r}")
@@ -305,6 +320,23 @@ def to_graph(facts: FactSet) -> Graph:
             g.add((a, KG.outcomeQuote, Literal(outcome.quote)))
         if outcome.where:
             g.add((a, KG.outcomeWhere, Literal(outcome.where)))
+
+    for read in facts.readings:  # the model's reading, beside the code PHMSA gave: it never replaces it
+        g.add((URIRef(read.incident_iri), KG.readCauseCategory, Literal(read.category)))
+    for found in facts.findings:
+        f, activity, agent = URIRef(found.iri), URIRef(run_iri(found.run)), URIRef(AGENT)
+        g.add((URIRef(found.incident_iri), KG.hasFinding, f))
+        g.add((f, RDF.type, KG.Finding))
+        g.add((f, KG.findingType, type_iri(found.type)))
+        g.add((f, KG.quote, Literal(found.quote)))
+        g.add((f, KG.start, Literal(found.start, datatype=XSD.integer)))
+        g.add((f, KG.end, Literal(found.end, datatype=XSD.integer)))
+        g.add((f, PROV.wasGeneratedBy, activity))
+        g.add((activity, RDF.type, PROV.Activity))
+        g.add((activity, PROV.wasAssociatedWith, agent))
+        g.add((activity, KG.promptVersion, Literal(found.prompt_version)))
+        g.add((agent, RDF.type, PROV.SoftwareAgent))
+        g.add((agent, RDFS.label, Literal(f"{found.model}, reading the narratives")))
 
     for m in facts.mileage:
         s = URIRef(m.iri)

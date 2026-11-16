@@ -24,8 +24,10 @@ SOURCES: dict[str, tuple[str, ...]] = {
     "derived": ("phmsa-incidents",),  # the significance rules read the incidents
     "answer-key": ("phmsa-incidents",),  # PHMSA's own flag, from the same sheets
     "order-outcomes": ("final-orders-sample",),  # the maintainer read these orders, and labeled each violation
+    "extraction": ("phmsa-incidents",),  # a model read these incidents' narratives
 }
-DECIDERS = {"order-outcomes": ("maintainer-hand-labels", "The maintainer's hand labels of the sampled orders")}
+DECIDERS = {"order-outcomes": ("maintainer-hand-labels", "The maintainer's hand labels of the sampled orders"),
+            "extraction": ("claude-haiku-5-5", "claude-haiku-5-5, reading the narratives")}
 
 
 def provenance(snapshot: Snapshot, build_id: str, commit: str, graph_iris: dict[str, str],

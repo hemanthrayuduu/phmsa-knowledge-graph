@@ -2,6 +2,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
 
 # The build gate: every fact must pass these shapes before it reaches a store.
 
@@ -53,6 +54,34 @@ kg:OutcomeShape a sh:NodeShape ;
 kg:FinalOrderShape a sh:NodeShape ;
     sh:targetClass kg:FinalOrder ;
     sh:property [ sh:path kg:finalOrderOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:EnforcementCase ] .
+
+kg:FindingShape a sh:NodeShape ;
+    sh:targetClass kg:Finding ;
+    sh:property [ sh:path kg:findingType ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( kg:MissedByInspection kg:PriorFailureHere kg:ContributingCondition kg:ActionTaken kg:CauseUncertain ) ;
+                  sh:message "A finding has exactly one of the five types." ] ;
+    sh:property [ sh:path kg:quote ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" ;
+                  sh:maxLength 600 ;
+                  sh:message "A finding's quote is a short passage of the narrative: at most 600 characters, and not blank." ] ;
+    sh:property [ sh:path kg:start ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ;
+                  sh:lessThan kg:end ;
+                  sh:message "A finding's quote starts at a position from zero, before the position where it ends." ] ;
+    sh:property [ sh:path kg:end ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                  sh:message "A finding's quote ends at one position." ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "A finding names the model run that produced it." ] ;
+    sh:property [ sh:path [ sh:inversePath kg:hasFinding ] ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "A finding belongs to exactly one incident." ] .
+
+kg:HasFindingShape a sh:NodeShape ;
+    sh:targetSubjectsOf kg:hasFinding ;
+    sh:property [ sh:path kg:hasFinding ; sh:class kg:Finding ;
+                  sh:message "An incident's finding is a kg:Finding." ] .
+
+kg:ReadCauseShape a sh:NodeShape ;
+    sh:targetSubjectsOf kg:readCauseCategory ;
+    sh:property [ sh:path kg:readCauseCategory ; sh:maxCount 1 ;
+                  sh:message "An incident has at most one cause category as the model read it." ] .
 
 kg:DecadeMileageShape a sh:NodeShape ;
     sh:targetClass kg:DecadeMileage ;

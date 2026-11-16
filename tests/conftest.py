@@ -187,6 +187,17 @@ def every_kind_of_fact(tiny_facts):
     facts.order_outcomes = [OrderOutcome(violation_iri=facts.cases[0].violations[0].iri,
                                          order_iri=final_order_iri(cpf), outcome="upheld", quote="a checked quote",
                                          where="page 3")]
+    from phmsa_kg.facts.models import NarrativeFinding, NarrativeReadingFact
+    from phmsa_kg.ids import finding_iri
+
+    first = facts.incidents[0].iri  # a made-up finding and reading, as after the read-all decision
+    facts.findings = [NarrativeFinding(iri=finding_iri(first, "narrative-v1", 0), incident_iri=first,
+                                       type="action_taken", quote="A made-up sentence.", start=0, end=19,
+                                       run="20261120T140311Z-a1b2", model="claude-haiku-5-5",
+                                       prompt_version="narrative-v1")]
+    facts.readings = [NarrativeReadingFact(incident_iri=first, category="CORROSION FAILURE",
+                                           run="20261120T140311Z-a1b2", model="claude-haiku-5-5",
+                                           prompt_version="narrative-v1")]
     return facts
 
 

@@ -13,6 +13,7 @@ labels:
   narrative_chunk: NarrativeChunk
   rule_chunk: RuleChunk
   final_order: FinalOrder
+  finding: Finding
 relationships:
   reportedBy: REPORTED_BY
   hasCause: HAS_CAUSE
@@ -30,6 +31,7 @@ relationships:
   hasNarrative: HAS_NARRATIVE
   hasText: HAS_TEXT
   finalOrderOf: FINAL_ORDER_OF
+  hasFinding: HAS_FINDING
 endpoints:  # relationship type: [start label, end label], from each object property's domain and range
   REPORTED_BY: [Incident, Operator]
   HAS_CAUSE: [Incident, Cause]
@@ -47,6 +49,7 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   HAS_NARRATIVE: [Incident, NarrativeChunk]
   HAS_TEXT: [Section, RuleChunk]
   FINAL_ORDER_OF: [FinalOrder, EnforcementCase]
+  HAS_FINDING: [Incident, Finding]
 investigations:  # saved by the agents, not loaded by the build: (:Investigation)-[:ABOUT]->(:Operator), and
   # (:Investigation)-[:CITES]->(any record its claims cite); load.neo4j_loader.relink_investigations remakes them
   label: Investigation
@@ -67,3 +70,4 @@ sources:  # label: the named graph of the RDF build its nodes come from, stored 
   NarrativeChunk: phmsa-incidents  # chunks are in Neo4j only: their text isn't written to RDF
   RuleChunk: ecfr
   FinalOrder: order-outcomes  # and an alleged violation's order_outcome and outcome_source, from the hand labels
+  Finding: extraction  # and an incident's read_cause_category: the model's reading, only after the read-all decision

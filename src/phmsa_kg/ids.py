@@ -106,6 +106,11 @@ def investigation_iri(run_id: str) -> str:
     return f"{ID}investigation/{run_id}"
 
 
+def finding_iri(incident: str, version: str, n: int) -> str:
+    """A narrative finding: `…/incident/hl/20100181/finding/narrative-v1/0` (the prompt version, then the order)."""
+    return f"{incident}/finding/{version}/{n}"
+
+
 def run_iri(run_id: str) -> str:
     """One run of the agents: the PROV-O activity that generated an investigation."""
     return f"{ID}run/{run_id}"

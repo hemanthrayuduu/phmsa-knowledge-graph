@@ -42,6 +42,10 @@ ECFR_191_FILE = RAW_DIR / "ecfr_title49_part_191_2026-10-01" / "part-191.xml"
 ECFR_VERSIONS_DIR = RAW_DIR / "ecfr_title49_versions"  # part-NNN/DATE.xml: the part's wording from that date
 FINAL_ORDERS_DIR = RAW_DIR / "final_orders_sample"  # the sampled orders as text, with manifest.csv
 ORDER_LABELS_FILE = ROOT / "benchmark" / "final-orders" / "labels.csv"  # the maintainer's hand labels (Decision 4)
+NARRATIVE_PROMPT = "narrative-v1"  # the narrative prompt's file name: its version in every cache key, trace and graph IRI
+PILOT_SAMPLE_FILE = ROOT / "benchmark" / "narratives" / "pilot-sample.csv"  # the pilot's incident IRIs, nothing else
+FINDINGS_CHECK_FILE = ROOT / "benchmark" / "narratives" / "findings-check.csv"  # the hand-check sheet (git ignores it)
+NARRATIVE_DECISION_FILE = DATA_DIR / "narrative-decision.json"  # `read all` or `stop`, from the filled sheet (D40)
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 
 

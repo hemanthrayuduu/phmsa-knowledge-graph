@@ -407,6 +407,106 @@ def extract_orders_command() -> int:
     return 0
 
 
+def extract_narratives_command(args: argparse.Namespace) -> int:
+    """Run one batch that reads the pilot's narratives (`--pilot`, purpose `narrative-pilot`) or all of them (`--all`,
+    purpose `narrative-all`, only once the read-all decision says so), under the spend guard. The count-only privacy
+    check runs on the texts first, and a text with an unreviewed name candidate is never sent. Prints counts, never a
+    quote."""
+    from phmsa_kg.evaluation import test2
+    from phmsa_kg.extract import narratives
+    from phmsa_kg.facts import findings
+    from phmsa_kg.ingest.narratives import UnscrubbedSnapshot
+    from phmsa_kg.llm import calls, spend
+
+    if args.all and findings.read_all_decided() is None:
+        print(f"extract narratives --all stopped: {config.NARRATIVE_DECISION_FILE} doesn't say read all (it comes "
+              "from the filled hand-check sheet: phmsa-kg eval test2).", file=sys.stderr)
+        return 1
+    try:
+        if args.all:
+            texts = narratives.texts_for()
+        else:
+            try:
+                wanted = narratives.pilot_iris()
+            except FileNotFoundError:  # the sample is chosen from the latest build, with no model output
+                facts = test2.latest_facts()
+                wanted = narratives.pilot_sample(facts, narratives.texts_for())
+                narratives.write_pilot_sample(config.PILOT_SAMPLE_FILE, wanted)
+                print(f"Wrote the pilot sample: {len(wanted)} incident IRIs to {config.PILOT_SAMPLE_FILE}.")
+            texts = narratives.texts_for(wanted)
+    except (UnscrubbedSnapshot, FileNotFoundError) as failure:
+        print(f"extract narratives stopped: {failure}", file=sys.stderr)
+        return 1
+    if not texts:
+        print("No narratives to read.", file=sys.stderr)
+        return 1
+    try:
+        review = config.PRIVATE_DIR / f"name-review-{load_snapshot(config.DATA_DIR).tag}.csv"
+    except FileNotFoundError:
+        review = Path("")
+    keeps = read_keeps(review) if review.is_file() else set()
+    counts = privacy_counts(narratives.privacy_records(texts), keeps)
+    if any(counts.values()):
+        print("Not sent: the narratives hold " + ", ".join(f"{count} {name}" for name, count in counts.items()
+                                                          if count) + " (counts only).", file=sys.stderr)
+        return 1
+    client = calls.make_client()
+    if not client.auth_headers:
+        print("No Anthropic credentials (set ANTHROPIC_API_KEY in the environment or .env): nothing was sent.",
+              file=sys.stderr)
+        return 1
+    purpose = narratives.PURPOSE_ALL if args.all else narratives.PURPOSE_PILOT
+    try:
+        run = narratives.extract(client, sorted(texts), texts, purpose=purpose)
+    except (spend.BudgetExceeded, spend.UnknownPurpose) as stop:
+        print(f"extract narratives stopped: {stop}", file=sys.stderr)
+        return 1
+    kept = sum(len(found.findings) for found in run.kept.values())
+    dropped = sum(len(found) for found in run.dropped.values())
+    print(f"Read {len(run.kept)} narratives: {kept} findings kept, {dropped} dropped, {run.reasked} re-asked about the "
+          f"shapes, {len(run.missing)} narratives without a usable reply, {run.name_candidates} kept quotes the name "
+          "finder flags (counts only).")
+    return 0
+
+
+def eval_test2_command(args: argparse.Namespace) -> int:
+    """Test 2: `--sheet` writes the hand-check sheet from the pilot's cached readings; otherwise score the readings
+    against PHMSA's coded causes, take the decision from the filled sheet when there is one (writing
+    data/narrative-decision.json), and write docs/evaluation/test-2-narratives.md. Prints counts and scores, never a
+    quote."""
+    from phmsa_kg.evaluation import test2
+    from phmsa_kg.extract import narratives
+    from phmsa_kg.llm.trace import new_run_id
+
+    try:
+        iris = narratives.pilot_iris()
+        extraction = narratives.cached_readings(iris, narratives.texts_for(iris))
+        if args.sheet:
+            rows = test2.write_sheet(config.FINDINGS_CHECK_FILE, test2.sheet_rows(extraction.kept))
+            print(f"Wrote {rows} findings to {config.FINDINGS_CHECK_FILE}: the correct and note columns are for the "
+                  "maintainer to fill in (the sheet holds quotes, so git ignores it).")
+            return 0
+        decision = None
+        if test2.any_checked(config.FINDINGS_CHECK_FILE):
+            decision = test2.decide(test2.read_checks(config.FINDINGS_CHECK_FILE))
+            test2.write_decision(config.NARRATIVE_DECISION_FILE, decision, run=new_run_id())
+        result = test2.run(extraction, test2.coded_categories(iris), len(iris), decision)
+    except (test2.SheetHasChecks, test2.SheetIncomplete, test2.BadCheck, FileNotFoundError) as failure:
+        print(f"eval test2 stopped: {failure}", file=sys.stderr)
+        return 1
+    test2.write_report(test2.REPORT_FILE, result)
+    stats = result.stats
+    print(f"Read {stats.narratives} of {result.narratives} pilot narratives: {stats.with_findings} with a finding, "
+          f"{stats.with_signal} with a planner signal. Report: {test2.REPORT_FILE}")
+    for name, score in result.scores.items():
+        print(f"{name}: precision {score.precision:.2f}, recall {score.recall:.2f}, F1 {score.f1:.2f} "
+              f"({score.support} coded)")
+    if decision is not None:
+        print(f"Hand check: {decision.correct} of {decision.checked} correct ({100 * decision.share:.1f}%): "
+              f"{'read all' if decision.read_all else 'stop'}. Written to {config.NARRATIVE_DECISION_FILE}.")
+    return 0
+
+
 def eval_test5_command(args: argparse.Namespace) -> int:
     """Test 5: `--sheet` writes the blank hand-label sheet; otherwise score the model's cached readings of the orders
     against the labels and write docs/evaluation/test-5-final-orders.md. Prints counts and scores, never a quote."""
@@ -824,6 +924,11 @@ def main(argv: list[str] | None = None) -> int:
     sheet_test.add_argument("--sheet", action="store_true",
                             help="write the blank hand-label sheet benchmark/final-orders/labels.csv (refused when it "
                                  "already holds labels)")
+    narrative_test = evaluation.add_parser("test2", help="test 2: score the model's readings of the pilot narratives "
+                                                         "against PHMSA's coded causes, and decide whether to read all")
+    narrative_test.add_argument("--sheet", action="store_true",
+                                help="write the hand-check sheet benchmark/narratives/findings-check.csv (refused "
+                                     "when it already holds checks)")
     qa_test = evaluation.add_parser("qa", help="test 6: answer the 80 questions with a setup and score them against "
                                                "gold answers pinned to one build")
     qa_test.add_argument("--setup", choices=["vector", "single", "multi"], default="vector")
@@ -834,9 +939,15 @@ def main(argv: list[str] | None = None) -> int:
                               "list the questions whose gold changed")
     qa_test.add_argument("--draft", action="store_true", help="draft questions.jsonl from the gold query templates")
     extracting = commands.add_parser("extract", help="the optional LLM layer (needs an API key)")
-    extracting.add_subparsers(dest="what", required=True).add_parser(
-        "orders", help="read the sampled final orders in one batch (about $0.02; the outcomes are scored in test 5 "
-                       "and never enter the graph)")
+    reads = extracting.add_subparsers(dest="what", required=True)
+    reads.add_parser("orders", help="read the sampled final orders in one batch (about $0.02; the outcomes are scored "
+                                    "in test 5 and never enter the graph)")
+    narrative_read = reads.add_parser("narratives", help="read the narratives in one batch: the 200-narrative pilot, "
+                                                         "or all of them once the read-all decision is made")
+    which = narrative_read.add_mutually_exclusive_group(required=True)
+    which.add_argument("--pilot", action="store_true", help="the 200 sampled narratives (under $0.05)")
+    which.add_argument("--all", action="store_true",
+                       help="every narrative (about $1 to $1.70), only when data/narrative-decision.json says read all")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     ranking.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -929,9 +1040,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prune":
         return prune_command()
     if args.command == "eval":
-        return eval_test5_command(args) if args.test == "test5" else eval_qa_command(args)
+        return {"test5": eval_test5_command, "test2": eval_test2_command}.get(args.test, eval_qa_command)(args)
     if args.command == "extract":
-        return extract_orders_command()
+        return extract_narratives_command(args) if args.what == "narratives" else extract_orders_command()
     if args.command == "embed":
         return fetch_model_command()
     if args.command == "app":

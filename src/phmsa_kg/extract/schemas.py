@@ -21,6 +21,22 @@ class OrderOutcomes(BaseModel):
     outcomes: list[Outcome]
 
 
+class Finding(BaseModel):
+    """One thing found in a narrative, with the words that show it."""
+
+    type: str
+    quote: str
+
+
+class NarrativeReading(BaseModel):
+    """What is read in one narrative: the cause it points to, and its findings."""
+
+    incident: str  # the incident's IRI, as the request gave it
+    cause_category: str
+    cause_detail: str
+    findings: list[Finding]
+
+
 def _close(node: Any) -> Any:
     """The schema as structured output accepts it: every object closed, no titles or defaults."""
     if isinstance(node, dict):

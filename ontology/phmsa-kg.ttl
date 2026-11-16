@@ -47,6 +47,10 @@ kg:FinalOrder a owl:Class ;
     rdfs:label "Final order"@en ;
     rdfs:comment "The final or consent order that ended an enforcement case, for the sample of orders the project holds as text. It decides what happened to each alleged violation."@en .
 
+kg:Finding a owl:Class ;
+    rdfs:label "Finding"@en ;
+    rdfs:comment "Something a model read in an incident's narrative: one of five types, with the words it rests on and where they stand in the text. Model-derived, kept in a graph of its own with the run, model and prompt version that produced it, and never a replacement for what PHMSA coded."@en .
+
 kg:Paragraph a owl:Class ;
     rdfs:label "Paragraph"@en ;
     rdfs:comment "One labelled paragraph of a section, such as (c)(3) of 195.402, with its text. In a definitions section each defined term also opens one, labelled by the term."@en .
@@ -155,6 +159,14 @@ kg:outcomeSource a owl:ObjectProperty ;
     rdfs:label "outcome source"@en ; rdfs:comment "The final order that decided the alleged violation's outcome. An outcome is always shown with it."@en ;
     rdfs:domain kg:AllegedViolation ; rdfs:range kg:FinalOrder .
 
+kg:hasFinding a owl:ObjectProperty ;
+    rdfs:label "has finding"@en ; rdfs:comment "A finding the model read in the incident's narrative."@en ;
+    rdfs:domain kg:Incident ; rdfs:range kg:Finding .
+
+kg:findingType a owl:ObjectProperty ;
+    rdfs:label "finding type"@en ; rdfs:comment "Which of the five types of finding this is."@en ;
+    rdfs:domain kg:Finding ; rdfs:range kg:FindingType .
+
 kg:cites a owl:ObjectProperty ;
     rdfs:label "cites"@en ; rdfs:comment "What a record cites: the CFR section an alleged violation cites, or a record an investigation's claims rest on."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( kg:AllegedViolation kg:Investigation ) ] .
@@ -237,6 +249,11 @@ kg:caseType a owl:DatatypeProperty ; rdfs:label "case type"@en ; rdfs:comment "P
 kg:orderOutcome a owl:DatatypeProperty ; rdfs:label "order outcome"@en ; rdfs:comment "What the final order decided for the alleged violation: upheld or withdrawn. It sits beside the allegation and never replaces it; the source is kg:outcomeSource, and the graph it is in says who decided it (the maintainer's hand labels)."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
 kg:outcomeQuote a owl:DatatypeProperty ; rdfs:label "outcome quote"@en ; rdfs:comment "The words of the final order that decide the outcome, when a checked quote is held. Hand labels hold none."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
 kg:outcomeWhere a owl:DatatypeProperty ; rdfs:label "outcome where"@en ; rdfs:comment "The page or paragraph of the final order where the maintainer read the outcome."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:quote a owl:DatatypeProperty ; rdfs:label "quote"@en ; rdfs:comment "The words of the narrative a finding rests on, found in the text by code."@en ; rdfs:domain kg:Finding ; rdfs:range xsd:string .
+kg:start a owl:DatatypeProperty ; rdfs:label "start"@en ; rdfs:comment "Where the quote starts in the incident's narrative, in characters from zero."@en ; rdfs:domain kg:Finding ; rdfs:range xsd:integer .
+kg:end a owl:DatatypeProperty ; rdfs:label "end"@en ; rdfs:comment "Where the quote ends in the incident's narrative, in characters from zero, after its last character."@en ; rdfs:domain kg:Finding ; rdfs:range xsd:integer .
+kg:readCauseCategory a owl:DatatypeProperty ; rdfs:label "read cause category"@en ; rdfs:comment "The cause category the model read in the narrative, which never saw PHMSA's code. It sits beside kg:hasCause and never replaces it; whether the two differ is computed in code."@en ; rdfs:domain kg:Incident ; rdfs:range xsd:string .
+kg:promptVersion a owl:DatatypeProperty ; rdfs:label "prompt version"@en ; rdfs:comment "The version of the prompt a model run used."@en ; rdfs:range xsd:string .
 kg:orderType a owl:DatatypeProperty ; rdfs:label "order type"@en ; rdfs:comment "Final Order or Consent Order."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:string .
 kg:orderDate a owl:DatatypeProperty ; rdfs:label "order date"@en ; rdfs:comment "The date of the final order."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:date .
 kg:orderUrl a owl:DatatypeProperty ; rdfs:label "order URL"@en ; rdfs:comment "Where PHMSA publishes the order's text."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:string .
@@ -302,3 +319,29 @@ kg:significanceReason a owl:DatatypeProperty ; rdfs:label "significance reason"@
 kg:snapshotTag a owl:DatatypeProperty ; rdfs:label "snapshot tag"@en ; rdfs:comment "The tag of the data snapshot the build read, for example data-2026-11."@en ; rdfs:domain kg:Build ; rdfs:range xsd:string .
 kg:codeCommit a owl:DatatypeProperty ; rdfs:label "code commit"@en ; rdfs:comment "The git commit the build's code was at, with -dirty added when tracked files had changes."@en ; rdfs:domain kg:Build ; rdfs:range xsd:string .
 kg:asOf a owl:DatatypeProperty ; rdfs:label "as of"@en ; rdfs:comment "The date a snapshot source's data is as of."@en ; rdfs:domain prov:Entity ; rdfs:range xsd:date .
+
+# ---------------------------------------------------------------- the five types of finding
+
+kg:FindingType a owl:Class ; rdfs:subClassOf skos:Concept ;
+    rdfs:label "Finding type"@en ;
+    rdfs:comment "One of the five kinds of finding a narrative can hold."@en .
+
+kg:FindingTypes a skos:ConceptScheme ;
+    skos:prefLabel "Types of narrative finding"@en ;
+    skos:hasTopConcept kg:MissedByInspection , kg:PriorFailureHere , kg:ContributingCondition , kg:ActionTaken , kg:CauseUncertain .
+
+kg:MissedByInspection a kg:FindingType , skos:Concept ; skos:inScheme kg:FindingTypes ; skos:topConceptOf kg:FindingTypes ;
+    skos:notation "missed_by_inspection" ; skos:prefLabel "Missed by inspection"@en ;
+    skos:definition "An inspection, patrol or alarm that should have caught the problem but didn't."@en .
+kg:PriorFailureHere a kg:FindingType , skos:Concept ; skos:inScheme kg:FindingTypes ; skos:topConceptOf kg:FindingTypes ;
+    skos:notation "prior_failure_here" ; skos:prefLabel "Prior failure here"@en ;
+    skos:definition "A repeat failure at the same place or component."@en .
+kg:ContributingCondition a kg:FindingType , skos:Concept ; skos:inScheme kg:FindingTypes ; skos:topConceptOf kg:FindingTypes ;
+    skos:notation "contributing_condition" ; skos:prefLabel "Contributing condition"@en ;
+    skos:definition "Something that helped cause the failure or made it worse."@en .
+kg:ActionTaken a kg:FindingType , skos:Concept ; skos:inScheme kg:FindingTypes ; skos:topConceptOf kg:FindingTypes ;
+    skos:notation "action_taken" ; skos:prefLabel "Action taken"@en ;
+    skos:definition "Repairs, tests or prevention the operator reports."@en .
+kg:CauseUncertain a kg:FindingType , skos:Concept ; skos:inScheme kg:FindingTypes ; skos:topConceptOf kg:FindingTypes ;
+    skos:notation "cause_uncertain" ; skos:prefLabel "Cause uncertain"@en ;
+    skos:definition "The text itself says the cause is undetermined or still under investigation."@en .

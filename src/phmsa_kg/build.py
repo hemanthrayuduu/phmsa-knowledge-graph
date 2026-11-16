@@ -21,6 +21,7 @@ from phmsa_kg.cfr.versions import read_versions
 from phmsa_kg.embed import Embedder, embed_all, local_embedder
 from phmsa_kg.extract.labels import final_orders_for, outcomes_from_labels, read_manifest
 from phmsa_kg.facts.chunks import Chunk, narrative_chunks, rule_chunks
+from phmsa_kg.facts.findings import build_findings
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer, Section
 from phmsa_kg.facts.rdf import to_graph, write_graphs
 from phmsa_kg.ids import manufacturer_iri
@@ -199,10 +200,13 @@ def significance_agreement(facts: FactSet, reasons: dict[str, list[str]]) -> tup
     return len(facts.incidents), sorted(disagree)
 
 
-def build_chunks(facts: FactSet, raw_dir: Path, operators: Iterable[int] | None) -> tuple[list[Chunk], int]:
-    """The narrative chunks of the incidents in `facts`, then the rule chunks, and how many narratives were read.
-    Raises `UnscrubbedSnapshot` when the snapshot's narratives aren't scrubbed."""
-    narratives = read_narratives(raw_dir, operators)
+def build_chunks(facts: FactSet, raw_dir: Path, operators: Iterable[int] | None,
+                 narratives: dict[str, str] | None = None) -> tuple[list[Chunk], int]:
+    """The narrative chunks of the incidents in `facts`, then the rule chunks, and how many narratives were read
+    (`narratives`, when the caller has read them already). Raises `UnscrubbedSnapshot` when the snapshot's narratives
+    aren't scrubbed."""
+    if narratives is None:
+        narratives = read_narratives(raw_dir, operators)
     known = {i.iri for i in facts.incidents}
     chunks = [c for iri in sorted(narratives) if iri in known for c in narrative_chunks(iri, narratives[iri])]
     return chunks + rule_chunks(facts), len({c.parent_iri for c in chunks})
@@ -286,7 +290,11 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
     operators = None if operators is None else list(operators)
     quarantine: list[str] = []
     facts = build_facts(Path(data_dir) / "raw", operators, quarantine)
-    chunks, narratives_read = build_chunks(facts, Path(data_dir) / "raw", operators)  # UnscrubbedSnapshot stops here
+    texts = read_narratives(Path(data_dir) / "raw", operators)  # UnscrubbedSnapshot stops here
+    chunks, narratives_read = build_chunks(facts, Path(data_dir) / "raw", operators, texts)
+    # what a model read in the narratives reaches the build only from the result cache, and only once the read-all
+    # decision is made (D40): without it these are empty, and the graph and Neo4j hold no finding and no reading
+    facts.findings, facts.readings = build_findings(facts, texts)
     graph = apply_rules(to_graph(facts), config.RULES_FILE)
     reasons = significance(graph)
     checked, disagree = significance_agreement(facts, reasons)
@@ -319,6 +327,8 @@ def build_slice(data_dir: Path = config.DATA_DIR, build_dir: Path = config.BUILD
         "alleged_violations": sum(len(c.violations) for c in facts.cases),
         "final_orders": len(facts.final_orders),
         "order_outcomes": len(facts.order_outcomes),
+        "narrative_findings": len(facts.findings),
+        "narrative_readings": len(facts.readings),
         "sections": sum(not s.stub for s in facts.sections),
         "stubs": sum(s.stub for s in facts.sections),
         "paragraphs": sum(len(s.paragraphs) for s in facts.sections),
