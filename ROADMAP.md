@@ -8,8 +8,8 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 | [2. Design](#2-design) | Oct 25 | Done |
 | [3. First build: the slice](#3-first-build-the-slice) | Oct 26 | Done |
 | [4. Core complete](#4-core-complete) | Nov 9 | In progress |
-| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | In progress |
-| [6. Release 1.0](#6-release-10) | Dec 7 | Planned |
+| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Built; live runs wait on the API key |
+| [6. Release 1.0](#6-release-10) | Dec 7 | In progress |
 
 ## 1. Data foundation
 
@@ -68,13 +68,15 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## 5. Second build: the agents
 
-*Components ⑧ to ⑩. Target Nov 16.*
+*Components ⑧ to ⑩. Target Nov 16. Built and tested with a stand-in client; the live runs need the key.*
 
-- [ ] The domain MCP server and its tools, with the GraphDB and Neo4j MCP servers set up read-only (the read-only tools exist in code, behind the single agent, including two that read the saved communities and look-alikes)
-- [x] A single agent with the evidence ledger and the citation check (built and tested)
+- [x] The domain MCP server: 22 tools, with the free-form `cypher` and `sparql` tools guarded, and saved investigations (`saved_by`)
+- [x] The official Neo4j MCP server set up read-only, and the MCP clients page ([docs/mcp-clients.md](docs/mcp-clients.md))
+- [ ] The GraphDB MCP proxy against a live GraphDB (written; it waits on the license key)
+- [x] A single agent with the evidence ledger and the citation check
+- [x] The supervisor, three specialists and a report writer, on the same tools
 - [ ] The first live brief (it needs an Anthropic API key)
-- [ ] The supervisor and four specialists, on the same tools
-- [ ] A first run of test 6, against plain vector search
+- [ ] The first run of test 6, against plain vector search (the runner and the 80 questions exist; the questions wait on the hand review)
 
 **Done when** CQ8 briefs work from both agent setups.
 
@@ -82,11 +84,14 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 *Target Dec 7.*
 
-- [ ] The final-order outcomes (test 5) and the Streamlit planner app
-- [ ] All seven tests reported in `docs/evaluation/`
-- [ ] Hardening: failure handling, and cost and trace reports
-- [ ] A comparison of the local deployment with a hosted one
+- [x] The Streamlit planner app
+- [x] Hardening: a spend guard shared by every checkout, traces, a result cache, batches and a cost report
+- [x] A written comparison of the local deployment with a hosted one ([docs/evaluation/deployment-comparison.md](docs/evaluation/deployment-comparison.md)); its LLM spend section waits on the live runs
+- [x] Reports for tests 1, 3 and 4 in `docs/evaluation/`, with the manufacturer half of test 3 waiting on the table's review
+- [ ] Reports for tests 2, 5, 6 and 7 (the code is built; test 2 and 7 need the API key, test 5 needs the hand labels of the 30 final orders, and test 6 needs the reviewed questions)
+- [ ] The final-order outcomes (test 5)
 - [ ] Release notes and a published summary of the results
+- [ ] The snapshot `data-2026-11` published as a release, and the version tagged 1.0
 
 ## Later
 
@@ -97,4 +102,4 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## Budget
 
-LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls, and the agent is the only code that does. It hasn't run live yet, so nothing has been spent.
+LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls, and the agents and the model-based tests are the only code that does. Every call goes through one spend guard that stops at $25. None has run live yet, so nothing has been spent.

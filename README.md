@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: the full incident network is built, the risk ranking is backtested, and the first graph analytics are done.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a first agent for cited inspection briefs is built and tested with a stand-in client (its first live run waits on an API key). The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates; loading the rules graph into GraphDB waits on a license key. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: the full incident network is built, the risk ranking is backtested, the graph analytics are done, and the MCP server, the agents and the planner app are built.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a domain MCP server, agents for cited inspection briefs and a planner app are built and tested with a stand-in client (their live runs wait on an API key). The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates; loading the rules graph into GraphDB waits on a license key. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -52,13 +52,14 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 | Pipe-mileage records, by installation decade | 50,937 |
 | Pipe-mileage records, by material | 33,214 |
 | Operators (named from their latest filing, other names kept as aliases) | 2,942 |
-| Pipe manufacturers (from a draft lookup awaiting review) | 270 |
+| Pipe manufacturers (from a draft lookup awaiting review) | 253 |
 | Rule sections of Parts 191, 192 and 195, with their paragraphs | 419 sections, 3,687 paragraphs |
 | Defined terms, and dated versions of the sections | 169 terms, 1,163 versions |
-| RDF triples, in one named graph per source with PROV-O provenance | 1,157,114 |
-| Neo4j | 118,966 nodes plus a build marker, 163,239 relationships |
+| Text chunks for vector search (8,028 narratives, and the rule paragraphs) | 8,628 narrative chunks, 3,813 rule chunks |
+| RDF triples, in one named graph per source with PROV-O provenance | 1,157,633 |
+| Neo4j | 132,205 nodes (including the chunks and a build marker), 179,158 relationships |
 
-PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. Every build also measures eight join rates (incidents to mileage, citations to sections, paragraphs and rule versions, and others) and fails when one drops more than half a point below its accepted baseline; `build-report.md` explains each rate's difference from the data profile. The full build took 100 s and peaked at 937 MB of memory on an 8 GB laptop.
+PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. Every build also measures eight join rates (incidents to mileage, citations to sections, paragraphs and rule versions, and others) and fails when one drops more than half a point below its accepted baseline; `build-report.md` explains each rate's difference from the data profile. The full build took 76 s and peaked at 1,364 MB of memory on an 8 GB laptop. [The deployment comparison](docs/evaluation/deployment-comparison.md) sets that and the tool latencies beside what a hosted deployment would cost.
 
 ### The risk ranking, backtested
 
@@ -76,6 +77,12 @@ The backtest scores the model on what it didn't see. It ranks units using data u
 The model leads on hazardous liquid and is mixed on gas transmission. On hazardous liquid it beats all three baselines on nDCG@10 (0.358, against 0.323 for the past per-mile rate, the best of them). On gas transmission it beats the past per-mile rate (0.560 against 0.522) but not pipe miles (0.568) or the past significant count (0.601). Across both systems it beats pipe miles and the past per-mile rate but not the past significant count (0.464 against 0.466). Its P@10 ties the past per-mile rate and beats the other two baselines in both systems.
 
 On the easier question of whether a unit has any significant incident at all, every baseline, including the past per-mile rate, does better than the model (for both systems, P@10 of 0.374 for pipe miles, 0.405 for the past significant count and 0.347 for the past per-mile rate, against 0.326 for the model; on hazardous liquid alone the past per-mile rate only ties the model, at 0.300). A large unit is usually right just by being large, which is why this is not the main target. This is one test window and no significance test was run, so small differences shouldn't be over-read. Nothing was tuned on the test window. The full method and every table are in [docs/evaluation/test-1-backtest.md](docs/evaluation/test-1-backtest.md).
+
+### Name resolution and significance (tests 3 and 4)
+
+[Test 3](docs/evaluation/test-3-names.md) looks up every operator name PHMSA writes, through the `find_operator` tool the agents use, and scores it against the operator ID the name was filed under. A lookup that finds several operators is called ambiguous and never picks one. The operator half of the report is done and holds counts and scores only. Its manufacturer half waits on the review of the draft table.
+
+[Test 4](docs/evaluation/test-4-significance.md) compares the project's two definitions of a significant incident, the SHACL-AF rule and the OWL class `kg:SignificantIncident`, with PHMSA's flag. Both agree on all 8,062 incidents.
 
 ### One ranking: hazardous liquid units in Texas
 
@@ -185,11 +192,15 @@ Results repeat exactly on one loaded database, but FastRP's random vectors also 
 
 Three queries in [queries/browser/](queries/browser/) draw the results as graphs in Neo4j Browser (http://localhost:7474): `communities.cypher` (one community, its members and their causes), `lookalikes.cypher` (a company and its look-alikes) and `central-rules.cypher` (the top sections and their cross-references). Paste one into the query bar. The first two read what `make demo-db` saves.
 
-### A first agent
+### The MCP server, the agents and the planner app
 
-A first agent is built to draft a cited inspection brief for a state and system, and it is tested with a stand-in client but has not run live yet. Claude Haiku 5.5 investigates through read-only tools over the Neo4j graph, including two that read the saved communities and look-alikes, and every tool result gets an evidence ID before the model sees it. Code then checks each unit's header against the saved ranking, that each reason and rule cites evidence, and that the numbers and rule sections in them appear in that evidence. It removes whatever fails (a unit whose header fails goes whole) and logs every call's spend against a cap. The caveats are not checked. The agent works from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight. A live brief needs `ANTHROPIC_API_KEY` in the environment or in `.env`, and none has been written yet, so there is no sample here.
+The domain MCP server (`phmsa-kg mcp serve`) offers 22 read-only tools over the graphs, and one write, `save_investigation`. Every result is an evidence item with its source IRIs. The free-form `cypher` and `sparql` tools are guarded: one read statement, 50 rows, and no write, no `LOAD CSV`, no `SERVICE`. The [MCP clients page](docs/mcp-clients.md) shows how to connect Claude Desktop to it, to the official Neo4j server and to GraphDB.
 
-Still to come, as the [roadmap](ROADMAP.md) lists: GraphDB (once a license key is in place), the narrative pilot, the reviewed manufacturer table, the MCP server, and a supervisor with specialist agents.
+Two agent setups draft a cited inspection brief or answer a question, with Claude Haiku 5.5 and the domain tools only: a single agent, and a supervisor with three specialists and a report writer. Every tool result gets an evidence ID before the model sees it. Code then checks each claim against that evidence and removes whatever fails. The caveats are not checked. A spend guard shared by every checkout logs each call and stops at $25 of the $30 budget. The planner app (`make app`) asks a question through either setup and opens every cited record. It also reads saved investigations without an API key.
+
+All of this is tested with a stand-in client. No live brief has been written yet, because a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`, so there is no sample here. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight.
+
+Still to come, as the [roadmap](ROADMAP.md) lists: GraphDB (once a license key is in place), the live runs, the reviewed manufacturer table and hand labels, and the remaining test reports.
 
 ## Run it
 
@@ -197,10 +208,12 @@ You need Python 3.12, Docker, and the data snapshot unzipped into `data/raw/` (s
 
 ```bash
 cp .env.example .env                         # then set NEO4J_PASSWORD
-make setup                                   # virtual environment and dependencies, including the agent's
+make setup                                   # virtual environment and dependencies, installed from requirements.lock
+make neo4j-mcp                               # optional: the official Neo4j MCP server, in its own environment
 make up                                      # Neo4j in Docker, with Graph Data Science (downloaded when the container is created)
 make build                                   # every operator: build, validate with SHACL, load Neo4j (about 5 minutes)
 make verify                                  # check the answers against the raw files without the pipeline's code (and Neo4j's counts)
+make app                                     # the planner app at http://127.0.0.1:8501
 .venv/bin/phmsa-kg backtest                  # test 1: choose the weights and score the test window (--report also rewrites the committed report)
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
 .venv/bin/phmsa-kg brief --state TX --system hl         # the agent's brief; needs ANTHROPIC_API_KEY
@@ -219,7 +232,30 @@ make ask CQ="cq4 --system gt --by manufacturer"  # incident counts and shares by
 make ask CQ="cq1 --store graphdb"            # the same in GraphDB, once it is set up (see below)
 make demo-db                                 # restore the database after the Neo4j tests clear it (build, backtest, rank, analytics)
 make test                                    # tests; data and Neo4j tests skip when unavailable
+make test-fast                               # the tests that need no data, Neo4j, GraphDB or API key (what CI runs)
+make typecheck                               # mypy
+make lock                                    # rewrite requirements.lock from a fresh environment
 ```
+
+The evaluation, the servers and the maintenance commands:
+
+```bash
+.venv/bin/phmsa-kg eval test2                # test 2: the model's readings of the pilot narratives against PHMSA's coded causes
+.venv/bin/phmsa-kg eval test3                # test 3: operator name lookups (and the manufacturer draft against its review)
+.venv/bin/phmsa-kg eval test4                # test 4: the significance rule and the OWL class against PHMSA's flag
+.venv/bin/phmsa-kg eval test5                # test 5: the model's readings of the sampled final orders against hand labels
+.venv/bin/phmsa-kg eval qa                   # test 6: the 80 questions, answered by a setup and scored against gold answers
+.venv/bin/phmsa-kg eval test7                # test 7: a judge scores each claim against the evidence it cites
+.venv/bin/phmsa-kg mcp serve                 # the domain MCP server over stdio (what an MCP client starts)
+.venv/bin/phmsa-kg mcp neo4j                 # the official Neo4j MCP server, read-only
+.venv/bin/phmsa-kg mcp graphdb               # a proxy to GraphDB's /mcp, as the read-only user
+.venv/bin/phmsa-kg costs [--write]           # what the model calls have cost, from the shared usage log
+.venv/bin/phmsa-kg prune                     # delete the builds that nothing keeps
+.venv/bin/phmsa-kg links accept --note "why" # accept the latest build's join rates as the new baselines
+.venv/bin/phmsa-kg verify                    # (also `make verify`) check the latest build against the raw files
+```
+
+Tests 2, 5, 6 and 7 call the Claude API and need `ANTHROPIC_API_KEY`. Tests 2 and 5 also need the hand-made sheets in `benchmark/`, and test 3's manufacturer half needs the reviewed table.
 
 **GraphDB (optional).** The rules graph can also be loaded into GraphDB, which needs a license key: save it as `secrets/graphdb.license` (gitignored), set `GRAPHDB_ADMIN_PASSWORD` and `GRAPHDB_READER_PASSWORD` in `.env`, and run `make up` (it starts GraphDB only when the key exists). Each `make build` then turns security on, creates the repository and the read-only user `phmsa-reader` if they are missing, loads each graph flagged for GraphDB and checks its statement count. Without the key the build prints `GraphDB skipped: no license key at secrets/graphdb.license` and rdflib answers every SPARQL question. The GraphDB loader has not run against a live GraphDB yet, and whether `GET /mcp` answers is not yet recorded.
 
@@ -234,9 +270,14 @@ Each build is written to `data/build/<build-id>/`: the facts as Turtle and JSON,
 ```text
 src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader, build, questions, CLI
   analytics/               unit features, risk score, backtest, incident rates, graph analytics
-  agents/                  read-only tools, evidence ledger, brief, single agent
+  agents/                  evidence ledger, the single agent, the supervisor and specialists, prompts
+  mcp_server/              the domain MCP server: 22 tools, guards, saved investigations
+  llm/                     the one path to the API: prices, spend guard, traces, batches, cost report
+  evaluation/              the tests: names, significance, narratives, orders, questions, judge
+  app/                     the planner app (Streamlit)
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
 queries/                   SPARQL and Cypher for the competency questions; browser/ has Neo4j Browser queries
+benchmark/                 the 80 questions with gold answers, the narrative pilot sample, final-order labels
 tests/                     unit tests, plus data and Neo4j tests that skip when unavailable
   fixtures/data/           two operators' rows of every source (Enbridge and Equitrans Midstream), so CI builds and verifies
 docs/

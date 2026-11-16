@@ -14,6 +14,7 @@
 
 - [Summary](#summary)
 - [What changed in v0.3](#what-changed-in-v03)
+- [As built](#as-built)
 - [What changed in v0.2](#what-changed-in-v02)
 - [What the system must do](#what-the-system-must-do)
 - [Design principles](#design-principles)
@@ -82,7 +83,22 @@ Version 0.3 brings this document in line with the [design spec](../design/design
 - **[Risks](#risks-and-open-questions):** Q5, Q8 and Q9 are resolved, Q6 and Q7 are answered, and R6 to R9 come from the spec's section 9.
 - **[Roadmap](#roadmap):** the spec's milestone dates.
 
-The as-built details (the tool list, chunks, the answer-key graph and memory) are added when Release 1.0 is done.
+---
+
+## As built
+
+This section records what the code does today, so the rest of the document can be read against it. The version stays v0.3 until Release 1.0.
+
+- **Domain MCP server (⑧):** 22 tools, listed under [MCP tools](#mcp-tools-domain-server). Every one is read-only except `save_investigation`, and the free-form `cypher` and `sparql` tools are guarded.
+- **Chunks and vector indexes (⑥):**
+  - A build cuts every incident narrative into chunks of at most 350 words (most are one chunk): 8,628 `NarrativeChunk` nodes from 8,028 narratives. It also makes 3,813 `RuleChunk` nodes, one per rule paragraph and one per section for text no paragraph covers.
+  - Each chunk carries a 384-dimension embedding from the local model `BAAI/bge-small-en-v1.5`, and Neo4j holds two cosine vector indexes, `narrative_chunks` and `rule_chunks`. Chunk text is in Neo4j only. It is never written to RDF.
+  - `search_narratives` and `sections_for_topic` use the indexes when the embedding model is installed. Without it they say there is no vector index.
+- **The answer-key graph:** PHMSA's own significance flag is written to its own named graph, `answer-key`. GraphDB never receives that graph, the rdflib rules store never loads it, and the domain tools never read it. Test 4 and `ask cq2` read it from the build's files to check the project's rule against it.
+- **Saved investigations:** an `Investigation` node holds the question, the checked result, the evidence ledger and PROV-O properties, and links `ABOUT` its operators and `CITES` the records its claims cite. Each carries `saved_by`: `agent` when the project's agents save it after their own citation check, `client` when an MCP client saves it through `save_investigation`. Recall leaves client saves out unless asked, and flags an investigation made on an earlier build. A rebuild relinks saved investigations from their stored lists.
+- **Agents:** a single agent, and a supervisor with three specialists (graph analyst, rules expert, compliance checker) and a report writer. They use the domain server's tools only, and each specialist holds only its own. The official Neo4j MCP server runs read-only and is for people exploring the graph. The agents never use it, because of the limit described under [Security and privacy](#security-and-privacy).
+- **Spend guard:** `phmsa_kg.llm` is the one path to the API. One usage log, shared by every checkout, prices each call (cache writes, cache reads, prompts over 100,000 tokens and batches included). Nothing is sent once the logged spend reaches $25, or when a call would pass its purpose's ceiling. See [Cost](#cost).
+- **Planner app (⑩):** the Streamlit app serves 127.0.0.1:8501, asks a question through the orchestrator (single or multi-agent), draws the brief or answer with every cited record opening from the ledger, and lists saved investigations. Saved investigations read without an API key.
 
 ---
 
@@ -301,14 +317,15 @@ Neo4j 5 Community runs locally in Docker, with the Graph Data Science (Community
 - manufacturers (one name each, from the lookup table)
 - enforcement cases and their alleged violations, with violation categories
 - CFR sections (by IRI, with their cross-reference edges)
-- narrative chunks with a native vector index
-- investigations saved by the agents
+- narrative chunks and rule chunks, each with a native vector index
+- investigations saved by the agents or by an MCP client
 
 Every node carries its `iri`, which has a uniqueness constraint.
 
 - **Why local:** the GDS plugin is not available on AuraDB Free. Neo4j's serverless Aura Graph Analytics now works with AuraDB Free, so a cloud variant stays open for a later comparison with the local deployment.
 - **Access:** Community Edition has no roles, so clients enforce read-only ([D41](#key-decisions)). The official Neo4j MCP server runs in read-only mode, and the domain tools open read transactions only. The pipeline and the memory tool are the only writers, and the memory tool may write only `Investigation` nodes and their links.
-- **Memory:** heap of 1 GB (1.5 GB while GDS runs) and a page cache of 512 MB ([D37](#key-decisions)).
+- **Memory:** heap of 1.5 GB and a page cache of 512 MB ([D37](#key-decisions)). A full build peaks at about 1.4 GB of memory, and the idle container uses about 2.8 GiB.
+- **Vector indexes:** `narrative_chunks` and `rule_chunks`, cosine, 384 dimensions, created after the chunks load (see [As built](#as-built)).
 
 **Status:** Agreed (what lives here, local GDS, the vector index and read-only access).
 
@@ -349,18 +366,19 @@ The MCP layer is the only way agents, and any other MCP client, reach data.
 |---|---|---|---|
 | GraphDB MCP | Built into GraphDB (streamable HTTP at `/mcp` on the GraphDB port; shipped since GraphDB 10.8) | SPARQL queries (SELECT, CONSTRUCT, DESCRIBE), ontology schema, full-text and IRI discovery | Read |
 | Neo4j MCP | Official server ([neo4j/mcp](https://github.com/neo4j/mcp)) or the Neo4j Labs servers ([neo4j-contrib/mcp-neo4j](https://github.com/neo4j-contrib/mcp-neo4j)) | Read-only Cypher, schema | Read |
-| Domain MCP | Written for this project in Python (the MCP Python SDK) | Parameterized competency-question tools, ranking and explanations, narrative vector search, investigation memory | Read, plus memory writes |
+| Domain MCP | Written for this project in Python (the MCP Python SDK), stdio only | 22 tools: competency-question tools, ranking and explanations, rule tools, significance checks, narrative and rule vector search, record lookups, guarded `cypher` and `sparql`, investigation memory | Read, plus `save_investigation` |
 
 **Why a domain server when generic ones exist?**
 - **Reliability:** fixed, tested queries answer the known questions more reliably than text-to-query. They also return results in the evidence format ([Evidence item format](#evidence-item-format)), with the source IRIs attached.
 - **Fallback:** the generic servers stay available for questions the fixed tools don't cover (text-to-Cypher, text-to-SPARQL). They also provide the free-form GraphRAG baseline the fixed tools are compared against.
 - **Exploration:** Neo4j's [gds-agent](https://github.com/neo4j-contrib/gds-agent) MCP server is an optional extra for running graph algorithms freely.
+- **Who uses which:** the project's agents use the domain server only. The official Neo4j server runs read-only for people, and has a documented limit: Neo4j 5 Community cannot switch off `LOAD CSV` over http, so a read query could make the database fetch a web address ([MCP clients](../mcp-clients.md#a-known-limit-load-csv-over-http)).
 
 **Guardrails in every server:**
 - read-only access: a real read-only user on GraphDB, and for Neo4j Community the official server's read-only mode plus read transactions ([D41](#key-decisions))
-- query timeouts
-- row limits
-- no secrets in tool output
+- query timeouts (10 seconds in the domain server)
+- row limits (50 rows, and 20,000 bytes a result)
+- no secrets in tool output: passwords and the API key are removed from every error
 
 **Status:** Agreed (MCP servers, and the reuse-plus-domain-server split).
 
@@ -371,9 +389,9 @@ A Python orchestrator calls the Claude API. The roles were agreed in brainstormi
 | Role | Job | Tools |
 |---|---|---|
 | Supervisor | Breaks the question into steps, assigns specialists, enforces the citation rule, saves the investigation | None for data; `save_investigation` |
-| Graph analyst | Rankings, rates, communities, similar operators | Domain tools on Neo4j; read-only Cypher |
-| Rules expert | Rule sections, cross-references, definitions | Domain tools on GraphDB; SPARQL |
-| Compliance checker | Significance and SHACL checks on the cited records | `check_significance`, validation tools |
+| Graph analyst | Rankings, rates, communities, similar operators | Domain tools on Neo4j, and guarded `cypher` |
+| Rules expert | Rule sections, cross-references, definitions | Domain rule tools, and guarded `sparql` |
+| Compliance checker | Significance checks on the cited records | `check_significance`, `section_text`, `describe_record` |
 | Report writer | Turns evidence into the brief | None. It sees only the evidence ledger |
 
 **How it works:**
@@ -386,7 +404,7 @@ A Python orchestrator calls the Claude API. The roles were agreed in brainstormi
   - every rule section named appears in the cited evidence
 
   A failing claim goes back to the writer once. If it still fails, it is removed and listed as unsupported.
-- **Memory:** a finished investigation is saved to Neo4j (`Investigation` nodes linked to operators and cited records, with PROV-O metadata), so follow-up questions can build on it.
+- **Memory:** a finished investigation is saved to Neo4j (`Investigation` nodes linked to operators and cited records, with PROV-O metadata and `saved_by`), so follow-up questions can build on it. No model is given the save tool: the orchestrator saves after the citation check.
 
 **Build order:** a single agent with all the domain tools, the same evidence ledger and the same citation check comes first. It is also the middle configuration of test 6. The supervisor and the four specialists are then built on the same tools and ledger, and test 6 shows what the split adds.
 
@@ -409,7 +427,7 @@ A small Streamlit app has three parts:
 - the ranked brief
 - an evidence panel where every citation opens the underlying record (incident report, enforcement case or rule text)
 
-It talks only to the supervisor. For exploration without the agents, **other MCP clients** (for example Claude Desktop) connect straight to the MCP layer.
+It talks only to the orchestrator, which runs the single agent or the supervisor. A second tab lists saved investigations, and those read without an API key. A live question stops when the logged spend reaches the cap. For exploration without the agents, **other MCP clients** (for example Claude Desktop) connect straight to the MCP layer.
 
 **Status:** Agreed (Streamlit, [D18](#key-decisions), and the planner persona).
 
@@ -583,24 +601,32 @@ IRIs are minted from source keys, so every rebuild produces the same IRIs. A mil
 
 ### MCP tools (domain server)
 
-**Agreed.** All tools return the evidence format below. All are read-only except `save_investigation`.
+**As built.** 22 tools. All return the evidence format below and run read transactions, except `save_investigation`, the one write. Each tool stops after 10 seconds, and a failing tool returns an error result with secrets removed.
 
 | Tool | Answers | Inputs | Returns |
 |---|---|---|---|
-| `incident_rates` | CQ4 | dimension (`decade` or `material`); system, state, gathering type, cause, `as_of` (optional filters) | Incidents per 1,000 miles of onshore line pipe for each group, with the incidents and mileage records behind each number. Decade rates are per state; material rates are per company |
-| `incident_counts` | CQ4 | a field to group by (for example manufacturer); filters; `as_of` | Counts and shares, plus how many incidents fill that field at all (15.8% name a manufacturer) |
-| `operator_communities` | CQ5 | system, `as_of` | Communities with member operators and their shared causes |
-| `similar_operators` | CQ6 | operator, k, `as_of` | Look-alike operators, similarity scores, their later penalties |
-| `sections_for_topic` | CQ1 | topic (for example "corrosion control"), part | Sections, titles, text excerpts |
-| `follow_references` | CQ1 | section, depth | Cross-reference chain |
-| `cited_sections` | CQ3 | cause, `as_of` | Sections most often alleged in cases that name incidents with that cause, with outcomes where a final order was read |
-| `section_text` | CQ1, CQ3 | section or paragraph, date | The wording in force on that date and its version dates, or the "wording may differ" flag before the eCFR's history |
-| `check_significance` | CQ2 | incident | Significant or not, which criterion fired, the values used |
-| `narrative_evidence` | CQ7 | incident | Extracted facts with their spans, next to the coded fields |
-| `search_narratives` | Fuzzy questions | text, k, filters | Matching chunks with incident IRIs |
-| `rank_operators` | CQ8 | state, system, `as_of`, k | Ranked operator × system × state units with scores and model version |
-| `explain_score` | CQ8 | operator, `as_of` | Top factors with the facts behind each |
-| `save_investigation` / `recall_investigations` | Memory | brief and ledger / operator | Saved IRI / earlier investigations |
+| `rank_operators` | CQ8 | state, system, k, `as_of` | The top ranked units (operator, system and state) with risk scores and the model version |
+| `explain_score` | CQ8 | operator, state, system, `as_of` | The top factors of one saved score, each with its value and the facts behind it |
+| `incident_rates` | CQ4 | dimension (`decade` or `material`), system; state, cause, `as_of` | Incidents per 1,000 mile-years for each group, with the incidents and mileage behind each number. Decade rates can be per state; material rates are national |
+| `incident_counts` | CQ4 | field (`manufacturer`, `cause` or `material`), system; state, `as_of` | Counts and shares, and how many incidents fill that field at all |
+| `operator_communities` | CQ5 | system, `as_of` | The saved communities with size, top causes and up to 10 members |
+| `operator_community` | CQ5 | operator, system, `as_of` | The community one operator is in |
+| `similar_operators` | CQ6 | operator, k, `as_of` | Look-alike operators and their similarity |
+| `cited_sections` | CQ3 | cause category, system, `as_of` | Sections most often alleged in cases that name incidents with that cause |
+| `operator_profile` | CQ8 | operator, state, system, `as_of` | Incident counts, top causes, latest significant incidents and onshore miles |
+| `enforcement_history` | CQ8 | operator, since year, `as_of` | Cases by type, penalty totals and the most-cited sections, all alleged |
+| `find_operator` | name resolution | name, `as_of` | Up to 10 candidates with how each matched. It never picks one |
+| `sections_for_topic` | CQ1 | topic, part | Sections by title, then by meaning, with excerpts |
+| `follow_references` | CQ1 | section, depth (at most 3) | The cross-reference chain, at most 50 references |
+| `section_text` | CQ1, CQ3 | section, date | The wording in force on that date and every dated wording held, or the "wording may differ" flag |
+| `check_significance` | CQ2 | incident | Significant or not by the project's rule, which criterion fired, the values used |
+| `narrative_evidence` | CQ7 | incident, `as_of` | The coded cause, the narrative chunks, and any findings with quotes and offsets |
+| `search_narratives` | fuzzy questions | text, k; system, state, cause, `as_of` | The nearest narrative chunks by meaning, with their incidents |
+| `describe_record` | lookups | IRI | An allow-listed set of properties of one incident, case, alleged violation, section or operator |
+| `sparql` | free-form rules questions | query | A read-only SPARQL result over the rule graphs. SELECT, ASK, CONSTRUCT and DESCRIBE only; no `SERVICE`, no `FROM`, no unbounded property path; 50 rows. A query on GraphDB that names PHMSA's flag is refused |
+| `cypher` | free-form incident questions | query | One read statement in a read transaction, 50 rows. Refused: `LOAD CSV`, `USE`, every write clause, the apoc and gds plugins, more than one statement, and every `CALL` but four schema procedures |
+| `recall_investigations` | memory | operator, k, `include_client_saved` | Earlier investigations, newest first, each with `saved_by` and whether it was made on an earlier build |
+| `save_investigation` | memory | result, ledger, run | Saves a checked investigation (the one write) and returns its IRI. The citation check runs again, nothing is saved when a claim fails, and every save through the tool is marked `saved_by: client` |
 
 ### Evidence item format
 
@@ -800,7 +826,10 @@ This is what lets CQ7 ("which narrative text supports this cause?") and test 7 (
   - Only the pipeline writes to the stores, and the memory tool writes only investigations.
   - Agents never see database credentials.
 - **Untrusted text:** narratives and rule text are data, never instructions. Tool results are passed as data, and no agent has a tool with side effects beyond saving an investigation. There is no web access at query time.
-- **Network:** all services bind to localhost. The only outbound connection is to the Claude API.
+- **Network:** all services bind to localhost, and the MCP servers use stdio and open no port. The only outbound connection is to the Claude API.
+- **The answer key:** PHMSA's significance flag lives in the `answer-key` graph, which GraphDB never receives and no tool reads.
+- **The Neo4j server's `LOAD CSV` limit:** Neo4j 5 Community cannot turn off `LOAD CSV` over http. The official Neo4j MCP server could be led, by instructions planted in text, to make the database fetch a web address. The agents therefore use the domain server only, whose free-form `cypher` tool refuses `LOAD CSV`.
+- **Spend:** the guard described under [Cost](#cost).
 - **Secrets:** API keys come from the environment or the `ant` CLI login profile, never from files in the repository.
 
 ### Failures and retries
@@ -828,7 +857,7 @@ This is what lets CQ7 ("which narrative text supports this cause?") and test 7 (
 
 ### Cost
 
-**Budget:** $30 in total for all LLM use, enforced with a spend limit in the Claude Console. The plan below projects about $6, or about $13 if outputs run three times longer than planned.
+**Budget:** $30 in total for all LLM use, enforced with a spend limit in the Claude Console and by a spend guard in the code. The guard keeps one usage log for every checkout, prices cache writes, cache reads, long prompts and batches, stops everything at $25 of logged spend, and holds each purpose to its own ceiling. `phmsa-kg costs` reports the log. The plan below projects about $6, or about $13 if outputs run three times longer than planned.
 
 These are planning estimates at Claude Haiku 5.5 list prices: $0.10 input and $0.50 output per million tokens, $0.01 for cache reads, and half price for batches. Token counts are raised by 30% for Haiku 5.5's newer tokenizer, and thinking is kept low for extraction. The 200-narrative pilot replaces them with measured numbers before anything runs in full.
 
@@ -859,9 +888,9 @@ A larger model for one role is an option only if the pilot or test 6 shows Haiku
 | Service | How it runs | Default port | Notes |
 |---|---|---|---|
 | GraphDB Free | Docker Compose, capped memory (heap 1.5–2 GB) | 7200 | Needs a free license key, never committed. Built-in MCP endpoint at `/mcp`; confirm it is enabled in the Free edition (Q3). Security on, with a read-only user |
-| Neo4j 5 Community with GDS Community and APOC | Docker Compose, capped memory (heap 1 GB, page cache 512 MB) | 7474 (HTTP), 7687 (Bolt) | No roles in Community: read-only is enforced by the clients |
+| Neo4j 5 Community with GDS Community and APOC | Docker Compose, capped memory (heap 1.5 GB, page cache 512 MB) | 7474 (HTTP), 7687 (Bolt) | No roles in Community: read-only is enforced by the clients |
 | Pipeline | Python command-line tool | Not applicable | `make build` runs all stages; `make load`, `make eval` |
-| Domain MCP server | Python process (stdio for local clients) | Not applicable | Started by the orchestrator or by an MCP client |
+| Domain MCP server | Python process (stdio for local clients) | Not applicable | Started by an MCP client with `phmsa-kg mcp serve` |
 | Neo4j MCP server | Official server, in read-only mode | Not applicable | Read-only Cypher |
 | Planner app | Streamlit | 8501 | Talks to the orchestrator |
 
@@ -905,7 +934,7 @@ phmsa-knowledge-graph/
 │   ├── load/                        load GraphDB and Neo4j, reconcile counts
 │   ├── analytics/                   ⑦ per-mile rates, as-of features, GDS, risk scores, backtest
 │   ├── queries/                     SPARQL and Cypher files used by the tools and the gold answers
-│   ├── mcp_server/                  ⑧ the domain MCP server and its 15 tools
+│   ├── mcp_server/                  ⑧ the domain MCP server and its 22 tools
 │   ├── agents/                      ⑨ supervisor, specialists, evidence ledger, citation check
 │   │   └── prompts/
 │   ├── app/                         ⑩ Streamlit planner app
@@ -969,7 +998,7 @@ These are estimates from the profiled data. They show that everything fits comfo
 
 **What to revisit as the system grows:**
 - incremental loads instead of rebuilds (if the data grows a lot)
-- a hosted deployment, compared with the local one
+- a hosted deployment: the [written comparison](../evaluation/deployment-comparison.md) recommends staying local
 - more CFR parts: 193 (LNG, cited 448 times), 199 (drug and alcohol testing, 213), 194 (oil spill response plans, 90) and 190 (enforcement procedures, 30)
 - distribution incidents (currently out of scope)
 
