@@ -544,13 +544,13 @@ Today `agents/single.py` runs one investigator loop (`client.beta.messages.tool_
 - Test: `tests/test_brief.py`, `tests/test_ledger.py`, `tests/test_memory.py`, `tests/test_mcp_client.py`
 
 **Interfaces:**
-- `mcp_client.open_tools(servers=("domain", "neo4j")) -> ToolBox`, an async context manager that starts the domain server (`phmsa-kg mcp serve`) and the read-only Neo4j server over stdio.
+- `mcp_client.open_tools() -> ToolBox`, an async context manager that starts the domain server (`phmsa-kg mcp serve`) over stdio. The agents never use the official Neo4j server: its `read-cypher` can run `LOAD CSV` over http, which Neo4j 5 Community can't switch off (Task 7, `docs/mcp-clients.md`). Free-form Cypher goes through the domain server's own `cypher` tool instead (below).
   - `ToolBox.runner_tools(ledger, names, trace)` gives tool-runner tools that call the MCP tool, record the result in the ledger, and return the ledger item, evidence ID included. A model can only ever see what the ledger holds.
   - Use the SDK's `anthropic.lib.tools.mcp.async_mcp_tool` over a session wrapper that does the recording, or a hand-written async tool if the helper can't wrap.
-  - The Neo4j server's `read-cypher` result becomes evidence too: its rows are the values (50 at most), and every string in them that starts with the project's IRI base is a source.
+  - The domain server gains `cypher(query)`, the guarded free-form fallback beside `sparql`: a read transaction with the usual timeout and row, size and secret guards; it refuses `LOAD CSV`, any `CALL` except `db.labels`, `db.relationshipTypes`, `db.propertyKeys` and `db.schema.visualization`, and anything that isn't a read (checked on the query text after comments and string literals are removed). Its rows are the values (50 at most), and every string in them that starts with the project's IRI base is a source.
   - `MAX_TOOL_CALLS = 40` per investigation. Past it, a tool returns an error result.
   - Each tool call is traced: its name, argument hash and result size.
-- `run_brief(question, state, system, ...)` (CQ8) keeps its behavior, now over MCP. New: `answer(question, as_of=None, ...) -> Answer`, for any question, with every tool, `read-cypher` and `sparql` included. The prompt says to prefer the domain tools (D9).
+- `run_brief(question, state, system, ...)` (CQ8) keeps its behavior, now over MCP. New: `answer(question, as_of=None, ...) -> Answer`, for any question, with every domain tool, `cypher` and `sparql` included. The prompt says to prefer the domain tools (D9).
 - `Answer(question, as_of, build_id, claims: list[Claim], result: AnswerResult, caveats, removed_claims)`:
   - a `Claim` is text with evidence IDs
   - `AnswerResult(kind: "list" | "number" | "yes_no" | "ranking", items: list[str], value: float | bool | None)` is the structured part that test 6 scores (Decision 3)
@@ -564,7 +564,7 @@ Today `agents/single.py` runs one investigator loop (`client.beta.messages.tool_
 
 - [ ] **Step 1: Write failing tests,** with `FakeClient` made async and the real server over `StubDriver` through the in-memory session:
   - `test_every_tool_result_is_in_the_ledger_before_the_model_sees_it`: what the runner returns equals the ledger item.
-  - `test_read_cypher_rows_become_evidence_with_iri_sources`
+  - `test_cypher_rows_become_evidence_with_iri_sources`, and `test_cypher_refuses_load_csv_and_procedure_calls` (including `load csv` in lower case, split across lines, and after a comment)
   - `test_tool_calls_stop_at_the_cap`
   - `test_writer_runs_at_high_effort`
   - `test_a_claim_of_a_violation_without_alleged_fails`
