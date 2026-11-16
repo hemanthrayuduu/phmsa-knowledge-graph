@@ -6,6 +6,7 @@ the extraction can ask the model again when the shapes refuse it.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +24,7 @@ from phmsa_kg.ids import finding_iri, run_iri
 # What the shapes say when a quote is a passage too long to be a quote: the same words as `kg:FindingShape`.
 QUOTE_TOO_LONG = "A finding's quote is a short passage of the narrative: at most 600 characters, and not blank."
 READ_ALL = "read all"
+log = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -67,8 +69,14 @@ def read_all_decided(path: Path | None = None) -> dict[str, Any] | None:
     path = Path(path) if path is not None else config.NARRATIVE_DECISION_FILE
     if not path.exists():
         return None
-    record = json.loads(path.read_text())
-    if record.get("decision") != READ_ALL or record.get("prompt_version", config.NARRATIVE_PROMPT) != config.NARRATIVE_PROMPT:
+    try:
+        record = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        record = None
+    if not isinstance(record, dict):
+        log.warning("%s is not a readable decision: read as no decision", path)
+        return None
+    if record.get("decision") != READ_ALL or record.get("prompt_version") != config.NARRATIVE_PROMPT:
         return None
     return record  # type: ignore[no-any-return]
 
@@ -90,10 +98,14 @@ def build_findings(facts: FactSet, texts: dict[str, str],
         cause = by_iri[cause_iri]
         return by_iri[cause.broader_iri].label if cause.broader_iri else cause.label
 
-    run, model = str(decision.get("run", "unknown")), str(decision.get("model", narratives.MODEL))
+    fallback, model = str(decision.get("batch_run") or "unknown"), str(decision.get("model", narratives.MODEL))
     version = str(decision.get("prompt_version", narratives.VERSION))
     incidents = sorted((i for i in facts.incidents if i.iri in texts), key=lambda i: i.iri)
     read = narratives.cached_readings([i.iri for i in incidents], texts)
+
+    def run_of(iri: str) -> str:  # the batch run that read this incident (PROV activity), not the decision's run
+        return read.batch_run.get(iri) or fallback
+
     found: list[NarrativeFinding] = []
     readings: list[NarrativeReadingFact] = []
     for incident in incidents:
@@ -103,10 +115,10 @@ def build_findings(facts: FactSet, texts: dict[str, str],
         for n, item in enumerate(checked.findings):
             found.append(NarrativeFinding(
                 iri=finding_iri(incident.iri, version, n), incident_iri=incident.iri, type=item.type,  # type: ignore[arg-type]
-                quote=item.quote, start=item.start, end=item.end, run=run, model=model, prompt_version=version))
+                quote=item.quote, start=item.start, end=item.end, run=run_of(incident.iri), model=model, prompt_version=version))
         if checked.cause_category:
             category, own = checked.cause_category, coded(incident.cause_iri)
             same = narratives.canonical_category(category) == narratives.canonical_category(own)
             readings.append(NarrativeReadingFact(incident_iri=incident.iri, category=own if same else category,
-                                                 run=run, model=model, prompt_version=version))
+                                                 run=run_of(incident.iri), model=model, prompt_version=version))
     return found, readings

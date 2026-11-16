@@ -23,6 +23,8 @@ from phmsa_kg.validate.gate import GateFailed, run_gate
 
 MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
 RUN = "20261120T140311Z-a1b2"
+BATCH = "20261119T090000Z-c3d4"
+SHA = "ab" * 32
 
 
 # --- scoring ---
@@ -119,16 +121,66 @@ def test_the_read_all_decision_from_a_filled_sheet(tmp_path):
     below = test2.decide(test2.read_checks(path))
     assert below.share == 0.89 and below.read_all is False  # the bar is 90% of the findings checked
     out = tmp_path / "narrative-decision.json"
-    test2.write_decision(out, decision, run=RUN)
+    test2.write_decision(out, decision, run=RUN, batch_run=BATCH, sheet_sha256=SHA)
     record = json.loads(out.read_text())
     assert record["decision"] == "read all" and record["correct"] == 90 and record["checked"] == 100
     assert record["model"] == "claude-haiku-5-5" and record["prompt_version"] == "narrative-v1" and record["run"] == RUN
-    test2.write_decision(out, below, run=RUN)
+    test2.write_decision(out, below, run=RUN, batch_run=BATCH, sheet_sha256=SHA, replace=True)
     assert json.loads(out.read_text())["decision"] == "stop"
     assert findings.read_all_decided(out) is None  # stop
-    test2.write_decision(out, decision, run=RUN)
+    test2.write_decision(out, decision, run=RUN, batch_run=BATCH, sheet_sha256=SHA, replace=True)
     assert findings.read_all_decided(out)["run"] == RUN
     assert findings.read_all_decided(tmp_path / "absent.json") is None
+
+
+def test_a_second_decision_needs_replace_and_records_the_batch_run_and_the_sheet(tmp_path):
+    path = tmp_path / "findings-check.csv"
+    fill(path, 90)
+    decision = test2.decide(test2.read_checks(path))
+    out = tmp_path / "narrative-decision.json"
+    sha = test2.sheet_checksum(path)
+    test2.write_decision(out, decision, run=RUN, batch_run=BATCH, sheet_sha256=sha)
+    record = json.loads(out.read_text())
+    assert (record["batch_run"], record["sheet_sha256"], record["prompt_version"]) == (BATCH, sha, "narrative-v1")
+    assert len(sha) == 64 and sha == test2.sheet_checksum(path)
+    fill(path, 50)  # another sheet, another decision
+    other = test2.decide(test2.read_checks(path))
+    before = out.read_text()
+    with pytest.raises(test2.DecisionExists):
+        test2.write_decision(out, other, run=RUN, batch_run=BATCH, sheet_sha256=test2.sheet_checksum(path))
+    assert out.read_text() == before  # not overwritten
+    test2.write_decision(out, other, run=RUN, batch_run=BATCH, sheet_sha256=test2.sheet_checksum(path), replace=True)
+    assert json.loads(out.read_text())["decision"] == "stop"
+
+
+def test_a_sheet_of_another_prompt_version_or_other_findings_is_refused(tmp_path, monkeypatch):
+    kept = made_up(per_type=30)
+    path = tmp_path / "findings-check.csv"
+    rows = test2.sheet_rows(kept)
+    for row in rows:
+        row["correct"] = "yes"
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=test2.SHEET_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    assert len(test2.read_checks(path, kept)) == 120  # this sheet is for these readings
+    monkeypatch.setattr(narratives, "VERSION", "narrative-v2")
+    with pytest.raises(test2.SheetStale):
+        test2.read_checks(path, kept)  # a v1 sheet under v2
+    monkeypatch.undo()
+    with pytest.raises(test2.SheetStale):
+        test2.read_checks(path, dict(list(kept.items())[:3]))  # findings the readings no longer hold
+
+
+def test_a_decision_without_a_prompt_version_or_with_broken_json_does_not_open_the_gate(tmp_path, caplog):
+    bare = tmp_path / "bare.json"
+    bare.write_text(json.dumps({"decision": "read all", "run": RUN}))
+    assert findings.read_all_decided(bare) is None
+    broken = tmp_path / "broken.json"
+    broken.write_text('{"decision": "read all", ')
+    with caplog.at_level("WARNING"):
+        assert findings.read_all_decided(broken) is None
+    assert "broken.json" in caplog.text
 
 
 def test_a_sheet_that_is_not_all_checked_gives_no_decision(tmp_path):
@@ -147,6 +199,23 @@ def test_a_sheet_that_is_not_all_checked_gives_no_decision(tmp_path):
         test2.read_checks(empty)
 
 
+def test_test_2_scores_the_first_reading_and_reports_first_pass_failures(tmp_path):
+    from test_extract_narratives import LONG, LONG_TEXT, Replies
+
+    (iri,) = three("q")[0][:1]
+    bad = reading([("contributing_condition", LONG)], category="CORROSION FAILURE", incident=iri)
+    fixed = reading([("contributing_condition", "Crews found wall loss.")], category="EXCAVATION DAMAGE",
+                    detail="EXCAVATION DAMAGE BY THIRD PARTY", incident=iri)
+    client = client_for(NarrativeBatches({iri: bad}), Replies(fixed).create)
+    narratives.extract(client, [iri], {iri: LONG_TEXT}, purpose="narrative-pilot", poll_seconds=0)
+    extraction = narratives.cached_readings([iri], {iri: LONG_TEXT})
+    result = test2.run(extraction, {iri: "CORROSION FAILURE"}, 1)
+    assert result.scores["CORROSION FAILURE"].f1 == 1.0  # the first cause, not the second try's
+    assert (result.first_failed, result.reasked) == (1, 1)
+    assert result.stats.by_type == {"contributing_condition": 1}  # the findings are the re-asked ones
+    assert "1 first-pass failures" in test2.render(result) and "1 re-asks" in test2.render(result)
+
+
 def test_the_report_holds_counts_and_scores_only(tmp_path):
     result = test2.Test2Result(narratives=3, stats=test2.finding_stats(made_up(per_type=1)),
                                scores=test2.f1_per_category({"a": "CORROSION FAILURE"}, {"a": "CORROSION FAILURE"}),
@@ -155,6 +224,8 @@ def test_the_report_holds_counts_and_scores_only(tmp_path):
     assert "narrative-v1" in report and "no hand check yet" in report.lower() and "sentence number" not in report
     decided = test2.render(test2.Test2Result(**{**result.__dict__, "decision": test2.decide([True] * 9 + [False])}))
     assert "read all" in decided and "90" in decided
+    assert "point estimate" in decided and "24 checked per type" in decided and "interval" in decided
+    assert "first-pass failures" in report and "re-asks" in report
 
 
 # --- findings in the build, only with the decision ---
@@ -197,7 +268,9 @@ def test_findings_reach_the_graph_with_provenance(tiny_facts, tmp_path):
     assert [(f.type, f.iri) for f in found] == [("action_taken", f"{iri}/finding/narrative-v1/0"),
                                                 ("missed_by_inspection", f"{iri}/finding/narrative-v1/1")]
     assert all(texts[iri][f.start:f.end].lower() == f.quote.lower() for f in found)
-    assert all((f.run, f.model, f.prompt_version) == (RUN, "claude-haiku-5-5", "narrative-v1") for f in found)
+    batch = narratives.cached_readings([iri], texts).batch_run[iri]  # the extraction's batch, not the decision's run
+    assert batch and batch != RUN
+    assert all((f.run, f.model, f.prompt_version) == (batch, "claude-haiku-5-5", "narrative-v1") for f in found)
     # the model read CORROSION FAILURE; PHMSA coded MATERIAL FAILURE: the reading is kept as read
     assert [(r.incident_iri, r.category) for r in read] == [(iri, "CORROSION FAILURE")]
     facts = tiny_facts.model_copy(update={"findings": found, "readings": read})
@@ -213,7 +286,7 @@ def test_findings_reach_the_graph_with_provenance(tiny_facts, tmp_path):
     names = {graph_name(str(s), str(p)) for s, p, o in graph if str(p) in {str(KG.hasFinding), str(KG.readCauseCategory),
                                                                           str(KG.quote)}}
     assert names == {"extraction"} and graph_name(found[0].iri, str(RDF.type)) == "extraction"
-    activity = URIRef(run_iri(RUN))
+    activity = URIRef(run_iri(batch))
     assert graph.value(first, PROV.wasGeneratedBy) == activity and (activity, RDF.type, PROV.Activity) in graph
     agent = graph.value(activity, PROV.wasAssociatedWith)
     assert "claude-haiku-5-5" in str(agent) and (agent, RDF.type, PROV.SoftwareAgent) in graph
@@ -331,3 +404,14 @@ def test_eval_test2_writes_a_sheet_then_a_report_and_a_decision_without_text(tmp
     assert json.loads((tmp_path / "narrative-decision.json").read_text())["decision"] == "read all"
     report = (tmp_path / "report.md").read_text()
     assert "read all" in report and "The line was shut" not in report and "http" not in report
+    record = json.loads((tmp_path / "narrative-decision.json").read_text())
+    assert record["batch_run"] and record["sheet_sha256"] == test2.sheet_checksum(tmp_path / "findings-check.csv")
+    assert cli.main(["eval", "test2"]) == 0  # the same sheet again: the same decision, nothing overwritten
+    with (tmp_path / "findings-check.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=test2.SHEET_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows({**row, "correct": "no"} for row in rows)
+    assert cli.main(["eval", "test2"]) == 1 and "--replace" in capsys.readouterr().err
+    assert json.loads((tmp_path / "narrative-decision.json").read_text())["decision"] == "read all"
+    assert cli.main(["eval", "test2", "--replace"]) == 0
+    assert json.loads((tmp_path / "narrative-decision.json").read_text())["decision"] == "stop"

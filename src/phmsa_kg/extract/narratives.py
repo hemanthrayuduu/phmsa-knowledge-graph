@@ -159,7 +159,10 @@ class Extraction:
     missing: list[str] = field(default_factory=list)  # incidents with no text, or no usable reply
     name_candidates: int = 0  # kept quotes holding an honorific and a name, counted for the privacy pass
     quotes_checked: int = 0  # every finding the model gave of one of the five types
-    reasked: int = 0  # single calls made for a finding the shapes refused
+    reasked: int = 0  # re-asks about a finding the shapes refused (single calls, or replayed from the cache)
+    first_failed: int = 0  # findings the shapes refused in the first replies, before any re-ask
+    first_cause: dict[str, str | None] = field(default_factory=dict)  # the cause of each FIRST reply (what test 2 scores)
+    batch_run: dict[str, str] = field(default_factory=dict)  # the batch run that read each incident
 
 
 def load_prompt(version: str = VERSION) -> str:
@@ -280,32 +283,52 @@ def _reask(client: Any, params: dict[str, Any], result: Any, problems: Sequence[
 def _settle(client: Any, iri: str, text: str, params: dict[str, Any], result: Any, run: Extraction, *,
             purpose: str, trace: Trace, cache: ResultCache) -> None:
     """Check one reply, ask again about a finding the shapes refuse (twice at most, and only with a client), drop what
-    still fails, and record the outcome in `run`. The corrected reading, when the re-ask improves it, replaces the
-    cached one, so a build and test 2 see the reading the pilot ended with."""
+    still fails, and record the outcome in `run`. The first reply stays under its own cache key and each re-ask is
+    cached under `key-reask-N`, so test 2 scores the model as it first answered and a later run replays the re-asks
+    for nothing. When the re-asks can't fix a reading, a `key-gave-up` marker stops later runs paying to ask again."""
     reading = parse_reply(result)
     if reading is None:
         run.missing.append(iri)
         return
+    base = cache.key_for(params, VERSION)
+    stamp = result.get("batch_run") if isinstance(result, dict) else None
+    if stamp:
+        run.batch_run[iri] = str(stamp)
     kept, dropped, checked, repeats = _check(reading, text, CAUSES)
     problems = shapes.shacl_problems(iri, kept.findings)
-    first_count, rounds = len(problems), 0
-    while problems and client is not None and rounds < RE_ASKS:
+    run.first_cause[iri] = kept.cause_category
+    run.first_failed += len(problems)
+    rounds, gave_up = 0, cache.get(base + "-gave-up") is not None
+    while problems and rounds < RE_ASKS:
         rounds += 1
-        run.reasked += 1
-        try:
-            reply = _reask(client, params, result, [(kept.findings[n].type, messages) for n, messages in
-                                                    sorted(problems.items())], purpose=purpose, trace=trace,
-                           custom_id=iri)
-        except calls.LLMFailure:
-            break
+        reply = cache.get(f"{base}-reask-{rounds}")
+        if reply is None:
+            if client is None or gave_up:
+                break
+            try:
+                reply = _reask(client, params, result, [(kept.findings[n].type, messages) for n, messages in
+                                                        sorted(problems.items())], purpose=purpose, trace=trace,
+                               custom_id=iri)
+            except calls.LLMFailure:
+                cache.put(base + "-gave-up", {"gave_up": True})
+                gave_up = True
+                break
+            again = parse_reply(reply)
+            if again is None:
+                cache.put(base + "-gave-up", {"gave_up": True})
+                gave_up = True
+                break
+            reply = to_plain(reply)
+            cache.put(f"{base}-reask-{rounds}", reply)
         again = parse_reply(reply)
         if again is None:
             break
+        run.reasked += 1
         result, reading = reply, again
         kept, dropped, checked, repeats = _check(reading, text, CAUSES)
         problems = shapes.shacl_problems(iri, kept.findings)
-    if rounds and len(problems) < first_count:
-        cache.put(cache.key_for(params, VERSION), to_plain(result))
+    if problems and client is not None and not gave_up:
+        cache.put(base + "-gave-up", {"gave_up": True})
     if problems:
         dropped += [Dropped(iri, SHACL)] * len(problems)
         kept = CheckedReading(kept.incident, kept.cause_category, kept.cause_detail,

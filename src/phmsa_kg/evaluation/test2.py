@@ -40,6 +40,14 @@ class SheetHasChecks(RuntimeError):
     """The sheet already holds checks, and writing a blank one would erase the maintainer's work."""
 
 
+class SheetStale(RuntimeError):
+    """The sheet holds findings that aren't in the current readings, or that carry another prompt version."""
+
+
+class DecisionExists(RuntimeError):
+    """A decision is already recorded; replacing it needs `--replace`."""
+
+
 class SheetIncomplete(RuntimeError):
     """Some of the sampled findings aren't checked yet, so no share can be taken."""
 
@@ -76,6 +84,8 @@ class Test2Result:
     missing: int  # narratives with no usable reply
     name_candidates: int  # kept quotes the name finder flags, for the privacy pass
     decision: Decision | None  # None until the hand check is filled in
+    first_failed: int = 0  # findings the shapes refused in the model's first replies
+    reasked: int = 0  # re-asks made about them
 
 
 # --- the cause reading ---
@@ -159,13 +169,29 @@ def any_checked(path: Path) -> bool:
     return Path(path).exists() and _filled(path)
 
 
-def read_checks(path: Path) -> list[bool]:
+def _current_findings(kept: Mapping[str, CheckedReading]) -> set[str]:
+    return {finding_iri(iri, narratives.VERSION, n) for iri, reading in kept.items()
+            for n, _ in enumerate(reading.findings)}
+
+
+def sheet_checksum(path: Path) -> str:
+    """The SHA-256 of the sheet file as filled in, recorded in the decision."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def read_checks(path: Path, kept: Mapping[str, CheckedReading] | None = None) -> list[bool]:
     """Every row's `correct` as a bool. Raises SheetIncomplete when a row is blank (or there are no rows), and BadCheck
-    for a cell that is neither yes nor no (the message names the row, never a quote)."""
+    for a cell that is neither yes nor no (the message names the row, never a quote). With `kept` (the current
+    readings), raises SheetStale unless every finding IRI on the sheet carries the current prompt version and names a
+    finding in those readings."""
     checks: list[bool] = []
-    blank = 0
+    blank = stale = 0
+    current = _current_findings(kept) if kept is not None else None
     with Path(path).open(newline="") as handle:
         for number, row in enumerate(csv.DictReader(handle), start=2):
+            if current is not None and row.get("finding") not in current:
+                stale += 1
+                continue
             cell = (row.get("correct") or "").strip().lower()
             if not cell:
                 blank += 1
@@ -175,6 +201,9 @@ def read_checks(path: Path) -> list[bool]:
                 checks.append(False)
             else:
                 raise BadCheck(f"{path} row {number}: {cell!r} is neither yes nor no")
+    if stale:
+        raise SheetStale(f"{stale} findings on the sheet aren't findings of the current readings under prompt "
+                         f"{narratives.VERSION}: write a new sheet (eval test2 --sheet)")
     if blank or not checks:
         raise SheetIncomplete(f"{blank} of {blank + len(checks)} findings on the sheet aren't checked yet")
     return checks
@@ -200,15 +229,30 @@ def decide(checks: list[bool]) -> Decision:
                     read_all=bool(checked) and correct * 10 >= checked * 9)
 
 
-def write_decision(path: Path, decision: Decision, *, run: str) -> None:
-    """`data/narrative-decision.json`: the decision the build reads (D40), with the evidence and the run that decided."""
+def write_decision(path: Path, decision: Decision, *, run: str, batch_run: str, sheet_sha256: str,
+                   replace: bool = False) -> bool:
+    """`data/narrative-decision.json`: the decision the build reads (D40), with the evidence, the prompt version, the
+    checksum of the filled sheet it came from, the extraction's batch run, and the run that decided. An existing
+    decision is not overwritten unless `replace` (DecisionExists); one for the same sheet, prompt and batch run is
+    left as it is. Returns whether the file was written."""
+    path = Path(path)
+    if path.exists() and not replace:
+        try:
+            old = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            old = {}
+        if (old.get("sheet_sha256"), old.get("prompt_version"), old.get("batch_run")) == (
+                sheet_sha256, narratives.VERSION, batch_run):
+            return False
+        raise DecisionExists(f"{path} already holds a decision: run with --replace to overwrite it")
     record = {"decision": "read all" if decision.read_all else "stop", "correct": decision.correct,
               "checked": decision.checked, "share": round(decision.share, 4),
               "interval": [round(decision.low, 4), round(decision.high, 4)], "bar": BAR,
-              "model": narratives.MODEL, "prompt_version": narratives.VERSION, "run": run,
-              "decided_at": datetime.now(UTC).isoformat(timespec="seconds")}
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(record, indent=2) + "\n")
+              "model": narratives.MODEL, "prompt_version": narratives.VERSION, "run": run, "batch_run": batch_run,
+              "sheet_sha256": sheet_sha256, "decided_at": datetime.now(UTC).isoformat(timespec="seconds")}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2) + "\n")
+    return True
 
 
 # --- the inputs and the report ---
@@ -236,12 +280,13 @@ def coded_categories(iris: Iterable[str]) -> dict[str, str]:
 def run(extraction: narratives.Extraction, coded: Mapping[str, str], pilot: int, decision: Decision | None = None
         ) -> Test2Result:
     """Score the model's readings (`extraction`, from the cache) against the coded causes of the pilot's narratives."""
-    predicted = {iri: reading.cause_category for iri, reading in extraction.kept.items() if reading.cause_category}
+    predicted = {iri: label for iri, label in extraction.first_cause.items() if label}  # as the model first answered
     gold = {iri: label for iri, label in coded.items()}
     return Test2Result(
         narratives=pilot, stats=finding_stats(extraction.kept), scores=f1_per_category(gold, predicted),
         compared=len(predicted), dropped=sum(len(found) for found in extraction.dropped.values()),
-        missing=len(extraction.missing), name_candidates=extraction.name_candidates, decision=decision)
+        missing=len(extraction.missing), name_candidates=extraction.name_candidates, decision=decision,
+        first_failed=extraction.first_failed, reasked=extraction.reasked)
 
 
 def _share(part: int, whole: int) -> str:
@@ -265,6 +310,9 @@ def render(result: Test2Result) -> str:
              f"- Without a usable reply: {result.missing}",
              (f"- Dropped by the checks (a cause pair that isn't PHMSA's, a type, a quote not in the text, a repeat, or "
               f"the shapes): {result.dropped}"),
+             (f"- Findings the shapes refused in the model's first replies: {result.first_failed} first-pass failures, "
+              f"{result.reasked} re-asks. The cause scored below is the first reply's, before any re-ask; the "
+              "findings counted and checked are the ones kept after the re-asks."),
              f"- Kept quotes the name finder flags, for the privacy pass: {result.name_candidates}", "",
              "## Findings", "",
              f"- Narratives with at least one finding: {_share(stats.with_findings, stats.narratives)}",
@@ -290,6 +338,9 @@ def render(result: Test2Result) -> str:
         d = result.decision
         lines += [(f"{d.correct} of {d.checked} findings checked are correct: {100 * d.share:.1f}% "
                    f"(95% interval {100 * d.low:.1f}% to {100 * d.high:.1f}%). The bar is {100 * BAR:.0f}%."), "",
+                  (f"The gate uses the point estimate of the checked share (at least {100 * BAR:.0f}%); the Wilson "
+                   f"interval is reported beside it, not used. The share is type-balanced: up to {PER_TYPE} checked per "
+                   "type, so a rare type counts as much as a common one."), "",
                   f"**Decision: {'read all' if d.read_all else 'stop'}.** " +
                   ("The findings of all the narratives are read into the graph." if d.read_all else
                    "No finding reaches the graph; CQ7 is answered by searching the narratives and reading the one "

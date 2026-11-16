@@ -17,6 +17,7 @@ from phmsa_kg.facts import findings
 from phmsa_kg.facts.models import Cause, FactSet, Incident
 from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
 from phmsa_kg.llm import calls, spend
+from phmsa_kg.llm.cache import ResultCache
 
 PROMPT = "an instruction block"
 # (hazardous liquid, gas transmission) incidents with a narrative, by the category PHMSA coded
@@ -316,6 +317,41 @@ def test_a_reask_that_fixes_the_finding_keeps_it_and_the_fix_is_cached():
     assert [LONG_TEXT[f.start:f.end] for f in run.kept[iri].findings] == ["Crews found wall loss."]
     again = narratives.cached_readings([iri], {iri: LONG_TEXT})  # no client: the corrected reading is what is cached
     assert again.kept == run.kept and again.dropped == {}
+
+
+def test_the_first_reading_stays_beside_its_reask():
+    (iri,) = three("b")[0][:1]
+    bad = reading([("contributing_condition", LONG)], incident=iri)
+    fixed = reading([("contributing_condition", "Crews found wall loss.")], category="EXCAVATION DAMAGE",
+                    detail="EXCAVATION DAMAGE BY THIRD PARTY", incident=iri)
+    client = client_for(NarrativeBatches({iri: bad}), Replies(fixed).create)
+    run = narratives.extract(client, [iri], {iri: LONG_TEXT}, purpose="narrative-pilot", poll_seconds=0)
+    cached = narratives.cached_readings([iri], {iri: LONG_TEXT})  # no client: the re-ask is replayed from its own key
+    for got in (run, cached):
+        assert got.first_cause[iri] == "CORROSION FAILURE" and got.kept[iri].cause_category == "EXCAVATION DAMAGE"
+        assert (got.first_failed, got.reasked) == (1, 1)
+    cache = ResultCache(narratives.CACHE_NAME)
+    key = cache.key_for(narratives.requests_for([iri], {iri: LONG_TEXT}, narratives.load_prompt())[iri],
+                        narratives.VERSION)
+    assert narratives.parse_reply(cache.get(key)).cause_category == "CORROSION FAILURE"  # the first reply is untouched
+    assert narratives.parse_reply(cache.get(key + "-reask-1")).cause_category == "EXCAVATION DAMAGE"
+    assert cache.get(key + "-reask-2") is None
+    assert cached.batch_run[iri] and cached.batch_run[iri] == run.batch_run[iri]  # the batch that read it
+
+
+def test_a_reading_the_reasks_cannot_fix_is_marked_so_later_runs_do_not_ask_again():
+    (iri,) = three("g")[0][:1]
+    asked = []
+
+    def unparseable(**params):
+        asked.append(params)
+        return message(text="not json", u=usage(900, 150))
+
+    client = client_for(NarrativeBatches({iri: reading([("action_taken", LONG)], incident=iri)}), unparseable)
+    first = narratives.extract(client, [iri], {iri: LONG_TEXT}, purpose="narrative-pilot", poll_seconds=0)
+    again = narratives.extract(client, [iri], {iri: LONG_TEXT}, purpose="narrative-pilot", poll_seconds=0)
+    assert len(asked) == 1 and first.kept == again.kept  # the second run did not pay for another try
+    assert again.kept[iri].findings == [] and [d.reason for d in again.dropped[iri]] == [narratives.SHACL]
 
 
 def test_without_a_client_a_failing_finding_is_dropped_and_logged():

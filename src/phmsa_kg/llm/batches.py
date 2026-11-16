@@ -99,7 +99,7 @@ def run_batch(client: Any, requests: dict[str, dict[str, Any]], *, purpose: str,
                     calls.review_entry("truncations.jsonl", request_hash=calls.request_hash(pending[custom_id]),
                                        purpose=purpose, custom_id=custom_id, run_id=run_id)
                 else:
-                    plain = to_plain(message)
+                    plain = {**to_plain(message), "batch_run": run_id}  # which batch run read it, for provenance
                     cache.put(cache.key_for(pending[custom_id], prompt_version), plain)
                     results[custom_id] = plain
         spend.release(reservation_id)

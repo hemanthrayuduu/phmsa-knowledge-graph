@@ -611,10 +611,14 @@ def eval_test2_command(args: argparse.Namespace) -> int:
             return 0
         decision = None
         if test2.any_checked(config.FINDINGS_CHECK_FILE):
-            decision = test2.decide(test2.read_checks(config.FINDINGS_CHECK_FILE))
-            test2.write_decision(config.NARRATIVE_DECISION_FILE, decision, run=new_run_id())
+            decision = test2.decide(test2.read_checks(config.FINDINGS_CHECK_FILE, extraction.kept))
+            runs = sorted(set(extraction.batch_run.values()))
+            test2.write_decision(config.NARRATIVE_DECISION_FILE, decision, run=new_run_id(),
+                                 batch_run=runs[-1] if runs else "unknown",
+                                 sheet_sha256=test2.sheet_checksum(config.FINDINGS_CHECK_FILE), replace=args.replace)
         result = test2.run(extraction, test2.coded_categories(iris), len(iris), decision)
-    except (test2.SheetHasChecks, test2.SheetIncomplete, test2.BadCheck, FileNotFoundError) as failure:
+    except (test2.SheetHasChecks, test2.SheetIncomplete, test2.SheetStale, test2.DecisionExists, test2.BadCheck,
+            FileNotFoundError) as failure:
         print(f"eval test2 stopped: {failure}", file=sys.stderr)
         return 1
     test2.write_report(test2.REPORT_FILE, result)
@@ -1061,6 +1065,8 @@ def main(argv: list[str] | None = None) -> int:
     narrative_test.add_argument("--sheet", action="store_true",
                                 help="write the hand-check sheet benchmark/narratives/findings-check.csv (refused "
                                      "when it already holds checks)")
+    narrative_test.add_argument("--replace", action="store_true",
+                                help="overwrite an existing data/narrative-decision.json")
     qa_test = evaluation.add_parser("qa", help="test 6: answer the 80 questions with a setup and score them against "
                                                "gold answers pinned to one build")
     qa_test.add_argument("--setup", choices=["vector", "single", "multi"], default="vector")
