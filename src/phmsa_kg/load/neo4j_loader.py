@@ -46,12 +46,13 @@ MATCH (o:Operator {iri: iri})
 MERGE (i)-[:ABOUT]->(o)
 """
 
-# One pass over the nodes for every investigation's sources: a source can carry any label, so it is found by IRI.
+# A source can carry any label, so this runs once per label in the database (each has an IRI index); an unlabelled
+# MATCH would scan every node.
 RELINK_CITES = """
 MATCH (i:Investigation) WHERE i.sources IS NOT NULL
 UNWIND i.sources AS iri
 WITH collect(DISTINCT iri) AS wanted
-MATCH (s) WHERE s.iri IN wanted AND NOT s:Investigation
+MATCH (s:`{label}`) WHERE s.iri IN wanted
 MATCH (i:Investigation) WHERE s.iri IN i.sources
 MERGE (i)-[:CITES]->(s)
 """
@@ -62,7 +63,9 @@ def relink_investigations(driver) -> int:
     node they pointed at. Linking twice makes no second link. Returns how many investigations there are."""
     with driver.session() as session:
         session.run(RELINK_ABOUT).consume()
-        session.run(RELINK_CITES).consume()
+        for label in session.run("CALL db.labels() YIELD label RETURN label").value():
+            if label != "Investigation":
+                session.run(RELINK_CITES.format(label=label.replace("`", "``"))).consume()
         return session.run("MATCH (i:Investigation) RETURN count(i) AS n").single()["n"]
 
 
@@ -231,7 +234,7 @@ def load(nodes: dict[str, list[dict]], rels: dict[str, list[dict]], driver, mapp
     shortfall against `expected_counts`."""
     labels = list(nodes)
     with driver.session() as session:
-        for name in labels:
+        for name in [*labels, "Investigation"]:  # two saves of one run ID must not make two nodes
             session.run(f"CREATE CONSTRAINT {name.lower()}_iri IF NOT EXISTS "
                         f"FOR (n:{name}) REQUIRE n.iri IS UNIQUE").consume()
         for name, rows in nodes.items():

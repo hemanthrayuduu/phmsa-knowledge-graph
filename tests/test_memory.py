@@ -275,3 +275,25 @@ def test_recall_leaves_out_client_saves_unless_asked(neo4j_driver, tiny_facts):
     finally:
         _delete(neo4j_driver, ours)
         _delete(neo4j_driver, theirs)
+
+
+@pytest.mark.neo4j
+def test_load_makes_investigation_iri_unique_and_relinking_never_scans_every_node(neo4j_driver, tiny_facts):
+    from phmsa_kg.load.neo4j_loader import RELINK_CITES
+
+    nodes, rels = to_rows(tiny_facts, {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    with neo4j_driver.session() as session:
+        constraints = session.run("SHOW CONSTRAINTS YIELD name, labelsOrTypes, properties, type "
+                                  "WHERE 'Investigation' IN labelsOrTypes RETURN properties, type").data()
+        assert {"properties": ["iri"], "type": "UNIQUENESS"} in constraints
+        plan = session.run("EXPLAIN " + RELINK_CITES.format(label="Operator")).consume().plan
+    operators = []
+
+    def walk(node):
+        operators.append(node["operatorType"])
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(plan)
+    assert not any("AllNodesScan" in name for name in operators), operators
