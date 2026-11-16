@@ -128,6 +128,11 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
         for number in s.refers_to:
             if number in section_iri:
                 link("refersTo", s.iri, section_iri[number])
+    outcome_of = {o.violation_iri: o for o in facts.order_outcomes}  # the maintainer's hand labels (Decision 4)
+    for order in facts.final_orders:
+        nodes[label["final_order"]].append({"iri": order.iri, "cpf": order.cpf, "doc_type": order.doc_type,
+                                            "date": order.date, "url": order.url, "words": order.words})
+        link("finalOrderOf", order.iri, order.case_iri)
     for case in facts.cases:
         nodes[label["case"]].append({"iri": case.iri, "cpf": case.cpf, "case_type": case.case_type,
                                      "opened": case.opened, "region": case.region, "status": case.status,
@@ -142,7 +147,14 @@ def to_rows(facts: FactSet, significance: dict[str, list[str]], mapping: dict, c
                                                       "paragraph_iri": v.paragraph_iri,
                                                       "paragraph_exact": v.paragraph_exact,
                                                       "version_iri": v.version_iri,
-                                                      "wording_may_differ": v.wording_may_differ})
+                                                      "wording_may_differ": v.wording_may_differ,
+                                                      # beside the allegation, which stays: None without a label
+                                                      "order_outcome": outcome_of[v.iri].outcome
+                                                      if v.iri in outcome_of else None,
+                                                      "outcome_source": outcome_of[v.iri].order_iri
+                                                      if v.iri in outcome_of else None,
+                                                      "outcome_where": outcome_of[v.iri].where
+                                                      if v.iri in outcome_of else None})
             link("alleges", case.iri, v.iri)
             target = section_iri.get(v.section_number or "")
             if target in sections:

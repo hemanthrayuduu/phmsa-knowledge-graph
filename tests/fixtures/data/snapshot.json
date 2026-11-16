@@ -33,6 +33,12 @@
       "paths": [
         "raw/ecfr_title49_versions/"
       ]
+    },
+    "final-orders-sample": {
+      "as_of": "2026-10-28",
+      "paths": [
+        "raw/final_orders_sample/"
+      ]
     }
   }
 }

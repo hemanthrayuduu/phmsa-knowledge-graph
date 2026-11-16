@@ -26,7 +26,7 @@ SLICE_OPERATORS: tuple[int, ...] = (11169, 30829, 1845, 12470)
 
 # The snapshot sources a build reads. Each is checked against SHA256SUMS before the build starts.
 BUILD_SOURCES: tuple[str, ...] = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr",
-                                 "ecfr-versions")
+                                 "ecfr-versions", "final-orders-sample")
 
 _INCIDENT_DIR = RAW_DIR / "PHMSA_Pipeline_Safety_Flagged_Incidents"
 INCIDENT_FILES: dict[str, tuple[Path, str]] = {  # file key: (workbook, sheet). The key is the `hl` or `gt` in incident IRIs.
@@ -40,6 +40,8 @@ ANNUAL_GT_DIR = RAW_DIR / "annual_gas_transmission_gathering_2010_present"
 ECFR_DIR = RAW_DIR / "ecfr_title49_parts_192_195_2026-10-01"
 ECFR_191_FILE = RAW_DIR / "ecfr_title49_part_191_2026-10-01" / "part-191.xml"
 ECFR_VERSIONS_DIR = RAW_DIR / "ecfr_title49_versions"  # part-NNN/DATE.xml: the part's wording from that date
+FINAL_ORDERS_DIR = RAW_DIR / "final_orders_sample"  # the sampled orders as text, with manifest.csv
+ORDER_LABELS_FILE = ROOT / "benchmark" / "final-orders" / "labels.csv"  # the maintainer's hand labels (Decision 4)
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 
 

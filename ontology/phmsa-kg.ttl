@@ -43,6 +43,10 @@ kg:AllegedViolation a owl:Class ;
     rdfs:label "Alleged violation"@en ;
     rdfs:comment "One rule that an enforcement case says the operator broke. It stays alleged until a final order decides it."@en .
 
+kg:FinalOrder a owl:Class ;
+    rdfs:label "Final order"@en ;
+    rdfs:comment "The final or consent order that ended an enforcement case, for the sample of orders the project holds as text. It decides what happened to each alleged violation."@en .
+
 kg:Paragraph a owl:Class ;
     rdfs:label "Paragraph"@en ;
     rdfs:comment "One labelled paragraph of a section, such as (c)(3) of 195.402, with its text. In a definitions section each defined term also opens one, labelled by the term."@en .
@@ -143,6 +147,14 @@ kg:alleges a owl:ObjectProperty ;
     rdfs:label "alleges"@en ; rdfs:comment "An alleged violation listed in the case."@en ;
     rdfs:domain kg:EnforcementCase ; rdfs:range kg:AllegedViolation .
 
+kg:finalOrderOf a owl:ObjectProperty ;
+    rdfs:label "final order of"@en ; rdfs:comment "The enforcement case the final order ended."@en ;
+    rdfs:domain kg:FinalOrder ; rdfs:range kg:EnforcementCase .
+
+kg:outcomeSource a owl:ObjectProperty ;
+    rdfs:label "outcome source"@en ; rdfs:comment "The final order that decided the alleged violation's outcome. An outcome is always shown with it."@en ;
+    rdfs:domain kg:AllegedViolation ; rdfs:range kg:FinalOrder .
+
 kg:cites a owl:ObjectProperty ;
     rdfs:label "cites"@en ; rdfs:comment "What a record cites: the CFR section an alleged violation cites, or a record an investigation's claims rest on."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( kg:AllegedViolation kg:Investigation ) ] .
@@ -222,6 +234,12 @@ kg:finalOrderDate a owl:DatatypeProperty ; rdfs:label "final order date"@en ; rd
 kg:state a owl:DatatypeProperty ; rdfs:label "state"@en ; rdfs:comment "Two-letter state code (OCS for federal offshore waters)."@en ; rdfs:range xsd:string .
 kg:system a owl:DatatypeProperty ; rdfs:label "system"@en ; rdfs:comment "For an incident: hl (hazardous liquid), gt (gas transmission), gg (gas gathering) or ungs (underground natural gas storage). For mileage: the system and, for gathering, its type."@en ; rdfs:range xsd:string .
 kg:caseType a owl:DatatypeProperty ; rdfs:label "case type"@en ; rdfs:comment "PHMSA's case type, for example Notice of Probable Violation."@en ; rdfs:domain kg:EnforcementCase ; rdfs:range xsd:string .
+kg:orderOutcome a owl:DatatypeProperty ; rdfs:label "order outcome"@en ; rdfs:comment "What the final order decided for the alleged violation: upheld or withdrawn. It sits beside the allegation and never replaces it; the source is kg:outcomeSource, and the graph it is in says who decided it (the maintainer's hand labels)."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:outcomeQuote a owl:DatatypeProperty ; rdfs:label "outcome quote"@en ; rdfs:comment "The words of the final order that decide the outcome, when a checked quote is held. Hand labels hold none."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:outcomeWhere a owl:DatatypeProperty ; rdfs:label "outcome where"@en ; rdfs:comment "The page or paragraph of the final order where the maintainer read the outcome."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
+kg:orderType a owl:DatatypeProperty ; rdfs:label "order type"@en ; rdfs:comment "Final Order or Consent Order."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:string .
+kg:orderDate a owl:DatatypeProperty ; rdfs:label "order date"@en ; rdfs:comment "The date of the final order."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:date .
+kg:orderUrl a owl:DatatypeProperty ; rdfs:label "order URL"@en ; rdfs:comment "Where PHMSA publishes the order's text."@en ; rdfs:domain kg:FinalOrder ; rdfs:range xsd:string .
 kg:citationAsWritten a owl:DatatypeProperty ; rdfs:label "citation as written"@en ; rdfs:comment "The cited rule exactly as PHMSA's data writes it."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
 kg:paragraph a owl:DatatypeProperty ; rdfs:label "paragraph"@en ; rdfs:comment "The paragraph of the cited section, for example (h)(2)."@en ; rdfs:domain kg:AllegedViolation ; rdfs:range xsd:string .
 kg:sectionNumber a owl:DatatypeProperty ; rdfs:label "section number"@en ; rdfs:comment "For example 195.452."@en ; rdfs:domain kg:Section ; rdfs:range xsd:string .

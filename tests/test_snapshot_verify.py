@@ -132,6 +132,7 @@ def test_every_path_the_build_reads_is_verified():
     snapshot = load_snapshot()
     read = [path for path, _ in config.INCIDENT_FILES.values()]
     read += [config.ENFORCEMENT_FILE, config.ANNUAL_HL_DIR, config.ANNUAL_GT_DIR, config.ECFR_DIR, config.TOC_FILE,
+             config.FINAL_ORDERS_DIR, config.FINAL_ORDERS_DIR / "manifest.csv",
              config.ECFR_VERSIONS_DIR / "part-195" / "2020-01-01.xml"]
     for part in ("191", "192", "195"):
         read += [config.part_xml(part), config.part_versions_file(part)]

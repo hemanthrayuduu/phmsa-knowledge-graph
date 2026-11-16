@@ -147,7 +147,7 @@ def test_a_claim_of_a_violation_without_alleged_fails():
     cited = add(ledger, "enforcement_history", {"operator_id": 1},
                 {"most_cited_sections": [{"number": "195.452", "citations": 3}]}, [SOURCE]).evidence_id
     order = add(ledger, "cited_sections", {"cause_category": "CORROSION FAILURE"},
-                {"sections": [{"number": "195.452", "outcome": "violation found in the final order"}]},
+                {"sections": [{"number": "195.452", "outcome": "upheld"}]},
                 [SOURCE]).evidence_id
     claims = [Claim(text="The operator violated 195.452 in 3 cases", evidence=[cited]),
               Claim(text="Its 3 violations of 195.452 are the most cited", evidence=[cited]),
@@ -166,6 +166,45 @@ def test_a_claim_of_a_violation_without_alleged_fails():
                   [RuleToCheck(section="195.452", why="the operator violated it", evidence=["E3"])])
     assert [line.split(' "')[0] for line in check_citations(brief, ledger_with_ranking)] == ["rank 1 reason 1",
                                                                                             "rank 1 rule 1"]
+
+
+def test_a_final_order_excuses_a_claim_only_when_its_outcome_matches():
+    ledger = EvidenceLedger("test-build")
+
+    def held(*outcomes):
+        rows = [{"number": "195.452", "outcome": outcome} for outcome in outcomes]
+        return add(ledger, "cited_sections", {"cause_category": "CORROSION FAILURE"}, {"sections": rows},
+                   [SOURCE]).evidence_id
+
+    upheld, withdrawn, undecided, blank, both = (held("upheld"), held("withdrawn"), held("not decided"), held(""),
+                                                 held("upheld", "withdrawn"))
+    cases = [  # (the claim, the evidence it cites, whether it passes)
+        ("The final order upheld the violation of 195.452", upheld, True),
+        ("The final order found the operator violated 195.452", upheld, True),
+        ("The final order upheld the violation of 195.452", withdrawn, False),
+        ("The final order found the operator violated 195.452", withdrawn, False),
+        ("The final order withdrawn the violation of 195.452", withdrawn, True),
+        ("The final order dismissed the violation of 195.452", withdrawn, True),
+        ("The final order dismissed the violation of 195.452", upheld, False),
+        ("The final order withdrew the violation of 195.452, which it dismissed", withdrawn, True),
+        ("The final order upheld the violation of 195.452", undecided, False),
+        ("The final order upheld the violation of 195.452", blank, False),
+        ("The final order upheld one violation and withdrawn another violation", upheld, False),
+        ("The final order upheld one violation and withdrawn another violation", both, True),
+        ("The final order reduced the violation of 195.452", upheld, False),  # neither word: no pairing to match
+        ("The final order upheld the violation of 195.452", both, True),
+        ("The operator violated 195.452", upheld, False)]  # not about a final order at all
+    failures = check_claims([Claim(text=text, evidence=[evidence]) for text, evidence, _ in cases], ledger)
+    failed = {int(line.split(" ")[1]) - 1 for line in failures}
+    assert failed == {i for i, (_, _, passes) in enumerate(cases) if not passes}
+
+
+def test_no_todo_is_left_for_the_final_order_exception():
+    import inspect
+
+    from phmsa_kg.agents import brief
+
+    assert "TODO(Task 12)" not in inspect.getsource(brief)
 
 
 def labels(failures: list[str]) -> list[str]:

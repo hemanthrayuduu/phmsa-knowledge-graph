@@ -19,7 +19,8 @@ The rules:
   name are not figures.
 - A claim that says a rule was violated fails unless "alleged" or "allegedly" is within 5 words of each violation
   word, in the same clause: a citation in an enforcement case is an allegation. Only a final order's outcome, in the
-  cited evidence, can say more.
+  cited evidence, can say more, and only when it is the outcome the claim states: "upheld" or "found" needs `upheld`,
+  "withdrawn" or "dismissed" needs `withdrawn`, and any other wording or pairing fails.
 """
 
 from __future__ import annotations
@@ -124,6 +125,8 @@ ASIDE = re.compile(r"[(\[]([^()\[\]]*)[)\]]")  # a parenthesis or a bracket: a c
 # Where a clause ends: a sentence's end, a semicolon, a dash, or a parenthesis or bracket left unclosed.
 CLAUSE_END = re.compile(r"(?<=[.!?])\s+|[;()\[\]\u2013\u2014]|\s--?\s")
 FINAL_ORDER = re.compile(r"\bfinal\s+order", re.IGNORECASE)
+STATED_OUTCOME = {"upheld": "upheld", "found": "upheld", "withdrawn": "withdrawn", "dismissed": "withdrawn"}
+STATED = re.compile(r"\b(" + "|".join(STATED_OUTCOME) + r")\b", re.IGNORECASE)
 NOT_ALLEGED = ('says a rule was violated without "alleged" within 5 words of the violation, in the same clause: a '
                "citation in an enforcement case is an allegation, and only a final order's outcome in the cited "
                "evidence can say more")
@@ -209,19 +212,27 @@ def _section_found(section: str, items: list[EvidenceItem]) -> bool:
     return any(number.search(text) for text in strings)
 
 
-def _outcome_held(items: list[EvidenceItem]) -> bool:
-    """True when the cited evidence holds a final order's outcome: an `outcome` value (Task 12's order outcomes)."""
-    def outcomes(value: Any) -> Iterator[Any]:
+def _outcomes_held(items: list[EvidenceItem]) -> set[str]:
+    """The final-order outcomes the cited evidence holds: every non-empty `outcome` value, lower-cased."""
+    def outcomes(value: Any) -> Iterator[str]:
         if isinstance(value, dict):
             for key, inner in value.items():
-                if key == "outcome" and inner:
-                    yield inner
+                if key == "outcome" and isinstance(inner, str) and inner.strip():
+                    yield inner.strip().lower()
                 yield from outcomes(inner)
         elif isinstance(value, list):
             for inner in value:
                 yield from outcomes(inner)
 
-    return any(True for item in items for _ in outcomes(item.values))
+    return {found for item in items for found in outcomes(item.values)}
+
+
+def _outcome_matches(text: str, items: list[EvidenceItem]) -> bool:
+    """True when the claim names what a final order decided, and the cited evidence holds that outcome: "upheld" or
+    "found" needs `upheld`, "withdrawn" or "dismissed" needs `withdrawn`. A claim that names both needs both, and any
+    other wording or pairing fails."""
+    stated = {STATED_OUTCOME[word.lower()] for word in STATED.findall(text)}
+    return bool(stated) and stated <= _outcomes_held(items)
 
 
 def _clauses(text: str) -> list[str]:
@@ -259,9 +270,7 @@ def _says_violated(text: str, items: list[EvidenceItem]) -> bool:
     order's outcome that the cited evidence holds."""
     if not any(_unalleged(clause) for clause in _clauses(text)):
         return False
-    # TODO(Task 12): any non-empty `outcome` in the cited evidence excuses the claim. The outcome the claim states (the
-    # violation found, withdrawn or reduced) must match the cited outcome.
-    return not (FINAL_ORDER.search(text) and _outcome_held(items))
+    return not (FINAL_ORDER.search(text) and _outcome_matches(text, items))
 
 
 def _text_problems(text: str, items: list[EvidenceItem], cited: str, orders: list[EvidenceItem]) -> list[str]:

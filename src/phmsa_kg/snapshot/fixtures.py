@@ -176,6 +176,7 @@ def make_fixtures(data_dir: Path = config.DATA_DIR, out_dir: Path = FIXTURES_DIR
     - annual reports: each year's workbook, with just the sheets the readers use (Part I or J, Part D, and Part N to
       O), and only these operators' rows
     - enforcement: these operators' case lines
+    - final orders: the sample's manifest only, never an order's text
     - eCFR: the three parts and their version lists unchanged; the dated wordings trimmed to the sections these cases
       cite, as they read when each case opened (`trim_dated_parts`), and the outline to Parts 190 to 199
 
@@ -210,6 +211,9 @@ def make_fixtures(data_dir: Path = config.DATA_DIR, out_dir: Path = FIXTURES_DIR
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
     trim_dated_parts(*paths(config.ECFR_VERSIONS_DIR), source_raw, cited)
+    source, target = paths(config.FINAL_ORDERS_DIR / "manifest.csv")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)  # the order texts stay out: the manifest alone gives each case its FinalOrder
     source, target = paths(config.TOC_FILE)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(trim_outline(json.loads(source.read_text()))))

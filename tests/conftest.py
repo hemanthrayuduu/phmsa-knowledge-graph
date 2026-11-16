@@ -109,9 +109,11 @@ def every_kind_of_fact(tiny_facts):
         Category,
         DecadeMileage,
         DefinedTerm,
+        FinalOrder,
         Incident,
         Manufacturer,
         MaterialMileage,
+        OrderOutcome,
         Paragraph,
         Section,
         SectionVersion,
@@ -119,6 +121,7 @@ def every_kind_of_fact(tiny_facts):
     from phmsa_kg.ids import (
         case_iri,
         category_iri,
+        final_order_iri,
         incident_iri,
         manufacturer_iri,
         material_mileage_iri,
@@ -179,6 +182,11 @@ def every_kind_of_fact(tiny_facts):
     facts.material_mileage = [MaterialMileage(iri=material_mileage_iri("hl", 11169, 2010), system="hl",
                                               operator_iri=operator.iri, year=2010, miles=12.0, onshore_miles=9.0,
                                               by_material={material: 1.0 for material in MATERIAL_NAMES})]
+    facts.final_orders = [FinalOrder(iri=final_order_iri(cpf), case_iri=case_iri(cpf), cpf=cpf, doc_type="Final Order",
+                                     date=date(2021, 1, 2), url="https://example.org/order.pdf", words=100)]
+    facts.order_outcomes = [OrderOutcome(violation_iri=facts.cases[0].violations[0].iri,
+                                         order_iri=final_order_iri(cpf), outcome="upheld", quote="a checked quote",
+                                         where="page 3")]
     return facts
 
 

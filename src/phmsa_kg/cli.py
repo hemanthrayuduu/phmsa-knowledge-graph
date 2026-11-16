@@ -368,6 +368,76 @@ def eval_qa_command(args: argparse.Namespace) -> int:
         return 1
 
 
+def extract_orders_command() -> int:
+    """Run one batch that reads the sampled final orders (purpose `order-outcomes`, under the spend guard). The
+    count-only privacy check runs on the texts first, and a text with an unreviewed name candidate is never sent.
+    Prints counts, never a quote."""
+    from phmsa_kg.extract import labels, orders
+    from phmsa_kg.llm import calls, spend
+    from phmsa_kg.snapshot.scrub import ORDERS
+
+    cases, texts = labels.sample_cases(), labels.read_texts()
+    if not texts:
+        print("No sampled order texts in the snapshot.", file=sys.stderr)
+        return 1
+    try:
+        review = config.PRIVATE_DIR / f"name-review-{load_snapshot(config.DATA_DIR).tag}.csv"
+    except FileNotFoundError:
+        review = Path("")
+    keeps = read_keeps(review) if review.is_file() else set()
+    counts = privacy_counts([(ORDERS, cpf, text) for cpf, text in texts.items()], keeps)
+    if any(counts.values()):
+        print("Not sent: the order texts hold " + ", ".join(f"{count} {name}" for name, count in counts.items()
+                                                            if count) + " (counts only).", file=sys.stderr)
+        return 1
+    client = calls.make_client()
+    if not client.auth_headers:
+        print("No Anthropic credentials (set ANTHROPIC_API_KEY in the environment or .env): nothing was sent.",
+              file=sys.stderr)
+        return 1
+    try:
+        run = orders.extract(client, cases, texts)
+    except (spend.BudgetExceeded, spend.UnknownPurpose) as stop:
+        print(f"extract orders stopped: {stop}", file=sys.stderr)
+        return 1
+    kept = sum(len(found) for found in run.kept.values())
+    dropped = sum(len(found) for found in run.dropped.values())
+    print(f"Read {len(run.kept)} orders: {kept} outcomes kept, {dropped} dropped, {len(run.missing)} orders without "
+          f"a usable reply, {run.name_candidates} kept quotes the name finder flags (counts only).")
+    return 0
+
+
+def eval_test5_command(args: argparse.Namespace) -> int:
+    """Test 5: `--sheet` writes the blank hand-label sheet; otherwise score the model's cached readings of the orders
+    against the labels and write docs/evaluation/test-5-final-orders.md. Prints counts and scores, never a quote."""
+    from phmsa_kg.evaluation import test5
+    from phmsa_kg.extract import labels, orders
+
+    try:
+        cases = labels.sample_cases()
+        if args.sheet:
+            rows = test5.write_sheet(config.ORDER_LABELS_FILE, cases)
+            print(f"Wrote {rows} rows to {config.ORDER_LABELS_FILE}: the outcome and where columns are for the "
+                  "maintainer to fill in.")
+            return 0
+        run = orders.cached_readings(cases, labels.read_texts())
+        predicted: dict[str, str] = {o.alleged_violation: o.outcome for kept in run.kept.values() for o in kept}
+        result = test5.run(labels.read_labels(), predicted, cases=cases,
+                           dropped=sum(len(found) for found in run.dropped.values()),
+                           quote_checked=run.quotes_checked, missing=len(run.missing),
+                           name_candidates=run.name_candidates)
+    except (test5.SheetHasLabels, labels.BadLabel, FileNotFoundError) as failure:
+        print(f"eval test5 stopped: {failure}", file=sys.stderr)
+        return 1
+    test5.write_report(test5.REPORT_FILE, result)
+    print(f"Labeled {result.labeled} of {result.total} alleged violations; the model's checked outcomes cover "
+          f"{result.predicted}. Report: {test5.REPORT_FILE}")
+    for name, score in result.scores.items():
+        print(f"{name}: precision {score.precision:.2f}, recall {score.recall:.2f}, F1 {score.f1:.2f} "
+              f"({score.support} labeled)")
+    return 0
+
+
 def rank_command(args: argparse.Namespace) -> int:
     """Print the top units in a state and system, and with --save keep every scored unit's assessment in Neo4j."""
     try:
@@ -749,6 +819,11 @@ def main(argv: list[str] | None = None) -> int:
                                       "benchmark/qa/gold.json keep one)")
     evaluate = commands.add_parser("eval", help="the project's tests of its own answers")
     evaluation = evaluate.add_subparsers(dest="test", required=True)
+    sheet_test = evaluation.add_parser("test5", help="test 5: score the model's readings of the sampled final orders "
+                                                     "against the maintainer's hand labels")
+    sheet_test.add_argument("--sheet", action="store_true",
+                            help="write the blank hand-label sheet benchmark/final-orders/labels.csv (refused when it "
+                                 "already holds labels)")
     qa_test = evaluation.add_parser("qa", help="test 6: answer the 80 questions with a setup and score them against "
                                                "gold answers pinned to one build")
     qa_test.add_argument("--setup", choices=["vector", "single", "multi"], default="vector")
@@ -758,6 +833,10 @@ def main(argv: list[str] | None = None) -> int:
                          help="run every gold query and write benchmark/qa/gold.json for the build in Neo4j, then "
                               "list the questions whose gold changed")
     qa_test.add_argument("--draft", action="store_true", help="draft questions.jsonl from the gold query templates")
+    extracting = commands.add_parser("extract", help="the optional LLM layer (needs an API key)")
+    extracting.add_subparsers(dest="what", required=True).add_parser(
+        "orders", help="read the sampled final orders in one batch (about $0.02; the outcomes are scored in test 5 "
+                       "and never enter the graph)")
     ranking = commands.add_parser("rank", help="rank the scored units in a state and system")
     ranking.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     ranking.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
@@ -850,7 +929,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prune":
         return prune_command()
     if args.command == "eval":
-        return eval_qa_command(args)
+        return eval_test5_command(args) if args.test == "test5" else eval_qa_command(args)
+    if args.command == "extract":
+        return extract_orders_command()
     if args.command == "embed":
         return fetch_model_command()
     if args.command == "app":

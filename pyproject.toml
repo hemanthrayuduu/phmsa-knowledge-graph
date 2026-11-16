@@ -36,6 +36,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "phmsa_kg.agents" = ["prompts/*.md"]
 "phmsa_kg.evaluation" = ["prompts/*.md"]
+"phmsa_kg.extract" = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

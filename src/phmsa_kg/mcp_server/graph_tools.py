@@ -126,7 +126,12 @@ MATCH (category)<-[:BROADER*0..]-(:Cause)<-[:HAS_CAUSE]-(i:Incident {system: $sy
 WHERE i.date <= $as_of AND c.opened <= $as_of
 WITH DISTINCT c
 MATCH (c)-[:ALLEGES]->(v:AllegedViolation)-[:CITES]->(s:Section)
-RETURN s.iri AS iri, s.number AS number, s.title AS title, count(DISTINCT v) AS citations
+OPTIONAL MATCH (o:FinalOrder {iri: v.outcome_source}) WHERE v.order_outcome IS NOT NULL AND o.date <= $as_of
+WITH s, v, o
+RETURN s.iri AS iri, s.number AS number, s.title AS title, count(DISTINCT v) AS citations,
+       [d IN collect(DISTINCT CASE WHEN o IS NULL THEN null
+                     ELSE {outcome: v.order_outcome, source: o.iri, violation: v.iri} END)
+        WHERE d IS NOT NULL] AS decided
 ORDER BY citations DESC, number LIMIT $rows
 """
 
@@ -270,6 +275,18 @@ def mileage_year(as_of: date) -> int:
     """The last annual report year that is complete on `as_of`: a year's miles are dated its last day."""
     year = as_of.year if as_of >= date(as_of.year, 12, 31) else as_of.year - 1
     return min(year, LATEST_YEAR)
+
+
+def order_outcomes(decided: list[dict]) -> list[dict]:
+    """What final orders decided for a section's alleged violations (the maintainer's hand labels), counted by outcome,
+    each with the orders that decided it. The citations stay alleged; an outcome is shown with its source."""
+    found: dict[str, dict[str, set]] = {}
+    for d in decided:
+        entry = found.setdefault(d["outcome"], {"violations": set(), "sources": set()})
+        entry["violations"].add(d["violation"])
+        entry["sources"].add(d["source"])
+    return [{"outcome": outcome, "violations": len(entry["violations"]), "sources": sorted(entry["sources"])}
+            for outcome, entry in sorted(found.items())]
 
 
 class GraphTools:
@@ -520,8 +537,10 @@ class GraphTools:
         rows, build = self._read(work)
         values = {"cause_category": cause_category, "system": system,
                   "sections": [{"number": row["number"], "title": row["title"], "citations": row["citations"],
-                                "status": ALLEGED} for row in rows]}
-        return evidence("cited_sections", arguments, values, [row["iri"] for row in rows], build)
+                                "status": ALLEGED, "order_outcomes": order_outcomes(row.get("decided") or [])}
+                               for row in rows]}
+        orders = sorted({source for row in rows for d in row.get("decided") or [] for source in [d["source"]]})
+        return evidence("cited_sections", arguments, values, [row["iri"] for row in rows] + orders, build)
 
     def operator_profile(self, operator_id: int, state: str, system: str, as_of: date = AS_OF_LATEST) -> Evidence:
         """An operator's incidents in a state and system from 2010 to `as_of`: counts, the top 5 cause categories,

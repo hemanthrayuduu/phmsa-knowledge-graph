@@ -28,6 +28,11 @@ def case_iri(cpf: str) -> str:
     return f"{ID}case/{cpf}"
 
 
+def final_order_iri(cpf: str) -> str:
+    """The final or consent order of a case: `…/case/320155009/order`."""
+    return f"{ID}case/{cpf}/order"
+
+
 def violation_iri(cpf: str, citation: str) -> str:
     """`195.402(c)(3)` becomes `…/violation/195.402-c-3`; anything else is slugged as written."""
     match = _SECTION_CITATION.match(citation.strip())

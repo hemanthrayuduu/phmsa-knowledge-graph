@@ -173,6 +173,29 @@ class MaterialMileage(BaseModel):
     reports: list[str] = []  # the report numbers the miles come from
 
 
+class FinalOrder(BaseModel):
+    """The final or consent order of a case in the snapshot's sample, from its manifest."""
+
+    iri: str
+    case_iri: str
+    cpf: str
+    doc_type: str
+    date: date
+    url: str
+    words: int
+
+
+class OrderOutcome(BaseModel):
+    """What a final order decided for one alleged violation, from the maintainer's hand labels (Decision 4)."""
+
+    violation_iri: str
+    order_iri: str
+    outcome: Literal["upheld", "withdrawn"]
+    where: str | None = None  # the page or paragraph the maintainer read it in
+    quote: str | None = None  # a hand label holds none; the model's quotes never reach the graph
+    decided_by: str = "maintainer's hand label"
+
+
 class FactSet(BaseModel):
     operators: list[Operator] = []
     manufacturers: list[Manufacturer] = []
@@ -185,3 +208,5 @@ class FactSet(BaseModel):
     versions: list[SectionVersion] = []
     mileage: list[DecadeMileage] = []
     material_mileage: list[MaterialMileage] = []
+    final_orders: list[FinalOrder] = []
+    order_outcomes: list[OrderOutcome] = []

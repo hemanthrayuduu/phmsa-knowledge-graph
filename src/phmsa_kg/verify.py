@@ -37,7 +37,7 @@ PROJECT = "phmsa-kg"  # the Build marker's project
 NODES = {  # Neo4j label: the facts.json list its nodes come from
     "Operator": "operators", "Manufacturer": "manufacturers", "Cause": "causes", "ViolationCategory": "categories",
     "Incident": "incidents", "EnforcementCase": "cases", "Section": "sections", "Mileage": "mileage",
-    "MaterialMileage": "material_mileage"}
+    "MaterialMileage": "material_mileage", "FinalOrder": "final_orders"}
 LABELS = {*NODES, "AllegedViolation"}  # its nodes come from each case's violations
 
 
@@ -212,7 +212,7 @@ def check_cq3(graph: Graph, raw_dir: Path, incidents: pd.DataFrame, operators: s
 
 def expected_counts(facts: dict) -> dict[str, int]:
     """Each Neo4j label's node count and each relationship type's count of distinct pairs, from facts.json."""
-    counts = {label: len({item["iri"] for item in facts[key]}) for label, key in NODES.items()}
+    counts = {label: len({item["iri"] for item in facts.get(key, [])}) for label, key in NODES.items()}
     violations = [v for case in facts["cases"] for v in case["violations"]]
     counts["AllegedViolation"] = len({v["iri"] for v in violations})
     section = {s["number"]: s["iri"] for s in facts["sections"]}
@@ -238,12 +238,14 @@ def expected_counts(facts: dict) -> dict[str, int]:
             pairs["IN_CATEGORY"].add((v["iri"], v["category_iri"]))
     for s in facts["sections"]:
         pairs["REFERS_TO"] |= {(s["iri"], section[number]) for number in s["refers_to"] if number in section}
+    for order in facts.get("final_orders", []):
+        pairs["FINAL_ORDER_OF"].add((order["iri"], order["case_iri"]))
     for m in facts["mileage"]:
         pairs["FOR_OPERATOR"].add((m["iri"], m["operator_iri"]))
     for m in facts["material_mileage"]:
         pairs["MATERIAL_FOR_OPERATOR"].add((m["iri"], m["operator_iri"]))
     kinds = ("REPORTED_BY", "HAS_CAUSE", "BROADER", "AGAINST", "NAMES", "ALLEGES", "CITES", "IN_CATEGORY", "REFERS_TO",
-             "FOR_OPERATOR", "IN_UNIT", "MATERIAL_FOR_OPERATOR", "MANUFACTURED_BY")
+             "FOR_OPERATOR", "IN_UNIT", "MATERIAL_FOR_OPERATOR", "MANUFACTURED_BY", "FINAL_ORDER_OF")
     return counts | {kind: len(pairs[kind]) for kind in kinds}
 
 

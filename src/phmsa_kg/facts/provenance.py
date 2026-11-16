@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from rdflib import RDF, Graph, Literal, Namespace, URIRef
+from rdflib import RDF, RDFS, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import PROV
 
-from phmsa_kg.config import ONT
+from phmsa_kg.config import ID, ONT
 from phmsa_kg.ids import build_iri, snapshot_source_iri
 from phmsa_kg.snapshot.verify import Snapshot
 
@@ -23,7 +23,9 @@ SOURCES: dict[str, tuple[str, ...]] = {
     "vocabularies": ("phmsa-incidents", "phmsa-enforcement"),  # the causes, and the violation categories
     "derived": ("phmsa-incidents",),  # the significance rules read the incidents
     "answer-key": ("phmsa-incidents",),  # PHMSA's own flag, from the same sheets
+    "order-outcomes": ("final-orders-sample",),  # the maintainer read these orders, and labeled each violation
 }
+DECIDERS = {"order-outcomes": ("maintainer-hand-labels", "The maintainer's hand labels of the sampled orders")}
 
 
 def provenance(snapshot: Snapshot, build_id: str, commit: str, graph_iris: dict[str, str],
@@ -43,6 +45,12 @@ def provenance(snapshot: Snapshot, build_id: str, commit: str, graph_iris: dict[
         graph = URIRef(iri)
         g.add((graph, RDF.type, PROV.Entity))
         g.add((graph, PROV.wasGeneratedBy, build))
+        if name in DECIDERS:  # who decided what the graph says: PROV-O attribution
+            key, label = DECIDERS[name]
+            agent = URIRef(f"{ID}agent/{key}")
+            g.add((agent, RDF.type, PROV.Agent))
+            g.add((agent, RDFS.label, Literal(label)))
+            g.add((graph, PROV.wasAttributedTo, agent))
         for source in SOURCES.get(name, ()):
             entity = URIRef(snapshot_source_iri(snapshot.tag, source))
             g.add((entity, RDF.type, PROV.Entity))

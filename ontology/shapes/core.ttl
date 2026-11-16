@@ -43,6 +43,17 @@ kg:AllegedViolationShape a sh:NodeShape ;
     sh:property [ sh:path kg:inForceVersion ; sh:maxCount 1 ; sh:class kg:SectionVersion ;
                   sh:message "An alleged violation has at most one version in force." ] .
 
+kg:OutcomeShape a sh:NodeShape ;
+    sh:targetSubjectsOf kg:orderOutcome ;
+    sh:property [ sh:path kg:orderOutcome ; sh:maxCount 1 ; sh:in ( "upheld" "withdrawn" ) ;
+                  sh:message "An order outcome is upheld or withdrawn: only a decided alleged violation has one." ] ;
+    sh:property [ sh:path kg:outcomeSource ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:FinalOrder ;
+                  sh:message "An order outcome always has its source: the final order that decided it." ] .
+
+kg:FinalOrderShape a sh:NodeShape ;
+    sh:targetClass kg:FinalOrder ;
+    sh:property [ sh:path kg:finalOrderOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:EnforcementCase ] .
+
 kg:DecadeMileageShape a sh:NodeShape ;
     sh:targetClass kg:DecadeMileage ;
     sh:property [ sh:path kg:forOperator ; sh:minCount 1 ; sh:maxCount 1 ; sh:class kg:Operator ] ;

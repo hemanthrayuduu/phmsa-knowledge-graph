@@ -21,7 +21,7 @@ KG = Namespace(ONT)
 ONTOLOGY = BASE + "ontology"  # the ontology's own IRI
 
 SOURCE_GRAPHS = ("phmsa-incidents", "phmsa-enforcement", "phmsa-annual-reports", "ecfr")  # named after their source
-GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "answer-key", "ontology", "provenance")
+GRAPHS = (*SOURCE_GRAPHS, "ids", "vocabularies", "derived", "answer-key", "order-outcomes", "ontology", "provenance")
 # the mileage lives in Neo4j only; the answer key (PHMSA's significance flag) reaches neither store an agent can query
 NOT_FOR_GRAPHDB = {"phmsa-annual-reports", "answer-key"}
 _ROUTES = (  # (IRI prefix, graph): a subject goes in the graph of the first prefix it starts with
@@ -43,6 +43,10 @@ _SCHEMES = {scheme_iri("cause"): "vocabularies", scheme_iri("violation-category"
             scheme_iri("defined-terms"): "ecfr"}
 _DERIVED = {str(KG.significant), str(KG.significanceReason)}  # what the significance rules add to an incident
 _ANSWER_KEY = str(KG.phmsaSignificantFlag)  # PHMSA's own label, kept in a graph of its own
+# What a final order decided goes beside the allegation, in a graph of its own: the order, and an alleged violation's
+# outcome with its source (the maintainer's hand labels, Decision 4)
+_OUTCOMES = {str(KG.orderOutcome), str(KG.outcomeSource), str(KG.outcomeQuote), str(KG.outcomeWhere)}
+ORDER_OUTCOMES_GRAPH = "hand-labels"  # `graph/order-outcomes/hand-labels`: who decided the outcomes
 
 
 def graph_name(subject: str, predicate: str) -> str:
@@ -50,6 +54,8 @@ def graph_name(subject: str, predicate: str) -> str:
     `derived`, and PHMSA's own flag in `answer-key`. Raises ValueError for a subject no graph holds."""
     if subject in _SCHEMES:
         return _SCHEMES[subject]
+    if predicate in _OUTCOMES or (subject.startswith(ID + "case/") and subject.endswith("/order")):
+        return "order-outcomes"
     for prefix, name in _ROUTES:
         if subject.startswith(prefix):
             if name == "phmsa-incidents":
@@ -71,6 +77,8 @@ def graph_iri(name: str, snapshot: Snapshot) -> str:
         return f"{GRAPH}derived/significance-rules"
     if name == "answer-key":
         return f"{GRAPH}answer-key"
+    if name == "order-outcomes":
+        return f"{GRAPH}order-outcomes/{ORDER_OUTCOMES_GRAPH}"
     if name == "provenance":
         return f"{GRAPH}provenance"
     raise ValueError(f"No named graph is called {name!r}")
@@ -280,6 +288,23 @@ def to_graph(facts: FactSet) -> Graph:
                 g.add((a, KG.wordingMayDiffer, Literal(True)))
             if v.category_iri:
                 g.add((a, KG.inCategory, URIRef(v.category_iri)))
+
+    for order in facts.final_orders:
+        o = URIRef(order.iri)
+        g.add((o, RDF.type, KG.FinalOrder))
+        g.add((o, RDFS.label, Literal(f"Final order of case {order.cpf}")))
+        g.add((o, KG.finalOrderOf, URIRef(order.case_iri)))
+        g.add((o, KG.orderType, Literal(order.doc_type)))
+        g.add((o, KG.orderDate, Literal(order.date, datatype=XSD.date)))
+        g.add((o, KG.orderUrl, Literal(order.url)))
+    for outcome in facts.order_outcomes:  # the allegation stays as it is: the outcome sits beside it
+        a = URIRef(outcome.violation_iri)
+        g.add((a, KG.orderOutcome, Literal(outcome.outcome)))
+        g.add((a, KG.outcomeSource, URIRef(outcome.order_iri)))
+        if outcome.quote:
+            g.add((a, KG.outcomeQuote, Literal(outcome.quote)))
+        if outcome.where:
+            g.add((a, KG.outcomeWhere, Literal(outcome.where)))
 
     for m in facts.mileage:
         s = URIRef(m.iri)
