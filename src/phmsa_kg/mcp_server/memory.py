@@ -63,6 +63,9 @@ ORDER BY i.created_at DESC, i.iri LIMIT $k
 """
 
 
+LEDGER = "MATCH (i:Investigation {iri: $iri}) RETURN i.ledger_json AS ledger_json"
+
+
 class InvestigationRefused(ValueError):
     """What was given can't be saved as an investigation, and why."""
 
@@ -185,3 +188,9 @@ class Memory:
         values = {"operator_id": operator_id, "found": bool(found), "loaded_build": build, "investigations": found}
         arguments = {"operator_id": operator_id, "k": k, "include_client_saved": include_client_saved}
         return evidence("recall_investigations", arguments, values, [row["iri"] for row in found], build)
+
+    def ledger_of(self, iri: str) -> list[dict[str, Any]]:
+        """The evidence ledger an investigation was saved with, for the app's evidence panel. Code reads it; it is
+        not a tool, and no model is given it. An empty list when there is no such investigation."""
+        rows, _ = self.graph._read(lambda tx: tx.run(LEDGER, iri=iri).data())
+        return json.loads(rows[0]["ledger_json"] or "[]") if rows else []

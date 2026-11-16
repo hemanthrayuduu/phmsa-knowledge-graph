@@ -25,6 +25,7 @@ dev = ["pytest>=8", "pytest-timeout>=2.3", "ruff>=0.6", "mypy>=2.4.0", "types-Py
 snapshot = ["pypdf>=6.21.4"]
 agents = ["anthropic[mcp]>=1.1"]
 embed = ["fastembed>=0.9"]
+app = ["streamlit>=1.50"]
 
 [project.scripts]
 phmsa-kg = "phmsa_kg.cli:main"

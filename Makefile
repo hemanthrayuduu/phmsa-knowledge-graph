@@ -1,4 +1,4 @@
-.PHONY: setup neo4j-mcp lock typecheck test test-fast up down build verify demo-db slice ask
+.PHONY: app setup neo4j-mcp lock typecheck test test-fast up down build verify demo-db slice ask
 
 setup:
 	python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e .
@@ -6,10 +6,13 @@ setup:
 neo4j-mcp:  # the official Neo4j MCP server (a Go binary in a wheel) in its own venv; the only download besides the plugins, at setup
 	python3.12 -m venv .venv-neo4j-mcp && .venv-neo4j-mcp/bin/pip install neo4j-mcp-server==2.1.1
 
+app:  # the planner app at http://127.0.0.1:8501; saved investigations need no API key
+	.venv/bin/phmsa-kg app
+
 lock:
 	rm -rf .venv-lock
 	python3.12 -m venv .venv-lock
-	.venv-lock/bin/pip install -e '.[dev,snapshot,agents,embed]'
+	.venv-lock/bin/pip install -e '.[dev,snapshot,agents,embed,app]'
 	.venv-lock/bin/pip freeze --exclude-editable > requirements.lock
 	rm -rf .venv-lock
 

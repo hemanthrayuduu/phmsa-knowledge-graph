@@ -656,6 +656,32 @@ def mcp_serve_command() -> int:
     return 0
 
 
+APP_FILE = config.ROOT / "src" / "phmsa_kg" / "app" / "planner.py"
+
+
+def app_command_line() -> list[str]:
+    """The planner app's Streamlit command: it listens on 127.0.0.1:8501 only, opens no browser and sends no usage
+    statistics."""
+    return [sys.executable, "-m", "streamlit", "run", str(APP_FILE), "--server.address", "127.0.0.1",
+            "--server.port", "8501", "--server.headless", "true", "--browser.gatherUsageStats", "false"]
+
+
+def app_command() -> int:
+    """Serve the planner app at http://127.0.0.1:8501 until it is stopped."""
+    import subprocess
+
+    try:
+        import streamlit  # noqa: F401
+    except ModuleNotFoundError:
+        print("The app needs streamlit: pip install -e '.[app]'", file=sys.stderr)
+        return 1
+    print("The planner app: http://127.0.0.1:8501 (Ctrl-C stops it)")
+    try:
+        return subprocess.call(app_command_line(), cwd=config.ROOT)
+    except KeyboardInterrupt:
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phmsa-kg")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -739,6 +765,7 @@ def main(argv: list[str] | None = None) -> int:
     embedding = commands.add_parser("embed", help="the local embedding model")
     embedding.add_subparsers(dest="step", required=True).add_parser(
         "fetch-model", help="download the model into the cache folder (the only command that downloads anything)")
+    commands.add_parser("app", help="serve the planner app at http://127.0.0.1:8501 (needs the app extra)")
     serving = commands.add_parser("mcp", help="the MCP servers a client starts")
     servers = serving.add_subparsers(dest="step", required=True)
     servers.add_parser("serve", help="serve the read-only graph tools over stdio (opens no port)")
@@ -780,6 +807,8 @@ def main(argv: list[str] | None = None) -> int:
         return prune_command()
     if args.command == "embed":
         return fetch_model_command()
+    if args.command == "app":
+        return app_command()
     if args.command == "mcp":
         if args.step in ("neo4j", "graphdb"):
             from phmsa_kg.mcp_server import launchers

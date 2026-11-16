@@ -10,8 +10,11 @@ them), and the specialists' turns each. All model calls go through `phmsa_kg.llm
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import date
 from typing import Any
+
+import anthropic
 
 from phmsa_kg.agents import single, specialists, supervisor
 from phmsa_kg.agents.brief import (
@@ -36,12 +39,67 @@ from phmsa_kg.llm.trace import Trace, new_run_id
 SETUP = "multi"
 SETUPS = ("single", "multi")
 
-__all__ = ["MAX_STEPS", "AgentFailed", "BudgetExceeded", "run_investigation", "run_plan", "spent"]
+STOP_AT = spend.STOP_AT
+
+__all__ = ["MAX_STEPS", "STOP_AT", "AgentFailed", "BudgetExceeded", "NoApiKey", "ask", "describe", "recall",
+           "run_investigation", "run_plan", "spent"]
+
+
+class NoApiKey(RuntimeError):
+    """A live question needs an Anthropic API key, and there is none."""
 
 
 def spent() -> float:
     """The logged spend so far, for the app."""
     return spend.spent()
+
+
+def ask(question: str, setup: str = SETUP, as_of: date | None = None, state: str | None = None,
+        system: str | None = None) -> dict[str, Any]:
+    """A live question for the app, with a state and system for a brief. Returns the checked result and its ledger as
+    plain data. Raises NoApiKey without a key (before any network call), BudgetExceeded at the spend stop."""
+    ledger = EvidenceLedger()
+    try:
+        result = asyncio.run(run_investigation(question, setup, as_of, state=state, system=system, ledger=ledger))
+    except (anthropic.AuthenticationError, TypeError) as failure:
+        if isinstance(failure, TypeError) and "authentication" not in str(failure).lower():
+            raise
+        raise NoApiKey("There is no Anthropic API key, so a live question can't be asked. Set ANTHROPIC_API_KEY in "
+                       "the environment or in .env.") from None
+    return {"kind": "brief" if isinstance(result, Brief) else "answer", "result": result.model_dump(),
+            "ledger": [item.model_dump() for item in ledger.items]}
+
+
+def recall(operator_id: int, k: int = 5) -> list[dict[str, Any]]:
+    """The latest saved investigations about an operator, those of MCP clients too, each with its ledger. A read of
+    the database only: no key, no model."""
+    async def work() -> list[dict[str, Any]]:
+        async with open_tools() as tools:
+            found = await tools.peek("recall_investigations", {"operator_id": operator_id, "k": k,
+                                                               "include_client_saved": True})
+            item = _item_of(found)
+            rows = list(item["values"]["investigations"])
+            for row in rows:
+                row["ledger"] = (await asyncio.to_thread(tools.memory.ledger_of, row["iri"])
+                                 if tools.memory is not None else [])
+            return rows
+
+    return asyncio.run(work())
+
+
+def describe(iri: str) -> dict[str, Any]:
+    """A record's allow-listed properties, as the `describe_record` tool returns them (an evidence item)."""
+    async def work() -> dict[str, Any]:
+        async with open_tools() as tools:
+            return _item_of(await tools.peek("describe_record", {"iri": iri}))
+
+    return asyncio.run(work())
+
+
+def _item_of(result: Any) -> dict[str, Any]:
+    if result.is_error:
+        raise AgentFailed(" ".join(getattr(block, "text", "") for block in result.content) or "The tool failed.")
+    return dict(result.structured_content or json.loads(result.content[0].text))
 
 
 async def _wave(steps: list[Step], notes: dict[str, str], tools: ToolBox, client: Any, ledger: EvidenceLedger,
