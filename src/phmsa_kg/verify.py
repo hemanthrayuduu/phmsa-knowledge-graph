@@ -254,7 +254,8 @@ def check_counts(build_dir: Path, build_id: str, driver) -> Check:
         marker = tx.run("MATCH (b:Build {project: $project}) RETURN b.id AS id", project=PROJECT).data()
         found = {}
         for name in expected:
-            pattern = f"(n:{name})" if name in LABELS else f"()-[n:{name}]->()"
+            # a saved investigation's CITES links are work saved on top of the build, not the build's facts
+            pattern = f"(n:{name})" if name in LABELS else f"(a)-[n:{name}]->() WHERE NOT a:Investigation"
             found[name] = tx.run(f"MATCH {pattern} RETURN count(n) AS c").single()["c"]
         return marker, found
 

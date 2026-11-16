@@ -46,6 +46,13 @@ def make_client(max_retries: int = 2, api_key: str | None = None) -> Any:
             else anthropic.Anthropic(max_retries=max_retries))
 
 
+def make_async_client(max_retries: int = 2, api_key: str | None = None) -> Any:
+    """`make_client` for the agents, which run on one event loop."""
+    key = api_key or config.anthropic_key()
+    return (anthropic.AsyncAnthropic(api_key=key, max_retries=max_retries) if key
+            else anthropic.AsyncAnthropic(max_retries=max_retries))
+
+
 def refuse_forbidden(params: dict[str, Any]) -> None:
     for name in FORBIDDEN:
         if name in params:
@@ -90,14 +97,17 @@ def text_of(message: Any) -> str:
     return "".join(block.text for block in message.content if block.type == "text")
 
 
-def create(client: Any, *, purpose: str, role: str, trace: Trace, prompt_version: str,
-           custom_id: str | None = None, **params: Any) -> Any:
-    """`messages.create` behind the guard. Raises Refused or Truncated after recording what the call cost."""
+def _before(params: dict[str, Any], purpose: str) -> float:
+    """Refuse what Haiku 5.5 would answer with a 400, and stop at the guard. Returns when the call starts."""
     refuse_forbidden(params)
     spend.guard(spend.estimate(spend.prompt_estimate(params), params.get("max_tokens", 0), params["model"],
                                cache=spend.has_cache_control(params)), purpose)
-    started = time.monotonic()
-    message = client.messages.create(**params)
+    return time.monotonic()
+
+
+def _after(message: Any, started: float, params: dict[str, Any], *, purpose: str, role: str, trace: Trace,
+           prompt_version: str, custom_id: str | None) -> Any:
+    """Record what the call cost and trace it, then raise on a refusal or a cut-off reply."""
     account(message, model=params["model"], effort=(params.get("output_config") or {}).get("effort"),
             purpose=purpose, role=role, trace=trace, prompt_version=prompt_version,
             latency=time.monotonic() - started)
@@ -107,6 +117,22 @@ def create(client: Any, *, purpose: str, role: str, trace: Trace, prompt_version
     if message.stop_reason == "max_tokens":
         raise Truncated(f"The {role} reply ran out of tokens, so its answer can't be trusted.")
     return message
+
+
+def create(client: Any, *, purpose: str, role: str, trace: Trace, prompt_version: str,
+           custom_id: str | None = None, **params: Any) -> Any:
+    """`messages.create` behind the guard. Raises Refused or Truncated after recording what the call cost."""
+    started = _before(params, purpose)
+    return _after(client.messages.create(**params), started, params, purpose=purpose, role=role, trace=trace,
+                  prompt_version=prompt_version, custom_id=custom_id)
+
+
+async def acreate(client: Any, *, purpose: str, role: str, trace: Trace, prompt_version: str,
+                  custom_id: str | None = None, **params: Any) -> Any:
+    """`create` on an async client."""
+    started = _before(params, purpose)
+    return _after(await client.messages.create(**params), started, params, purpose=purpose, role=role, trace=trace,
+                  prompt_version=prompt_version, custom_id=custom_id)
 
 
 def create_validated(client: Any, model_class: type[BaseModel], *, purpose: str, role: str, trace: Trace,

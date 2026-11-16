@@ -15,8 +15,10 @@ companies that look like those that later received large penalties, and how ofte
 `ask cq4`, `communities`, `central-rules` and `lookalikes` first check that Neo4j holds the latest build, because the
 Neo4j tests replace it with fixtures (`make demo-db` restores it).
 
-`phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system (it needs
-the `agents` extra and an Anthropic key), prints it, and saves it with its evidence ledger.
+`phmsa-kg brief --state TX --system hl` has an agent write a cited inspection brief for a state and system, and
+`phmsa-kg investigate "question" [--as-of DATE]` has it answer any question (both need the `agents` extra and an
+Anthropic key). The agent works over the domain MCP server, which it starts; the result is printed, saved with its
+evidence ledger, and saved in Neo4j as an investigation.
 
 `phmsa-kg verify` checks the latest build's answers against the raw files, without the pipeline's code, and Neo4j's
 counts when it holds that build.
@@ -540,42 +542,76 @@ def lookalikes_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def brief_command(args: argparse.Namespace) -> int:
-    """Have the agent write a brief for a state and system, print it, and save it with its ledger."""
-    try:
-        import anthropic
+AGENT_PACKAGES = ("anthropic", "mcp")
 
-        from phmsa_kg.agents import single
-        from phmsa_kg.agents.brief import render_markdown
-        from phmsa_kg.llm import pricing, spend
-    except ModuleNotFoundError as missing:
-        if missing.name != "anthropic":
-            raise
-        print("The brief needs the anthropic package: pip install -e '.[agents]'", file=sys.stderr)
-        return 1
+
+def _run_agent(work, render, folder: str) -> int:
+    """Run an agent (`work(ledger)` gives its coroutine), print what `render(result, ledger)` gives, and save the
+    result with its ledger under the build's `folder`. One line on stderr when it fails."""
+    import asyncio
+
+    import anthropic
+    from mcp.shared.exceptions import MCPError
+
+    from phmsa_kg.agents import single
+    from phmsa_kg.agents.ledger import EvidenceLedger
+    from phmsa_kg.llm import pricing, spend
+
+    ledger = EvidenceLedger()
     before = spend.spent()
     try:
-        with single.open_tools() as tools:
-            brief = single.run_brief(single.default_question(args.state, args.system), args.state, args.system,
-                                     tools=tools)
-            ledger = tools.ledger
+        result = asyncio.run(work(ledger))
     except (spend.BudgetExceeded, single.AgentFailed, anthropic.AnthropicError, pricing.UnknownModel) as failure:
         print(failure, file=sys.stderr)
         return 1
-    except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
-        print(f"Neo4j didn't answer ({exc}). Start it with make up, then load it with make build.", file=sys.stderr)
+    except (MCPError, OSError, BaseExceptionGroup) as exc:
+        print(f"The domain MCP server didn't answer ({exc}). Check that `phmsa-kg mcp serve` starts, and that Neo4j "
+              "is up (make up) and loaded (make build).", file=sys.stderr)
         return 1
-    print(render_markdown(brief, ledger))
-    saved = config.BUILD_DIR / brief.build_id / "briefs" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
+    print(render(result, ledger))
+    saved = config.BUILD_DIR / result.build_id / folder / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     saved.parent.mkdir(parents=True, exist_ok=True)
-    saved.write_text(json.dumps({"brief": brief.model_dump(), "ledger": [item.model_dump() for item in ledger.items]},
-                                indent=2) + "\n")
-    print(f"Saved the brief and its ledger → {saved}")
+    saved.write_text(json.dumps({folder[:-1]: result.model_dump(), "ledger": [item.model_dump()
+                                                                             for item in ledger.items]}, indent=2) + "\n")
+    print(f"Saved it and its ledger → {saved}")
+    print(f"Saved in Neo4j as {result.investigation}" if result.investigation
+          else "Not saved in Neo4j as an investigation (see the warning above).")
     print(f"Cost of this run: ${spend.spent() - before:.4f}; spent so far: ${spend.spent():.2f} "
           f"of the ${spend.STOP_AT:.0f} stop")
-    for claim in brief.removed_claims:
+    for claim in result.removed_claims:
         print(f"Removed (failed the citation check): {claim}", file=sys.stderr)
     return 0
+
+
+def brief_command(args: argparse.Namespace) -> int:
+    """Have the agent write a brief for a state and system over the domain MCP server, print it, and save it with
+    its ledger."""
+    try:
+        from phmsa_kg.agents import single
+        from phmsa_kg.agents.brief import render_markdown
+    except ModuleNotFoundError as missing:
+        if missing.name not in AGENT_PACKAGES:
+            raise
+        print("The brief needs the anthropic and mcp packages: pip install -e '.[agents]'", file=sys.stderr)
+        return 1
+    question = single.default_question(args.state, args.system)
+    return _run_agent(lambda ledger: single.run_brief(question, args.state, args.system, ledger=ledger),
+                      render_markdown, "briefs")
+
+
+def investigate_command(args: argparse.Namespace) -> int:
+    """Have the agent answer any question over the domain MCP server, print the answer, and save it with its
+    ledger."""
+    try:
+        from phmsa_kg.agents import single
+        from phmsa_kg.agents.brief import render_answer_markdown
+    except ModuleNotFoundError as missing:
+        if missing.name not in AGENT_PACKAGES:
+            raise
+        print("The agent needs the anthropic and mcp packages: pip install -e '.[agents]'", file=sys.stderr)
+        return 1
+    return _run_agent(lambda ledger: single.answer(args.question, args.as_of, ledger=ledger),
+                      render_answer_markdown, "answers")
 
 
 COSTS_FILE = config.ROOT / "docs" / "evaluation" / "costs.md"
@@ -675,6 +711,10 @@ def main(argv: list[str] | None = None) -> int:
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
+    investigating = commands.add_parser("investigate", help="have an agent answer any question, with cited evidence")
+    investigating.add_argument("question")
+    investigating.add_argument("--as-of", type=date.fromisoformat, default=None,
+                               help="read the facts as of this day (default: 2026-08-31)")
     costing = commands.add_parser("costs", help="report what the model calls cost, from the shared usage log")
     costing.add_argument("--write", action="store_true", help="also write docs/evaluation/costs.md")
     checking = commands.add_parser("verify", help="check a build's answers against the raw files, independently")
@@ -743,6 +783,8 @@ def main(argv: list[str] | None = None) -> int:
         return lookups_command(args)
     if args.command == "brief":
         return brief_command(args)
+    if args.command == "investigate":
+        return investigate_command(args)
     if args.command == "costs":
         return costs_command(args.write)
 

@@ -1,8 +1,14 @@
-"""The inspection brief, and the check that every claim in it is backed by the evidence ledger.
+"""The inspection brief and the answer to a general question, and the check that every claim in them is backed by the
+evidence ledger.
 
 A model writes a `BriefDraft`; `check_citations` tests each unit's header against the ranking in the ledger and each
 reason and rule against the evidence it cites, and `strip_failing` moves what fails into `removed_claims` (a unit whose
 header fails goes whole), so nobody reads a claim the ledger doesn't support. Caveats are not checked.
+
+An `AnswerDraft` has claims and a structured result (what test 6 scores). `check_answer` runs the same claim checks
+(`check_claims`), then tests the result against the evidence the passing claims cite; `strip_answer` removes what
+fails. A claim that says a rule was violated without saying "alleged" fails: a citation in an enforcement case is an
+allegation, and only a final order's outcome, in the cited evidence, can say more.
 """
 
 from __future__ import annotations
@@ -11,9 +17,9 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,6 +59,34 @@ class Brief(BriefDraft):
     as_of: str  # the date of the risk assessments the ranking comes from
     build_id: str
     removed_claims: list[str] = Field(default_factory=list)  # claims that failed the citation check, and why
+    investigation: str | None = None  # the IRI it was saved under, once saved
+
+
+class Claim(_Strict):
+    text: str
+    evidence: list[str]  # evidence IDs from the ledger
+
+
+class AnswerResult(_Strict):
+    """The structured part of an answer, which test 6 scores: the items of a list or a ranking (a ranking in rank
+    order), a number, or yes or no."""
+    kind: Literal["list", "number", "yes_no", "ranking"]
+    items: list[str]
+    value: float | bool | None
+
+
+class AnswerDraft(_Strict):
+    question: str
+    claims: list[Claim]
+    result: AnswerResult
+    caveats: list[str]
+
+
+class Answer(AnswerDraft):
+    as_of: str  # the date the facts were read as of
+    build_id: str
+    removed_claims: list[str] = Field(default_factory=list)  # claims, or the result, that failed the check, and why
+    investigation: str | None = None  # the IRI it was saved under, once saved
 
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -63,6 +97,14 @@ SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])(?P<number>1
 # "per 1,000 mile-years" is the unit of the project's rates, so the 1,000 isn't a figure either.
 RATE_UNIT = re.compile(r"\bper\s+1,?000\b", re.IGNORECASE)
 CLAIM_KEY = re.compile(r"rank -?\d+ (?:reason|rule) \d+")  # how a reason's or a rule's failure line begins
+ANSWER_KEY = re.compile(r"claim \d+")  # how an answer's claim's failure line begins
+RESULT_LINE = "result "  # how the failure line of an answer's result begins
+VIOLATED = re.compile(r"\bviolat", re.IGNORECASE)  # violated, violation, violates ...
+ALLEGED = re.compile(r"\balleged", re.IGNORECASE)  # alleged, allegedly
+CATEGORY = re.compile(r"\bviolation\s+categor(?:y|ies)\b", re.IGNORECASE)  # PHMSA's name for a kind of violation
+FINAL_ORDER = re.compile(r"\bfinal\s+order", re.IGNORECASE)
+NOT_ALLEGED = ('says a rule was violated without saying "alleged": a citation in an enforcement case is an '
+               "allegation, and only a final order's outcome in the cited evidence can say more")
 
 
 def _leaves(value: Any) -> Iterator[int | float | str]:
@@ -120,6 +162,29 @@ def _section_found(section: str, items: list[EvidenceItem]) -> bool:
     return any(number.search(text) for text in strings)
 
 
+def _outcome_held(items: list[EvidenceItem]) -> bool:
+    """True when the cited evidence holds a final order's outcome: an `outcome` value (Task 12's order outcomes)."""
+    def outcomes(value: Any) -> Iterator[Any]:
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key == "outcome" and inner:
+                    yield inner
+                yield from outcomes(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                yield from outcomes(inner)
+
+    return any(True for item in items for _ in outcomes(item.values))
+
+
+def _says_violated(text: str, items: list[EvidenceItem]) -> bool:
+    """True when a claim says a rule was violated without calling it alleged, and isn't a final order's outcome that
+    the cited evidence holds."""
+    if not VIOLATED.search(CATEGORY.sub(" ", text)) or ALLEGED.search(text):
+        return False
+    return not (FINAL_ORDER.search(text) and _outcome_held(items))
+
+
 def _problems(text: str, evidence: list[str], section: str | None, ledger: EvidenceLedger) -> list[str]:
     if not evidence:
         return ["cites no evidence"]
@@ -129,7 +194,7 @@ def _problems(text: str, evidence: list[str], section: str | None, ledger: Evide
         return [f"{', '.join(unknown)} is not in the ledger"]
     held = [item for item in items if item is not None]
     cited = ", ".join(evidence)
-    problems = []
+    problems = [NOT_ALLEGED] if _says_violated(text, held) else []
     values = evidence_numbers(held)
     for claimed in claim_numbers(text, held):
         if not any(_matches(claimed, value) for value in values):
@@ -177,6 +242,22 @@ def _header_problems(unit: RankedUnit, rows: list[dict], ranks: Counter[int]) ->
     return problems
 
 
+def check_claims(claims: Sequence[Claim | Reason | RuleToCheck], ledger: EvidenceLedger,
+                 label: str = "claim") -> list[str]:
+    """One line for each claim the ledger doesn't back, like `claim 2 "its text": what is wrong`. A claim must cite
+    evidence IDs the ledger holds, its figures must be in the cited values, a rule's section must be in the cited
+    sources or values, and a violation must be called alleged. A brief's reasons and rules are claims too."""
+    failures = []
+    for number, claim in enumerate(claims, 1):
+        if isinstance(claim, RuleToCheck):
+            problems, shown = _problems(claim.why, claim.evidence, claim.section, ledger), f"{claim.section}: {claim.why}"
+        else:
+            problems, shown = _problems(claim.text, claim.evidence, None, ledger), claim.text
+        if problems:
+            failures.append(f'{label} {number} "{shown}": {"; ".join(problems)}')
+    return failures
+
+
 def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
     """One line for each unit header, reason or rule the ledger doesn't back, naming its rank and its place in the
     unit. A unit's header must match a unit row of a rank_operators result in the ledger, and no two units may share a
@@ -188,15 +269,72 @@ def check_citations(brief: BriefDraft, ledger: EvidenceLedger) -> list[str]:
         problems = _header_problems(unit, rows, ranks)
         if problems:
             failures.append(f'{_unit_label(unit)}: {"; ".join(problems)}')
-        for number, reason in enumerate(unit.reasons, 1):
-            problems = _problems(reason.text, reason.evidence, None, ledger)
-            if problems:
-                failures.append(f'rank {unit.rank} reason {number} "{reason.text}": {"; ".join(problems)}')
-        for number, rule in enumerate(unit.rules_to_check, 1):
-            problems = _problems(rule.why, rule.evidence, rule.section, ledger)
-            if problems:
-                failures.append(f'rank {unit.rank} rule {number} "{rule.section}: {rule.why}": {"; ".join(problems)}')
+        failures += check_claims(unit.reasons, ledger, f"rank {unit.rank} reason")
+        failures += check_claims(unit.rules_to_check, ledger, f"rank {unit.rank} rule")
     return failures
+
+
+def _plain_text(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def _item_found(item: str, cited: list[EvidenceItem]) -> bool:
+    """True when the cited evidence names a result's item: as a number among its values, as a rule section, or as one
+    of its texts or sources, ignoring case and spacing."""
+    wanted = item.strip()
+    if NUMBER.fullmatch(wanted.replace(",", "")):
+        return any(_matches(wanted.replace(",", ""), value) for value in evidence_numbers(cited))
+    if SECTION_REFERENCE.fullmatch(wanted) and _section_found(wanted, cited):
+        return True
+    texts = [leaf for item_ in cited for leaf in _leaves(item_.values) if isinstance(leaf, str)]
+    texts += [source for item_ in cited for source in item_.sources]
+    return any(_plain_text(text) == _plain_text(wanted) for text in texts)
+
+
+def _result_label(result: AnswerResult) -> str:
+    shown = ", ".join(result.items) if result.items else "" if result.value is None else str(result.value)
+    return f'{RESULT_LINE}"{result.kind}: {shown}"'
+
+
+def check_answer(answer: AnswerDraft, ledger: EvidenceLedger) -> list[str]:
+    """`check_claims` on the answer's claims, then a line for the result when the evidence of the claims that pass
+    doesn't back it: each item must be named there, and a number must be among its values. A yes or no needs a
+    passing claim."""
+    failures = check_claims(answer.claims, ledger)
+    failed = {key.group(0) for line in failures if (key := ANSWER_KEY.match(line))}
+    passing = [claim for number, claim in enumerate(answer.claims, 1) if f"claim {number}" not in failed]
+    cited = [item for claim in passing for evidence_id in dict.fromkeys(claim.evidence)
+             if (item := ledger.get(evidence_id)) is not None]
+    result, problems = answer.result, []
+    if not result.items and result.value is None:
+        return failures  # an empty result says nothing that needs backing
+    if not cited:
+        problems.append("no claim that passes the check backs it")
+    else:
+        problems += [f"the item {item} is in none of the evidence its claims cite" for item in result.items
+                     if not _item_found(item, cited)]
+        if isinstance(result.value, (int, float)) and not isinstance(result.value, bool):
+            claimed = format(Decimal(repr(float(result.value))).normalize(), "f")
+            if not any(_matches(claimed, value) for value in evidence_numbers(cited)):
+                problems.append(f"the number {claimed} is in none of the values its claims cite")
+    if problems:
+        failures.append(f"{_result_label(result)}: {'; '.join(problems)}")
+    return failures
+
+
+def strip_answer(draft: AnswerDraft, failures: list[str], **meta: str) -> Answer:
+    """The draft without the claims named in `failures`, and with an empty result when its line is there. What is
+    removed moves to `removed_claims`."""
+    failed = {key.group(0): line for line in failures if (key := ANSWER_KEY.match(line))}
+    claims = [claim for number, claim in enumerate(draft.claims, 1) if f"claim {number}" not in failed]
+    removed = [failed[f"claim {number}"] for number in range(1, len(draft.claims) + 1) if f"claim {number}" in failed]
+    result = draft.result
+    result_line = next((line for line in failures if line.startswith(RESULT_LINE)), None)
+    if result_line is not None:
+        removed.append(result_line)
+        result = AnswerResult(kind=result.kind, items=[], value=None)
+    return Answer(question=draft.question, claims=claims, result=result, caveats=draft.caveats,
+                  removed_claims=removed, **meta)
 
 
 def strip_failing(draft: BriefDraft, failures: list[str], **meta: str) -> Brief:
@@ -252,6 +390,34 @@ def render_markdown(brief: Brief, ledger: EvidenceLedger | None = None) -> str:
     if ledger is not None:
         lines += ["## Evidence", ""]
         for evidence_id in dict.fromkeys(cited):
+            item = ledger.get(evidence_id)
+            if item is None:
+                lines += [f"- {evidence_id}: not in the ledger", ""]
+                continue
+            lines += [f"### {evidence_id}: {item.tool}", "", f"- arguments: `{json.dumps(item.arguments)}`",
+                      f"- build: {item.build_id}, retrieved {item.retrieved_at}"]
+            lines += [f"- source: {source}" for source in item.sources] + [""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_answer_markdown(answer: Answer, ledger: EvidenceLedger | None = None) -> str:
+    """The answer as Markdown. With the ledger, an appendix lists the tool, arguments and sources of every cited item."""
+    note = (f"Facts as of {answer.as_of}, graph build {answer.build_id}. Every cited rule is an alleged violation, "
+            "not a finding.")
+    lines = ["# Answer", "", answer.question, "", note, ""]
+    shown = ", ".join(answer.result.items) if answer.result.items else (
+        "none" if answer.result.value is None else str(answer.result.value))
+    lines += [f"**Result ({answer.result.kind}):** {shown}", ""]
+    if answer.claims:
+        lines += ["## Why", ""] + [f"- {claim.text} [{', '.join(claim.evidence)}]" for claim in answer.claims] + [""]
+    if answer.caveats:
+        lines += ["## Caveats", ""] + [f"- {caveat}" for caveat in answer.caveats] + [""]
+    if answer.removed_claims:
+        lines += ["## Removed claims", "", "These failed the citation check and are not part of the answer:", ""]
+        lines += [f"- {claim}" for claim in answer.removed_claims] + [""]
+    if ledger is not None:
+        lines += ["## Evidence", ""]
+        for evidence_id in dict.fromkeys(e for claim in answer.claims for e in claim.evidence):
             item = ledger.get(evidence_id)
             if item is None:
                 lines += [f"- {evidence_id}: not in the ledger", ""]

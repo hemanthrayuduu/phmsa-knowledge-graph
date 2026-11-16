@@ -204,6 +204,7 @@ make verify                                  # check the answers against the raw
 .venv/bin/phmsa-kg backtest                  # test 1: choose the weights and score the test window (--report also rewrites the committed report)
 .venv/bin/phmsa-kg rank --state TX --system hl --save   # rank the units; --save keeps every ranking in Neo4j
 .venv/bin/phmsa-kg brief --state TX --system hl         # the agent's brief; needs ANTHROPIC_API_KEY
+.venv/bin/phmsa-kg investigate "Which causes lead in TX?"  # the agent answers any question; needs ANTHROPIC_API_KEY
 make ask CQ=cq1                              # corrosion-control rules and their cross-references
 make ask CQ="cq2 --incident hl/20100181"     # is the 2010 Marshall spill significant, and why?
 make ask CQ=cq3                              # rules most cited after corrosion incidents (SPARQL)

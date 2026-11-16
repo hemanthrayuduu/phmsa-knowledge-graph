@@ -24,6 +24,7 @@ from phmsa_kg.analytics.rates import MATERIAL_CAVEAT
 from phmsa_kg.analytics.units import ENFORCEMENT_YEARS, FIRST_YEAR, LATEST_YEAR
 from phmsa_kg.ids import operator_iri, section_iri
 from phmsa_kg.mcp_server import guards
+from phmsa_kg.mcp_server.cypher import checked_cypher, leaves, plain
 from phmsa_kg.mcp_server.evidence import Evidence, evidence
 
 TEXT_CHARS = 2000
@@ -630,3 +631,18 @@ class GraphTools:
         values = {"found": True, "number": found["number"], "title": found["title"],
                   "subpart_title": found["subpart_title"], "text": found["text"]}
         return evidence("section_text", {"section": number}, values, [found["iri"]], build)
+
+    def cypher(self, query: str) -> Evidence:
+        """A free-form read: `query` runs as written in one read transaction once `checked_cypher` passes it, and at
+        most MAX_ROWS rows come back (`truncated` says when there were more). Every string in the rows that is one of
+        the project's IRIs is a source."""
+        checked = checked_cypher(query)  # before any session: a refused query never reaches the database
+
+        def work(tx):
+            return [record.data() for record in tx.run(checked).fetch(guards.MAX_ROWS + 1)]
+
+        rows, build = self._read(work)
+        kept = [plain(row) for row in rows[:guards.MAX_ROWS]]
+        sources = [leaf for leaf in leaves(kept) if isinstance(leaf, str) and leaf.startswith(config.ID)]
+        values = {"rows": kept, "truncated": len(rows) > guards.MAX_ROWS}
+        return evidence("cypher", {"query": query}, values, sources, build)

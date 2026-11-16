@@ -44,6 +44,12 @@ endpoints:  # relationship type: [start label, end label], from each object prop
   MANUFACTURED_BY: [Incident, Manufacturer]
   HAS_NARRATIVE: [Incident, NarrativeChunk]
   HAS_TEXT: [Section, RuleChunk]
+investigations:  # saved by the agents, not loaded by the build: (:Investigation)-[:ABOUT]->(:Operator), and
+  # (:Investigation)-[:CITES]->(any record its claims cite); load.neo4j_loader.relink_investigations remakes them
+  label: Investigation
+  relationships:
+    about: ABOUT
+    cites: CITES
 sources:  # label: the named graph of the RDF build its nodes come from, stored on each node as its `source`
   Operator: ids
   Manufacturer: ids

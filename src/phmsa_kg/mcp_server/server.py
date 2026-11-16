@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 import anyio
 import neo4j
@@ -23,19 +23,20 @@ from phmsa_kg.embed import local_embedder
 from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server.evidence import Evidence, evidence
 from phmsa_kg.mcp_server.graph_tools import GraphTools
+from phmsa_kg.mcp_server.memory import Memory
 from phmsa_kg.mcp_server.narrative_tools import NarrativeTools
 from phmsa_kg.mcp_server.record_tools import RecordTools
 from phmsa_kg.mcp_server.rules import RulesError, open_rules
 from phmsa_kg.mcp_server.rules_tools import NO_STORE, RulesTools
 
 System = Literal["hl", "gt"]
-INSTRUCTIONS = ("Read-only tools over the PHMSA pipeline-safety knowledge graph. Every result is an evidence item: "
-                "the tool, its arguments, the build, the values, the IRIs of the sources and when it was read. Every "
-                "tool takes as_of, a date: facts after it are ignored, and saved analytics are read at the latest "
-                "date saved on or before it.")
+INSTRUCTIONS = ("Read-only tools over the PHMSA pipeline-safety knowledge graph, and save_investigation, the one "
+                "write. Every other result is an evidence item: the tool, its arguments, the build, the values, the "
+                "IRIs of the sources and when it was read. The graph tools take as_of, a date: facts after it are "
+                "ignored, and saved analytics are read at the latest date saved on or before it.")
 
 
-async def run(call: Callable[[], Evidence], timed: bool = True) -> Evidence:
+async def run[T](call: Callable[[], T], timed: bool = True) -> T:
     """Run a blocking tool on a worker thread, stop waiting after the timeout, and scrub any error. A call that keeps
     its own time limit (a free-form query on rdflib, whose lane knows when one runs on past it) passes `timed=False`."""
     try:
@@ -45,6 +46,9 @@ async def run(call: Callable[[], Evidence], timed: bool = True) -> Evidence:
         raise ToolError(f"The query took longer than {guards.TIMEOUT} seconds, so it was stopped.") from None
     except Exception as failure:  # noqa: BLE001  a driver, query or value error: the model reads the message, secrets removed
         raise ToolError(guards.scrub_secrets(f"{type(failure).__name__}: {failure}")) from None
+
+
+in_thread = run  # `run` by another name, for the tool whose argument is called run
 
 
 def strict(tool: Tool) -> Tool:
@@ -59,6 +63,7 @@ def strict(tool: Tool) -> Tool:
 def build_server(driver, rules=None, embedder=None) -> MCPServer:
     graph = GraphTools(driver, rules, embedder)
     rule_tools, narratives, records = RulesTools(graph), NarrativeTools(graph), RecordTools(graph)
+    memory = Memory(graph)
 
     async def rank_operators(state: str, system: System, k: int = 10, as_of: date = AS_OF_LATEST) -> Evidence:
         """The top k ranked units (operator in a state and system) with their risk scores and model version, from
@@ -175,11 +180,31 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
 
         return await run(call, timed=not getattr(graph.rules, "keeps_time", False))  # GraphDB: the server's deadline
 
+    async def cypher(query: str) -> Evidence:
+        """A free-form read-only Cypher query over the incident graph in Neo4j, run as written in a read transaction:
+        50 rows at most. Refused: LOAD CSV, USE, any write clause (CREATE, MERGE, SET, DELETE, REMOVE, DETACH,
+        FOREACH), the apoc and gds plugins, more than one statement, and any CALL but db.labels, db.relationshipTypes,
+        db.propertyKeys and db.schema.visualization. Return named properties. Prefer the other tools: use this when
+        none fits."""
+        return await run(lambda: graph.cypher(query))
+
+    async def recall_investigations(operator_id: int, k: int = 5) -> Evidence:
+        """The latest saved investigations about an operator, newest first, each with its question, its checked
+        brief or answer and the build it was made on: earlier_build is true when that is not the build loaded now."""
+        return await run(lambda: memory.recall_investigations(operator_id, k))
+
+    async def save_investigation(result: dict[str, Any], ledger: list[dict[str, Any]],
+                                 run: dict[str, Any]) -> dict[str, str]:
+        """Save a finished, checked investigation (the one write): an Investigation node with its question, result,
+        evidence ledger and PROV-O properties, linked ABOUT its operators and CITES the records its claims cite.
+        run gives run_id, setup (single or multi), model and prompt_versions. Returns the investigation's IRI."""
+        return await in_thread(lambda: memory.save_investigation(result, ledger, run))
+
     tools = [strict(Tool.from_function(function)) for function in (
         rank_operators, explain_score, incident_rates, incident_counts, operator_communities, similar_operators,
         operator_community, cited_sections, operator_profile, enforcement_history, find_operator,
         sections_for_topic, follow_references, section_text, check_significance, narrative_evidence,
-        search_narratives, describe_record, sparql)]
+        search_narratives, describe_record, sparql, cypher, recall_investigations, save_investigation)]
     return MCPServer("phmsa-kg", instructions=INSTRUCTIONS, tools=tools)
 
 

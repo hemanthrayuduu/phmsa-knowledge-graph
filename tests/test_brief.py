@@ -1,25 +1,48 @@
+import asyncio
 import json
 from types import SimpleNamespace
 
 import pytest
+from anthropic.lib.tools import ToolError
+from test_mcp_client import RANKED, ROWS, in_memory
 
-from phmsa_kg.agents import single
-from phmsa_kg.agents.brief import BriefDraft, RankedUnit, Reason, RuleToCheck, check_citations, strip_failing
+from phmsa_kg.agents import mcp_client, single
+from phmsa_kg.agents.brief import (
+    AnswerDraft,
+    AnswerResult,
+    BriefDraft,
+    Claim,
+    RankedUnit,
+    Reason,
+    RuleToCheck,
+    check_answer,
+    check_citations,
+    check_claims,
+    strip_failing,
+)
 from phmsa_kg.agents.ledger import EvidenceLedger
 from phmsa_kg.ids import operator_iri
 from phmsa_kg.llm import spend
+from phmsa_kg.llm.trace import Trace
+from phmsa_kg.mcp_server.evidence import evidence
+from phmsa_kg.mcp_server.graph_tools import BUILD
 
 SOURCE = "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/cfr/49/195.573"
+RANK_TX = {"state": "TX", "system": "hl", "k": 5}
+
+
+def add(ledger: EvidenceLedger, tool: str, arguments: dict, values: dict, sources: list[str]):
+    return ledger.record(evidence(tool, arguments, values, sources, ledger.build_id))
 
 
 def ledger_with_e1() -> EvidenceLedger:
     """E1 is an operator's profile, E2 the ranking whose top two units are operator 1 (A CO) and operator 2 (B CO)."""
     ledger = EvidenceLedger("test-build")
-    ledger.record("operator_profile", {"operator_id": 1}, {"sig_rate": 2.4137, "incidents": 31}, [SOURCE])
+    add(ledger, "operator_profile", {"operator_id": 1}, {"sig_rate": 2.4137, "incidents": 31}, [SOURCE])
     units = [{"rank": rank, "operator_id": rank, "operator": f"{name} CO", "operator_iri": operator_iri(rank),
               "score": 9.0 - rank} for rank, name in ((1, "A"), (2, "B"))]
-    ledger.record("rank_operators", {"state": "TX", "system": "hl", "k": 2},
-                  {"state": "TX", "system": "hl", "as_of": "2026-08-31", "units": units}, [operator_iri(1)])
+    add(ledger, "rank_operators", {"state": "TX", "system": "hl", "k": 2},
+        {"state": "TX", "system": "hl", "as_of": "2026-08-31", "units": units}, [operator_iri(1)])
     return ledger
 
 
@@ -31,6 +54,10 @@ def unit(reasons: list[Reason] | None = None, rules: list[RuleToCheck] | None = 
 
 def draft(reasons: list[Reason], rules: list[RuleToCheck] | None = None) -> BriefDraft:
     return BriefDraft(question="Which units first?", ranking=[unit(reasons, rules)], caveats=[])
+
+
+def run(coroutine):
+    return asyncio.run(coroutine)
 
 
 def test_check_citations():
@@ -57,8 +84,8 @@ def test_check_citations():
 
 def test_a_long_decimal_claim_against_a_large_value_is_no_match_not_a_crash():
     ledger = EvidenceLedger("test-build")
-    ledger.record("operator_profile", {"operator_id": 1}, {"miles": 10**30, "incidents": 31}, [SOURCE])
-    ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [])
+    add(ledger, "operator_profile", {"operator_id": 1}, {"miles": 10**30, "incidents": 31}, [SOURCE])
+    add(ledger, "rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [])
     brief = draft([Reason(text="It runs 1.123456789 miles", evidence=["E1"]),  # 10**30 can't carry 9 decimal places
                    Reason(text="It has 31 incidents", evidence=["E1"])])
     failures = check_citations(brief, ledger)
@@ -79,7 +106,7 @@ def test_a_unit_must_match_the_ranking_in_the_ledger():
 
 def test_a_unit_without_any_ranking_in_the_ledger_fails():
     ledger = EvidenceLedger("test-build")
-    ledger.record("operator_profile", {"operator_id": 1}, {"incidents": 31}, [SOURCE])
+    add(ledger, "operator_profile", {"operator_id": 1}, {"incidents": 31}, [SOURCE])
     failures = check_citations(BriefDraft(question="q", ranking=[unit()], caveats=[]), ledger)
     assert len(failures) == 1 and "rank_operators" in failures[0]
 
@@ -113,39 +140,114 @@ def test_strip_failing_moves_claims():
     assert (stripped.as_of, stripped.build_id) == ("2026-08-31", "test-build")
 
 
+def test_a_claim_of_a_violation_without_alleged_fails():
+    ledger = EvidenceLedger("test-build")
+    cited = add(ledger, "enforcement_history", {"operator_id": 1},
+                {"most_cited_sections": [{"number": "195.452", "citations": 3}]}, [SOURCE]).evidence_id
+    order = add(ledger, "cited_sections", {"cause_category": "CORROSION FAILURE"},
+                {"sections": [{"number": "195.452", "outcome": "violation found in the final order"}]},
+                [SOURCE]).evidence_id
+    claims = [Claim(text="The operator violated 195.452 in 3 cases", evidence=[cited]),
+              Claim(text="Its 3 violations of 195.452 are the most cited", evidence=[cited]),
+              Claim(text="It allegedly violated 195.452 in 3 cases", evidence=[cited]),
+              Claim(text="195.452 is the section most cited as an alleged violation, 3 times", evidence=[cited]),
+              Claim(text="Its cases fall in 3 violation categories", evidence=[cited]),
+              Claim(text="The final order upheld the violation of 195.452", evidence=[order]),
+              Claim(text="The final order upheld the violation of 195.452", evidence=[cited])]
+    failures = check_claims(claims, ledger)
+    assert [line.split(' "')[0] for line in failures] == ["claim 1", "claim 2", "claim 7"]
+    assert all("alleged" in line for line in failures)
+    ledger_with_ranking = ledger_with_e1()
+    add(ledger_with_ranking, "enforcement_history", {"operator_id": 1},
+        {"most_cited_sections": [{"number": "195.452", "citations": 3}]}, [SOURCE])
+    brief = draft([Reason(text="The operator VIOLATED 195.452 three times", evidence=["E3"])],
+                  [RuleToCheck(section="195.452", why="the operator violated it", evidence=["E3"])])
+    assert [line.split(' "')[0] for line in check_citations(brief, ledger_with_ranking)] == ["rank 1 reason 1",
+                                                                                            "rank 1 rule 1"]
+
+
+def test_an_answer_result_must_be_in_the_evidence_its_claims_cite():
+    ledger = EvidenceLedger("test-build")
+    e1 = add(ledger, "incident_counts", {"field": "cause"},
+             {"counts": [{"value": "CORROSION FAILURE", "incidents": 31, "share": 0.25}]}, [SOURCE]).evidence_id
+    e2 = add(ledger, "find_operator", {"name": "b"}, {"candidates": [{"name": "B CO", "operator_id": 2}]}, []).evidence_id
+
+    def answer(result: AnswerResult, cites: str = e1) -> AnswerDraft:
+        return AnswerDraft(question="q", claims=[Claim(text="31 incidents had that cause", evidence=[cites])],
+                           result=result, caveats=[])
+
+    assert check_answer(answer(AnswerResult(kind="number", items=[], value=31)), ledger) == []
+    assert check_answer(answer(AnswerResult(kind="list", items=["corrosion  failure"], value=None)), ledger) == []
+    assert check_answer(answer(AnswerResult(kind="yes_no", items=[], value=True)), ledger) == []
+    for wrong in (AnswerResult(kind="number", items=[], value=32), AnswerResult(kind="list", items=["B CO"], value=None)):
+        (line,) = check_answer(answer(wrong), ledger)  # B CO is in the ledger, but in nothing a claim cites
+        assert line.startswith("result ")
+    failing_claim = AnswerDraft(question="q", claims=[Claim(text="32 incidents", evidence=[e1]),
+                                                      Claim(text="B CO is the match", evidence=[e2])],
+                                result=AnswerResult(kind="number", items=[], value=31), caveats=[])
+    lines = check_answer(failing_claim, ledger)  # a failing claim's evidence backs no result
+    assert [line.split(' "')[0] for line in lines] == ["claim 1", "result"]
+
+
 def test_budget_guard(tmp_path, monkeypatch):
     log = tmp_path / "llm-usage.jsonl"
     log.write_text("\n".join(json.dumps({"cost": cost}) for cost in (10.0, 15.01)) + "\n")
     monkeypatch.setattr(spend, "USAGE_LOG", log)
 
     def refuse(*args, **kwargs):
-        raise AssertionError("no client or database may be opened once the budget is spent")
+        raise AssertionError("no client or server may be opened once the budget is spent")
 
-    monkeypatch.setattr(single.anthropic, "Anthropic", refuse)
+    monkeypatch.setattr(single.anthropic, "AsyncAnthropic", refuse)
     monkeypatch.setattr(single, "open_tools", refuse)
     with pytest.raises(spend.BudgetExceeded):
-        single.run_brief("Which units first?", "TX", "hl")
+        run(single.run_brief("Which units first?", "TX", "hl"))
+    with pytest.raises(spend.BudgetExceeded):
+        run(single.answer("Which operators had the most incidents?"))
+
+
+class FakeRunner:
+    """Stands in for the async tool runner: a turn for each tool use, whose tool it then calls as the runner does
+    (what comes back is what the model would see), and a last turn with the notes."""
+
+    def __init__(self, tools, uses, seen, notes):
+        self.tools = {tool.name: tool for tool in tools}
+        self.uses, self.seen, self.notes = uses, seen, notes
+
+    def __aiter__(self):
+        return self.turns()
+
+    async def turns(self):
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
+        for name, arguments in self.uses:
+            yield SimpleNamespace(usage=usage, stop_reason="tool_use",
+                                  content=[SimpleNamespace(type="tool_use", name=name, input=arguments)])
+            try:
+                (block,) = await self.tools[name].call(arguments)
+                self.seen.append(json.loads(block["text"]))
+            except ToolError as error:
+                self.seen.append({"error": json.dumps(error.content)})
+        yield SimpleNamespace(usage=usage, stop_reason="end_turn",
+                              content=[SimpleNamespace(type="text", text=self.notes)])
 
 
 class FakeClient:
-    """Stands in for anthropic.Anthropic: one investigator message, then the writer's replies in turn.
+    """Stands in for anthropic.AsyncAnthropic: the tool loop calls the tools in `uses`, then the writer's replies come
+    in turn. A reply is the writer's stop_reason and its text, which is a draft as JSON when all goes well."""
 
-    A reply is the writer's stop_reason and its text, which is a draft as JSON when all goes well."""
-
-    def __init__(self, replies: list[tuple[str, str]]):
+    def __init__(self, replies: list[tuple[str, str]], uses=(), notes: str = "Notes on unit 1."):
         self.replies = iter(replies)
+        self.uses, self.notes = list(uses), notes
         self.create_calls: list[dict] = []
         self.runner_calls: list[dict] = []
+        self.seen: list[dict] = []  # every tool result the model was handed
         self.beta = SimpleNamespace(messages=SimpleNamespace(tool_runner=self.tool_runner))
         self.messages = SimpleNamespace(create=self.create)
 
-    def tool_runner(self, **kwargs):
+    def tool_runner(self, **kwargs):  # synchronous, as the SDK's is: it returns the runner
         self.runner_calls.append(kwargs)
-        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
-        return iter([SimpleNamespace(usage=usage, stop_reason="end_turn",
-                                     content=[SimpleNamespace(type="text", text="Notes on unit 1.")])])
+        return FakeRunner(kwargs["tools"], self.uses, self.seen, self.notes)
 
-    def create(self, **kwargs):
+    async def create(self, **kwargs):
         self.create_calls.append(kwargs)
         stop_reason, text = next(self.replies)
         usage = SimpleNamespace(input_tokens=2000, output_tokens=500)
@@ -153,21 +255,22 @@ class FakeClient:
                                content=[SimpleNamespace(type="text", text=text)])
 
 
-class StubTools:
-    """Stands in for DomainTools in `run_brief`: a ledger, and how many saved assessments a state and system hold."""
-
-    def __init__(self, ledger: EvidenceLedger, assessments: int):
-        self.ledger = ledger
-        self.assessments = assessments
-        self.counted: list[tuple[str, str]] = []
-
-    def assessment_count(self, state: str, system: str) -> int:
-        self.counted.append((state, system))
-        return self.assessments
+def drafted(model) -> tuple[str, str]:
+    return "end_turn", model.model_dump_json()
 
 
-def drafted(brief: BriefDraft) -> tuple[str, str]:
-    return "end_turn", brief.model_dump_json()
+def over_mcp(work, rows=None):
+    """Run `work(box)` with the domain server over a stand-in driver, in memory."""
+    async def go():
+        async with mcp_client.open_tools(in_memory(rows)) as box:
+            return await work(box)
+    return run(go())
+
+
+def ranked_unit(reasons: list[Reason]) -> BriefDraft:
+    return BriefDraft(question="Which units first?", caveats=[], ranking=[
+        RankedUnit(rank=1, operator=str(RANKED["operator_id"]), operator_name=RANKED["operator"], reasons=reasons,
+                   rules_to_check=[])])
 
 
 @pytest.mark.parametrize("reply", [("max_tokens", '{"question": "Which units first?", "ranking": [{"rank": 1'),
@@ -177,24 +280,44 @@ def test_a_writer_reply_that_fails_is_still_logged(tmp_path, monkeypatch, reply)
     log = tmp_path / "llm-usage.jsonl"
     monkeypatch.setattr(spend, "USAGE_LOG", log)
     with pytest.raises(single.AgentFailed):
-        single.write_brief("Which units first?", ledger_with_e1(), "notes", FakeClient([reply]))
+        run(single.write_brief("Which units first?", ledger_with_e1(), "notes", FakeClient([reply])))
     entries = [json.loads(line) for line in log.read_text().splitlines()]
     assert [entry["purpose"] for entry in entries] == ["investigation"]  # the guard sees what the failed call cost
     assert entries[0]["cost"] == pytest.approx(2000 * 0.10 / 1e6 + 500 * 0.50 / 1e6)
+
+
+def test_writer_runs_at_high_effort():
+    good = ranked_unit([Reason(text="A score of 9.5", evidence=["E1"])])
+    client = FakeClient([drafted(good)], uses=[("rank_operators", RANK_TX)])
+
+    brief = over_mcp(lambda box: single.run_brief("Which units first?", "TX", "hl", client=client, tools=box,
+                                                  save=False))
+
+    (writer,) = client.create_calls
+    assert writer["model"] == "claude-haiku-5-5" and writer["output_config"]["effort"] == "high"
+    assert writer["output_config"]["format"]["type"] == "json_schema"
+    (investigator,) = client.runner_calls
+    assert investigator["model"] == "claude-haiku-5-5" and investigator["output_config"] == {"effort": "medium"}
+    for call in (writer, investigator):
+        assert not {"temperature", "top_p", "top_k", "tool_choice", "thinking"} & set(call)
+        assert call["messages"][-1]["role"] == "user"  # no prefill
+    assert [reason.text for reason in brief.ranking[0].reasons] == ["A score of 9.5"]
 
 
 def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
     log = tmp_path / "llm-usage.jsonl"
     monkeypatch.setattr(spend, "USAGE_LOG", log)
     good = Reason(text="2.41 significant incidents per 1,000 mile-years", evidence=["E1"])
-    first = draft([good, Reason(text="2.5 significant incidents", evidence=["E1"])])
-    second = draft([good, Reason(text="3.7 significant incidents", evidence=["E1"])])
-    client = FakeClient([drafted(first), drafted(second)])
-    tools = StubTools(ledger_with_e1(), assessments=20)
+    first = ranked_unit([good, Reason(text="2.5 significant incidents", evidence=["E1"])])
+    second = ranked_unit([good, Reason(text="3.7 significant incidents", evidence=["E1"])])
+    client = FakeClient([drafted(first), drafted(second)], uses=[("rank_operators", RANK_TX)])
+    ledger = EvidenceLedger()
 
-    brief = single.run_brief("Which units first?", "TX", "hl", client=client, tools=tools)
+    brief = over_mcp(lambda box: single.run_brief("Which units first?", "TX", "hl", client=client, tools=box,
+                                                  ledger=ledger, save=False))
 
-    assert tools.counted == [("TX", "hl")]
+    assert client.seen == [item.model_dump() for item in ledger.items]  # the model saw the ledger and nothing else
+    assert [item.tool for item in ledger.items] == ["rank_operators"]  # the check for a ranking is no evidence
     assert len(client.create_calls) == 2
     assert client.create_calls[0]["output_config"]["format"]["type"] == "json_schema"
     retry = json.dumps(client.create_calls[1]["messages"])
@@ -205,35 +328,95 @@ def test_run_brief_retries_once_then_strips(tmp_path, monkeypatch):
         "operator_community", "similar_operators"]
     assert [reason.text for reason in brief.ranking[0].reasons] == [good.text]
     assert len(brief.removed_claims) == 1 and "3.7 significant incidents" in brief.removed_claims[0]
-    assert brief.build_id == "test-build"
+    assert (brief.build_id, brief.as_of, brief.investigation) == ("b-test", "2026-08-31", None)
     entries = [json.loads(line) for line in log.read_text().splitlines()]
-    assert len(entries) == 3  # the investigator's message and the two drafts
+    assert len(entries) == 4  # the investigator's two turns and the two drafts
     assert entries[0]["cost"] == pytest.approx(1000 * 0.10 / 1e6 + 200 * 0.50 / 1e6)
 
 
 def test_no_brief_is_written_on_an_empty_ranking(tmp_path, monkeypatch):
     monkeypatch.setattr(spend, "USAGE_LOG", tmp_path / "llm-usage.jsonl")
-    monkeypatch.setattr(single, "make_client", lambda: pytest.fail("no client may be made without a ranking"))
+    monkeypatch.setattr(single, "make_async_client", lambda: pytest.fail("no client may be made without a ranking"))
     client = FakeClient([])
-    tools = StubTools(ledger_with_e1(), assessments=0)
+    unranked = {BUILD: ROWS[BUILD]}
 
     message = r"No saved ranking for TX hl: run phmsa-kg backtest, then phmsa-kg rank --state TX --system hl --save"
     with pytest.raises(single.AgentFailed, match=message):
-        single.run_brief("Which units first?", "tx", "HL", client=None, tools=tools)
+        over_mcp(lambda box: single.run_brief("Which units first?", "tx", "HL", client=None, tools=box), unranked)
     with pytest.raises(single.AgentFailed):
-        single.run_brief("Which units first?", "TX", "hl", client=client, tools=tools)
+        over_mcp(lambda box: single.run_brief("Which units first?", "TX", "hl", client=client, tools=box), unranked)
 
-    assert tools.counted == [("TX", "hl")] * 2  # the count is asked in the project's spelling
     assert client.runner_calls == [] and client.create_calls == []
     assert not (tmp_path / "llm-usage.jsonl").exists()  # nothing was spent
+
+
+def test_answer_returns_a_checked_structured_result(tmp_path, monkeypatch):
+    monkeypatch.setattr(spend, "USAGE_LOG", tmp_path / "llm-usage.jsonl")
+    good = Claim(text="A CO ranks first in TX hazardous liquid with a score of 9.5", evidence=["E1"])
+    first = AnswerDraft(question="Which unit ranks first?", claims=[good, Claim(text="It had 4 incidents", evidence=["E1"])],
+                        result=AnswerResult(kind="ranking", items=["A CO"], value=None), caveats=["Scores are saved."])
+    second = first.model_copy(update={"claims": [good, Claim(text="It had 5 incidents", evidence=["E1"])]})
+    client = FakeClient([drafted(first), drafted(second)], uses=[("rank_operators", RANK_TX)],
+                        notes="A CO ranks first.")
+    ledger = EvidenceLedger()
+
+    answer = over_mcp(lambda box: single.answer("Which unit ranks first?", client=client, tools=box, ledger=ledger,
+                                                save=False))
+
+    assert client.seen == [item.model_dump() for item in ledger.items]
+    assert answer.claims == [good] and answer.result == AnswerResult(kind="ranking", items=["A CO"], value=None)
+    assert len(answer.removed_claims) == 1 and "5 incidents" in answer.removed_claims[0]
+    assert (answer.as_of, answer.build_id, answer.caveats) == ("2026-08-31", "b-test", ["Scores are saved."])
+    (answerer,) = client.runner_calls
+    names = [tool.name for tool in answerer["tools"]]
+    assert {"cypher", "sparql", "recall_investigations", "find_operator", "rank_operators"} <= set(names)
+    assert "save_investigation" not in names and answerer["output_config"] == {"effort": "medium"}
+    assert "prefer" in answerer["system"][0]["text"].lower()  # the domain tools come first (D9)
+    assert all(call["output_config"]["effort"] == "high" for call in client.create_calls)
+    assert client.create_calls[0]["output_config"]["format"]["schema"]["properties"]["result"]
+    assert "claim 2" in json.dumps(client.create_calls[1]["messages"])
+
+
+def test_tool_turns_are_guarded_with_a_real_estimate_and_the_last_is_not(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(spend, "guard", lambda estimate, purpose: seen.append(estimate))
+    client = FakeClient([], uses=[("rank_operators", RANK_TX)] * 2, notes="notes")
+    trace = Trace("test-run", "investigation", traces_dir=tmp_path)
+    notes = over_mcp(lambda box: single.investigate("q", "TX", "hl", box, client, EvidenceLedger(), trace))
+    assert notes == "notes" and len(seen) == 2  # two turns continue; none after the final message
+    assert all(estimate > spend.estimate(1000, 16000, single.MODEL) * 0.99 for estimate in seen)
+
+
+def test_a_finished_investigation_is_never_discarded_by_the_guard(tmp_path):
+    spend.USAGE_LOG.write_text(json.dumps({"cost": 24.99999, "purpose": "earlier"}) + "\n")
+    client = FakeClient([], notes="notes")
+    trace = Trace("test-run", "investigation", traces_dir=tmp_path)
+    # the only message is the final one: its cost is logged, then no guard runs, so the notes come back
+    assert over_mcp(lambda box: single.investigate("q", "TX", "hl", box, client, EvidenceLedger(), trace)) == "notes"
+
+
+def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
+    from phmsa_kg import cli
+    from phmsa_kg.llm import pricing
+
+    def unknown(*args, **kwargs):
+        raise pricing.UnknownModel("No prices for model 'claude-nope'")
+
+    monkeypatch.setattr(single, "run_brief", unknown)
+    monkeypatch.setattr(single, "answer", unknown)
+    assert cli.brief_command(SimpleNamespace(state="TX", system="hl")) == 1
+    assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
+    assert cli.investigate_command(SimpleNamespace(question="Which?", as_of=None)) == 1
+    assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
 
 
 @pytest.mark.llm
 def test_brief_end_to_end():
     neo4j = pytest.importorskip("neo4j")
     from phmsa_kg import config
+    from phmsa_kg.llm.trace import new_run_id
 
-    client = single.make_client()
+    client = single.make_async_client()
     if not client.auth_headers:
         pytest.skip("no Anthropic credentials (set ANTHROPIC_API_KEY in the environment or .env)")
     uri, user, password = config.neo4j_settings()
@@ -242,60 +425,35 @@ def test_brief_end_to_end():
         driver.verify_connectivity()
     except (neo4j.exceptions.Neo4jError, neo4j.exceptions.DriverError, OSError) as exc:
         pytest.skip(f"Neo4j is not reachable: {exc}")
-    with driver:  # this test reads the loaded database and never clears it
+    with driver:  # this test reads the loaded database, saves one investigation and deletes it again
         with driver.session() as session:
             builds = session.run("MATCH (b:Build {project: 'phmsa-kg'}) RETURN count(b) AS n").single()["n"]
+            ranked = session.run("MATCH (a:RiskAssessment {state: 'TX', system: 'hl'}) RETURN count(a) AS n"
+                                 ).single()["n"]
         if not builds:
             pytest.skip("Neo4j holds no build (run make build)")
-        tools = single.DomainTools(driver, EvidenceLedger(single.build_id(driver)))
-        if not tools.assessment_count("TX", "hl"):
+        if not ranked:
             pytest.skip("Neo4j holds no saved ranking for TX hl (run phmsa-kg backtest, then rank --save)")
+        ledger = EvidenceLedger()
         before = spend.spent()
-        brief = single.run_brief(single.default_question("TX", "hl"), "TX", "hl", client=client, tools=tools)
+
+        async def go():  # over MCP: the domain server runs as `phmsa-kg mcp serve`, over stdio
+            async with mcp_client.open_tools() as box:
+                return await single.run_brief(single.default_question("TX", "hl"), "TX", "hl", client=client,
+                                              tools=box, ledger=ledger, run_id=f"test-{new_run_id()}")
+
+        brief = run(go())
         cost = spend.spent() - before
+        try:
+            assert brief.investigation and "/investigation/test-" in brief.investigation
+            with driver.session() as session:
+                saved = session.run("MATCH (i:Investigation {iri: $iri}) RETURN i.question AS q",
+                                    iri=brief.investigation).data()
+            assert [row["q"] for row in saved] == [brief.question]
+        finally:
+            with driver.session() as session:
+                session.run("MATCH (i:Investigation) WHERE i.iri = $iri DETACH DELETE i",
+                            iri=brief.investigation).consume()
     assert len(brief.ranking) >= 3
-    assert check_citations(brief, tools.ledger) == []
+    assert check_citations(brief, ledger) == []
     assert cost < 0.10
-
-
-def _tool_use_then_end(uses):
-    def tool_runner(**kwargs):
-        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
-        text = [SimpleNamespace(type="text", text="notes")]
-        return iter([SimpleNamespace(usage=usage, stop_reason="tool_use", content=text)] * uses
-                    + [SimpleNamespace(usage=usage, stop_reason="end_turn", content=text)])
-    return tool_runner
-
-
-def test_tool_turns_are_guarded_with_a_real_estimate_and_the_last_is_not(monkeypatch):
-    seen = []
-    monkeypatch.setattr(spend, "guard", lambda estimate, purpose: seen.append(estimate))
-    client = FakeClient([])
-    client.beta.messages.tool_runner = _tool_use_then_end(2)
-    notes = single.investigate("q", "TX", "hl", StubTools(ledger_with_e1(), 1), client)
-    assert notes == "notes" and len(seen) == 2  # two turns continue; none after the final message
-    assert all(estimate > spend.estimate(1000, 16000, single.MODEL) * 0.99 for estimate in seen)
-
-
-def test_a_finished_investigation_is_never_discarded_by_the_guard():
-    spend.USAGE_LOG.write_text(json.dumps({"cost": 24.99999, "purpose": "earlier"}) + "\n")
-    client = FakeClient([])
-    client.beta.messages.tool_runner = _tool_use_then_end(0)
-    # the only message is the final one: its cost is logged, then no guard runs, so the notes come back
-    assert single.investigate("q", "TX", "hl", StubTools(ledger_with_e1(), 1), client) == "notes"
-
-
-def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
-    from contextlib import nullcontext
-
-    from phmsa_kg import cli
-    from phmsa_kg.llm import pricing
-
-    def unknown(*args, **kwargs):
-        raise pricing.UnknownModel("No prices for model 'claude-nope'")
-
-    monkeypatch.setattr(single, "open_tools", lambda: nullcontext(SimpleNamespace(ledger=None)))
-    monkeypatch.setattr(single, "run_brief", unknown)
-    args = SimpleNamespace(state="TX", system="hl")
-    assert cli.brief_command(args) == 1
-    assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"

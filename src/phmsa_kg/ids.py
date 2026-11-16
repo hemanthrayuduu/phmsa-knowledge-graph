@@ -93,3 +93,13 @@ def risk_iri(model_version: str, as_of: date, system: str, operator_id: int, sta
 
 def community_iri(system: str, as_of: date, number: int) -> str:
     return f"{ID}community/{system}/{as_of.isoformat()}/{number}"
+
+
+def investigation_iri(run_id: str) -> str:
+    """A saved investigation, named by the run that made it: `…/investigation/20261120T140311Z-a1b2`."""
+    return f"{ID}investigation/{run_id}"
+
+
+def run_iri(run_id: str) -> str:
+    """One run of the agents: the PROV-O activity that generated an investigation."""
+    return f"{ID}run/{run_id}"

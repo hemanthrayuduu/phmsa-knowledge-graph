@@ -39,6 +39,33 @@ def clear_database(driver, mapping: dict) -> None:
                     ).consume()
 
 
+RELINK_ABOUT = """
+MATCH (i:Investigation) WHERE i.operators IS NOT NULL
+UNWIND i.operators AS iri
+MATCH (o:Operator {iri: iri})
+MERGE (i)-[:ABOUT]->(o)
+"""
+
+# One pass over the nodes for every investigation's sources: a source can carry any label, so it is found by IRI.
+RELINK_CITES = """
+MATCH (i:Investigation) WHERE i.sources IS NOT NULL
+UNWIND i.sources AS iri
+WITH collect(DISTINCT iri) AS wanted
+MATCH (s) WHERE s.iri IN wanted AND NOT s:Investigation
+MATCH (i:Investigation) WHERE s.iri IN i.sources
+MERGE (i)-[:CITES]->(s)
+"""
+
+
+def relink_investigations(driver) -> int:
+    """Make each saved investigation's ABOUT and CITES links again from the IRIs it stores: a rebuild deletes every
+    node they pointed at. Linking twice makes no second link. Returns how many investigations there are."""
+    with driver.session() as session:
+        session.run(RELINK_ABOUT).consume()
+        session.run(RELINK_CITES).consume()
+        return session.run("MATCH (i:Investigation) RETURN count(i) AS n").single()["n"]
+
+
 def mark_build(driver, build_id: str) -> None:
     """Record which build the database holds."""
     with driver.session() as session:

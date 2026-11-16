@@ -38,6 +38,7 @@ from phmsa_kg.load.neo4j_loader import (
     load,
     mark_build,
     reconcile,
+    relink_investigations,
     to_rows,
 )
 from phmsa_kg.report import build_report
@@ -234,6 +235,7 @@ def _load_neo4j(facts: FactSet, reasons: dict[str, list[str]], build_id: str, ch
             if mismatches:
                 return False, "failed: Neo4j doesn't hold what was built (" + "; ".join(mismatches) + ")"
             mark_build(driver, build_id)
+            relink_investigations(driver)  # the clear deleted every node their links reached
         except errors as exc:
             return False, f"failed: Neo4j was cleared but the load didn't finish ({exc}); run the build again"
     return True, f"loaded {sum(len(rows) for rows in nodes.values())} nodes"

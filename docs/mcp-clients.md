@@ -4,7 +4,7 @@ The project has three MCP servers. All of them speak stdio, are started by the c
 
 | Server | Command | What it is |
 |---|---|---|
-| Domain tools | `phmsa-kg mcp serve` | this project's graph, rule, significance, narrative, record and SPARQL tools; every result is an evidence item |
+| Domain tools | `phmsa-kg mcp serve` | this project's graph, rule, significance, narrative, record, SPARQL and Cypher tools, and saved investigations; every result is an evidence item |
 | Neo4j | `phmsa-kg mcp neo4j` | the official Neo4j MCP server (`neo4j-mcp-server`), run read-only |
 | GraphDB | `phmsa-kg mcp graphdb` | a small stdio proxy to GraphDB's own `/mcp` endpoint, logged in as the read-only user `phmsa-reader` |
 
@@ -48,7 +48,7 @@ PHMSA's own significance flag is an answer key. It is in no Neo4j node, and in t
 
 - **Neo4j.** The launcher sets `NEO4J_MCP_READ_ONLY=true`, so the server never registers `write-cypher`. Ask Claude Desktop to list the tools of `phmsa-neo4j`: it should show `get-schema`, `read-cypher` and `list-gds-procedures` only. Then ask it to run `CREATE (n:Check) RETURN n` through `read-cypher`: the server refuses it, and `MATCH (n:Check) RETURN count(n)` stays 0. `pytest -m neo4j tests/test_mcp_clients.py` runs the same check.
 - **GraphDB.** The proxy logs in as `phmsa-reader`, which holds read access to the repository and nothing else. Ask Claude Desktop to run `INSERT DATA { <urn:x:a> <urn:x:b> <urn:x:c> }` through `phmsa-graphdb`: GraphDB refuses it (401 or 403), and `ASK { <urn:x:a> ?p ?o }` stays false.
-- **Domain tools.** Every tool runs a read transaction. `save_investigation` is the one write, and it writes `Investigation` nodes and their relationships only. The `sparql` tool accepts only SELECT, ASK, CONSTRUCT and DESCRIBE, with no `SERVICE`, no `FROM`, no unbounded property path and at most 50 rows.
+- **Domain tools.** Every tool runs a read transaction. `save_investigation` is the one write, and it writes `Investigation` nodes and their relationships only. The `sparql` tool accepts only SELECT, ASK, CONSTRUCT and DESCRIBE, with no `SERVICE`, no `FROM`, no unbounded property path and at most 50 rows. The `cypher` tool runs one read statement in a read transaction, at most 50 rows, and refuses `LOAD CSV`, `USE`, every write clause, the apoc and gds plugins, and every `CALL` but `db.labels`, `db.relationshipTypes`, `db.propertyKeys` and `db.schema.visualization`; it reads the query with its comments and strings taken out. The project's agents use this server only, never the official Neo4j server.
 
 ## A known limit: LOAD CSV over http
 

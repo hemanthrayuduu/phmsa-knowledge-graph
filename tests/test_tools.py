@@ -13,6 +13,7 @@ from phmsa_kg.analytics.graph import operator_communities, similarities
 from phmsa_kg.facts.models import AllegedViolation, Case, Section
 from phmsa_kg.ids import case_iri, community_iri, incident_iri, operator_iri, risk_iri, section_iri, violation_iri
 from phmsa_kg.load.neo4j_loader import load, save_assessments, save_communities, save_similarities, to_rows
+from phmsa_kg.mcp_server.evidence import evidence
 from phmsa_kg.mcp_server.graph_tools import COMMUNITY, COMMUNITY_MEMBERS, LOOKALIKES, GraphTools
 
 MAPPING = yaml.safe_load(config.MAPPING_FILE.read_text())
@@ -57,11 +58,12 @@ def test_an_unknown_section_is_not_found_and_backs_no_rule():
     assert item.values == {"found": False}  # the number asked for stays in the arguments only
     assert item.arguments == {"section": "195.999"} and item.sources == []
     ledger = EvidenceLedger("test-build")
-    recorded = ledger.record(item.tool, item.arguments, item.values, item.sources)
+    recorded = ledger.record(item)
     unit = RankedUnit(rank=1, operator="1", operator_name="A CO", reasons=[],
                       rules_to_check=[RuleToCheck(section="195.999", why="the operator must comply",
                                                   evidence=[recorded.evidence_id])])
-    ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [])
+    ledger.record(evidence("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 1, "operator": "A CO"}]}, [],
+                           "unknown"))
     failures = check_citations(BriefDraft(question="q", ranking=[unit], caveats=[]), ledger)
     assert len(failures) == 1 and "rank 1 rule 1" in failures[0] and "195.999" in failures[0]
 
@@ -123,8 +125,9 @@ def test_operator_community_reads_the_saved_community():
 
     # a brief that says "13%" (12.5 rounded half up) or "50%" passes the citation check's number rule
     ledger = EvidenceLedger("test-build")
-    ledger.record("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 7, "operator": "OPERATOR 7"}]}, [])
-    cited = ledger.record(item.tool, item.arguments, item.values, item.sources)
+    ledger.record(evidence("rank_operators", {}, {"units": [{"rank": 1, "operator_id": 7, "operator": "OPERATOR 7"}]},
+                           [], "test-build"))
+    cited = ledger.record(item)
     reasons = [Reason(text=f"{percent}% of the community's incidents have that cause", evidence=[cited.evidence_id])
                for percent in (13, 50)]
     unit = RankedUnit(rank=1, operator="7", operator_name="OPERATOR 7", reasons=reasons, rules_to_check=[])

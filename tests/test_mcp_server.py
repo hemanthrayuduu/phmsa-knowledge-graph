@@ -46,6 +46,7 @@ ARGUMENTS = {  # the smallest valid call of every tool
 }
 PART_2 = {"sections_for_topic", "follow_references", "section_text", "check_significance", "narrative_evidence",
           "search_narratives", "describe_record", "sparql"}  # tested in test_mcp_rules.py and test_mcp_narratives.py
+AGENTS = {"cypher", "save_investigation", "recall_investigations"}  # tested in test_mcp_client.py and test_memory.py
 EVIDENCE_KEYS = {"tool", "arguments", "build_id", "values", "sources", "retrieved_at"}
 NOT_DATED = {BUILD, COMMUNITY_MEMBERS, FIND_OPERATOR, RANK_DATES, COMMUNITY_DATES, LOOKALIKE_DATES}  # nothing dated, or every date
 
@@ -87,7 +88,20 @@ class ReadDriver:
             time.sleep(self.delay)
         if self.fail:
             raise self.fail
-        return SimpleNamespace(data=lambda: self.rows.get(query, []))
+        return StubResult(self.rows.get(query, []))
+
+
+class StubResult:
+    """A query's rows, read as the driver's Result reads them: all at once, or the first n records."""
+
+    def __init__(self, rows: list[dict]):
+        self.rows = rows
+
+    def data(self) -> list[dict]:
+        return self.rows
+
+    def fetch(self, n: int) -> list:
+        return [SimpleNamespace(data=lambda row=row: row) for row in self.rows[:n]]
 
 
 def call(server, name, arguments=None):
@@ -111,7 +125,7 @@ def text_of(result) -> str:
 def test_server_lists_the_graph_tools_with_strict_schemas():
     tools = {tool.name: tool for tool in list_tools(build_server(ReadDriver()))}
 
-    assert set(tools) == TOOLS | PART_2
+    assert set(tools) == TOOLS | PART_2 | AGENTS
     for name, tool in tools.items():
         schema = tool.input_schema
         assert schema["type"] == "object" and schema["additionalProperties"] is False, name
