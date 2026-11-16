@@ -13,17 +13,20 @@ from phmsa_kg import config
 from phmsa_kg.snapshot.verify import Snapshot, load_snapshot, verify_snapshot
 
 ZIP_TIME = (2026, 11, 1, 0, 0, 0)  # every entry's timestamp, so the same files always give the same zip
+STRAY_SUFFIXES = {".part", ".tmp"}  # an unfinished download is no snapshot file
 PART_191 = "raw/ecfr_title49_part_191_2026-10-01/"
 
 
 def release(stage_dir: Path, tag: str, sources: dict[str, dict]) -> Path:
     """Write SHA256SUMS, snapshot.json and `phmsa-kg-<tag>.zip` into `stage_dir`. Returns the zip's path.
 
-    SHA256SUMS lists every file under `raw/`, sorted. The zip holds the same files in the same order, deflated, each
-    dated 2026-11-01 00:00, so the same files always give the same bytes.
+    SHA256SUMS lists every snapshot file under `raw/`, sorted: not a hidden file (.DS_Store) or an unfinished
+    download (.part). The zip holds exactly the files SHA256SUMS lists, read back from it, in the same order,
+    deflated, each dated 2026-11-01 00:00, so the same files always give the same bytes.
     """
     stage_dir = Path(stage_dir)
-    names = sorted(path.relative_to(stage_dir).as_posix() for path in (stage_dir / "raw").rglob("*") if path.is_file())
+    names = sorted(path.relative_to(stage_dir).as_posix() for path in (stage_dir / "raw").rglob("*")
+                   if path.is_file() and not path.name.startswith(".") and path.suffix not in STRAY_SUFFIXES)
     sums = []
     for name in names:
         with (stage_dir / name).open("rb") as handle:
@@ -31,8 +34,9 @@ def release(stage_dir: Path, tag: str, sources: dict[str, dict]) -> Path:
     (stage_dir / "SHA256SUMS").write_text("".join(sums))
     (stage_dir / "snapshot.json").write_text(json.dumps({"tag": tag, "sources": sources}, indent=2) + "\n")
     archive = stage_dir / f"phmsa-kg-{tag}.zip"
+    listed = [line.split("  ", 1)[1] for line in (stage_dir / "SHA256SUMS").read_text().splitlines()]
     with zipfile.ZipFile(archive, "w") as bundle:
-        for name in names:
+        for name in listed:
             entry = zipfile.ZipInfo(name, date_time=ZIP_TIME)
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o644 << 16  # an ordinary file, readable by everyone
