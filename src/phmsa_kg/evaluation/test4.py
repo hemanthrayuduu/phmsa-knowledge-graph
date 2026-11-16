@@ -8,7 +8,8 @@ restrictions, so the class is evaluated by a small evaluator in code over every 
 The evaluator is closed-world about the facts it reads (a property an incident doesn't have fails a restriction) and
 knows exactly the constructs the class uses: named classes (by type, and by `rdfs:subClassOf` in the ontology),
 `owl:intersectionOf`, `owl:unionOf`, `owl:someValuesFrom` over a datatype restricted by numeric facets, and
-`owl:hasValue`. Any other construct raises `UnsupportedConstruct`, so the check can't pass by skipping what it
+`owl:hasValue` (a literal). Supported means exactly the class's constructs: a datatype other than xsd:integer
+or xsd:decimal, or a value that isn't a literal, is refused. Any other construct raises `UnsupportedConstruct`, so the check can't pass by skipping what it
 doesn't understand.
 """
 
@@ -32,6 +33,9 @@ FLAG = URIRef(config.ONT + "phmsaSignificantFlag")
 REPORT_FILE = config.ROOT / "docs" / "evaluation" / "test-4-significance.md"
 _FACETS: dict[Node, Callable[[Decimal, Decimal], bool]] = {XSD.minInclusive: lambda v, c: v >= c, XSD.minExclusive: lambda v, c: v > c,
            XSD.maxInclusive: lambda v, c: v <= c, XSD.maxExclusive: lambda v, c: v < c}
+
+
+_DATATYPES = {XSD.integer, XSD.decimal}  # the datatypes the class restricts
 
 
 class UnsupportedConstruct(ValueError):
@@ -83,10 +87,15 @@ class Evaluator:
         values = list(self.data.objects(subject, prop))
         if (restriction, OWL.hasValue, None) in onto:
             wanted = onto.value(restriction, OWL.hasValue)
+            if not isinstance(wanted, Literal):
+                raise UnsupportedConstruct(f"a hasValue that isn't a literal: {restriction}")
             return any(isinstance(v, Literal) and isinstance(wanted, Literal)
                        and v.toPython() == wanted.toPython() for v in values)
         if (restriction, OWL.someValuesFrom, None) in onto:
-            facets = self._facets(onto.value(restriction, OWL.someValuesFrom))
+            filler = onto.value(restriction, OWL.someValuesFrom)
+            if isinstance(filler, Literal) or filler is None or isinstance(filler, URIRef):
+                raise UnsupportedConstruct(f"a someValuesFrom that isn't a restricted datatype: {restriction}")
+            facets = self._facets(filler)
             return any(isinstance(v, Literal) and all(test(_number(v), bound) for test, bound in facets)
                        for v in values)
         raise UnsupportedConstruct(f"a restriction that is neither hasValue nor someValuesFrom: {restriction}")
@@ -95,6 +104,8 @@ class Evaluator:
         onto = self.ontology
         if datatype is None or (datatype, OWL.withRestrictions, None) not in onto:
             raise UnsupportedConstruct("a someValuesFrom that isn't a datatype with restrictions")
+        if onto.value(datatype, OWL.onDatatype) not in _DATATYPES:
+            raise UnsupportedConstruct("an owl:onDatatype other than xsd:integer or xsd:decimal")
         facets = []
         for item in _items(onto, onto.value(datatype, OWL.withRestrictions)):
             for facet, bound in onto.predicate_objects(item):
@@ -164,7 +175,8 @@ def render(result: Test4Result, build: str) -> str:
          "reasoner such as Protégé. GraphDB's `rdfsplus-optimized` ruleset doesn't reason over datatype "
          "restrictions, so a small evaluator in code (`phmsa_kg/evaluation/test4.py`) reads the class's own text "
          "(intersection, union, `someValuesFrom` with numeric facets, `hasValue`) and runs it over every incident. It "
-         "raises on any other construct, so it can't pass by skipping what it doesn't understand. Facts an incident "
+         "raises on any other construct (a datatype other than xsd:integer or xsd:decimal, a non-literal value), so it "
+         "supports exactly the constructs this class uses and can't pass by skipping what it doesn't understand. Facts an incident "
          "lacks fail a restriction (closed world), which is how the flag's own criteria treat a missing figure."), "",
         "## Agreement with PHMSA's flag", "",
         f"All {result.incidents} incidents of both PHMSA files; {result.flagged} carry the flag.", "",

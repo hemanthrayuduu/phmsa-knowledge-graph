@@ -171,3 +171,16 @@ def test_judge_one_claim(monkeypatch):
                                  trace=Trace(new_run_id(), "smoke", build_id="live"), prompt_version=test7.VERSION,
                                  **params)
     assert test7.verdict_of(got, claim.evidence_text) in ("supported", "partly", "unsupported")
+
+
+def test_the_sheet_shows_the_label_and_the_cited_evidence():
+    claims = {"c0": ("single", "claim 0", "b1 rank 1 reason 0", "[e1] tool: find_operator\nvalues: x")}
+    rows = test7.sheet_rows(claims, {"c0": "supported"}, size=3)
+    assert rows[0]["label"] == "b1 rank 1 reason 0" and rows[0]["evidence_text"].startswith("[e1] tool")
+    assert {"label", "evidence_text"} <= set(test7.SHEET_COLUMNS)
+    assert test7.SHEET_COLUMNS[-1] == "maintainer"
+
+
+def test_the_report_says_the_spot_check_is_not_a_population_estimate():
+    agreement = test7.Agreement(3, 2, 2, 0.5)
+    assert "stratified" in test7.render({}, agreement).lower()

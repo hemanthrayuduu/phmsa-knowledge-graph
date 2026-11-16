@@ -80,3 +80,28 @@ def test_the_report_waits_for_the_review():
     assert "pending" in text.lower() and "manufacturers.draft.csv" in text
     reviewed = test3.render(operators, test3.manufacturer_scores({"A": "A"}, {"A": "A"}))
     assert "pending" not in reviewed.lower() and "Precision" in reviewed
+
+
+def test_variants_are_generated_by_rule_and_skip_unchanged_spellings():
+    names = {"Acme Pipeline, L.L.C.": {1}, "ACME GAS": {2}, "Smith & Sons Inc.": {3}, "Jones and Co": {4}}
+    found = test3.name_variants(names)
+    assert set(found) == {"lower case", "punctuation removed", "legal suffix dropped", "ampersand swapped"}
+    assert found["lower case"] == {"acme pipeline, l.l.c.": {1}, "acme gas": {2}, "smith & sons inc.": {3},
+                                   "jones and co": {4}}
+    assert found["punctuation removed"] == {"Acme Pipeline LLC": {1}, "Smith Sons Inc": {3}}  # ACME GAS: unchanged
+    assert found["legal suffix dropped"] == {"Acme Pipeline": {1}, "Smith & Sons": {3}, "Jones and": {4}}
+    assert found["ampersand swapped"] == {"Smith and Sons Inc.": {3}, "Jones & Co": {4}}
+
+
+def test_a_variant_two_names_share_is_right_for_either():
+    found = test3.name_variants({"Foo Inc": {1}, "Foo LLC": {2}})
+    assert found["legal suffix dropped"] == {"Foo": {1, 2}}
+
+
+def test_the_report_says_the_indexed_numbers_are_a_ceiling_and_shows_the_variants():
+    operators = test3.operator_scores({"A": {1}}, lookup_of({"A": [1]}))
+    variants = {"lower case": operators}
+    text = test3.render(operators, None, variants=variants)
+    assert "ceiling" in text.lower() and "indexed spellings" in text.lower()
+    assert "planner typing" not in text
+    assert "lower case" in text and "Variants" in text

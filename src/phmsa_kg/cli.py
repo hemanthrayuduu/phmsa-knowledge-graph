@@ -390,7 +390,12 @@ def eval_test3_command(args: argparse.Namespace) -> int:
                 print(f"eval test3 stopped: Neo4j holds build {build}, the latest build is {_latest_build_id()}; "
                       "run make demo-db.", file=sys.stderr)
                 return 1
-            operators = test3.operator_scores(names, lambda name: tools.find_operator(name).values)
+            def lookup(name):
+                return tools.find_operator(name).values
+
+            operators = test3.operator_scores(names, lookup)
+            variants = {rule: test3.operator_scores(found, lookup)
+                        for rule, found in test3.name_variants(names).items()}
         reviewed = None
         if test3.REVIEWED_FILE.read_bytes() != test3.DRAFT_FILE.read_bytes():
             reviewed = test3.manufacturer_scores(test3.read_table(test3.DRAFT_FILE),
@@ -398,10 +403,13 @@ def eval_test3_command(args: argparse.Namespace) -> int:
     except (FileNotFoundError, neo4j.exceptions.DriverError) as failure:
         print(f"eval test3 stopped: {failure}", file=sys.stderr)
         return 1
-    test3.write_report(test3.REPORT_FILE, test3.render(operators, reviewed, build=build))
+    test3.write_report(test3.REPORT_FILE, test3.render(operators, reviewed, build=build, variants=variants))
     print(f"Looked up {operators.names} names: {operators.answered} answered ({operators.correct} right), "
           f"{operators.ambiguous} ambiguous, {operators.not_found} not found. Precision {operators.precision:.3f}, "
-          f"recall {operators.recall:.3f}. Manufacturers: {'scored' if reviewed else 'pending the review'}. "
+          f"recall {operators.recall:.3f} (indexed spellings, a ceiling). Variants: "
+          + ", ".join(f"{rule} {v.names} (precision {v.precision:.3f}, recall {v.recall:.3f})"
+                      for rule, v in variants.items())
+          + f". Manufacturers: {'scored' if reviewed else 'pending the review'}. "
           f"Report: {test3.REPORT_FILE}")
     return 0
 
@@ -463,7 +471,7 @@ def eval_test7_command(args: argparse.Namespace) -> int:
 
             if args.sheet:
                 verdicts = test7.cached_verdicts(briefs, describe)
-                claims = {c.custom_id: (c.setup, c.text) for c in test7.claims_of(briefs, describe)}
+                claims = {c.custom_id: (c.setup, c.text, c.label, c.evidence_text) for c in test7.claims_of(briefs, describe)}
                 rows = test7.write_sheet(config.JUDGE_SHEET_FILE, test7.sheet_rows(
                     claims, {k: v for k, (_, v) in verdicts.items()}))
                 print(f"Wrote {rows} claims to {config.JUDGE_SHEET_FILE}: the maintainer column is for the "

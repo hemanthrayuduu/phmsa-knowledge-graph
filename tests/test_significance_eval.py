@@ -85,3 +85,44 @@ def test_owl_check_on_every_incident():
     assert result.rule.agree == 8062  # the SHACL-AF rule
     assert result.owl.agree == 8062  # the OWL class, evaluated in code, says what the rule says
     assert result.owl_vs_rule_differ == 0
+
+
+OWL_NS = "http://www.w3.org/2002/07/owl#"
+
+
+def _class_with(restriction_triples):
+    onto, cls, node = Graph(), URIRef(KG + "X"), BNode()
+    onto.add((cls, URIRef(OWL_NS + "equivalentClass"), node))
+    onto.add((node, RDF.type, URIRef(OWL_NS + "Restriction")))
+    onto.add((node, URIRef(OWL_NS + "onProperty"), URIRef(KG + "fatalities")))
+    for p, o in restriction_triples(onto):
+        onto.add((node, p, o))
+    return onto, cls
+
+
+def test_the_evaluator_refuses_hasvalue_and_somevaluesfrom_over_a_non_literal():
+    data = Graph()
+    incident(data, "one")
+    for prop in ("hasValue", "someValuesFrom"):
+        onto, cls = _class_with(lambda g, prop=prop: [(URIRef(OWL_NS + prop), URIRef(KG + "Thing"))])
+        with pytest.raises(test4.UnsupportedConstruct):
+            test4.owl_members(onto, data, cls=cls)
+
+
+def test_the_evaluator_refuses_a_datatype_the_class_does_not_use():
+    data = Graph()
+    incident(data, "one")
+
+    def triples(onto):
+        dt, item = BNode(), BNode()
+        onto.add((dt, URIRef(OWL_NS + "onDatatype"), XSD.double))
+        onto.add((item, XSD.minExclusive, Literal(0)))
+        from rdflib.collection import Collection
+        head = BNode()
+        Collection(onto, head, [item])
+        onto.add((dt, URIRef(OWL_NS + "withRestrictions"), head))
+        return [(URIRef(OWL_NS + "someValuesFrom"), dt)]
+
+    onto, cls = _class_with(triples)
+    with pytest.raises(test4.UnsupportedConstruct):
+        test4.owl_members(onto, data, cls=cls)

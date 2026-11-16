@@ -41,7 +41,7 @@ MAX_TOKENS = 400  # a verdict and one quote
 CACHE_NAME = "judge"
 PROMPTS = Path(__file__).parent / "prompts"
 VERDICTS = ("supported", "partly", "unsupported")
-SHEET_COLUMNS = ["claim", "setup", "claim_text", "judge", "maintainer"]
+SHEET_COLUMNS = ["claim", "setup", "label", "claim_text", "evidence_text", "judge", "maintainer"]
 SHEET_SIZE = 30
 REPORT_FILE = config.ROOT / "docs" / "evaluation" / "test-7-faithfulness.md"
 Describe = Callable[[str], Mapping[str, Any] | None]
@@ -265,11 +265,11 @@ def agreement(judge_verdicts: Mapping[str, str], maintainer: Mapping[str, str]) 
 
 # --- the spot-check sheet ---
 
-def sheet_rows(claims: Mapping[str, tuple[str, str]], verdicts: Mapping[str, str], size: int = SHEET_SIZE
+def sheet_rows(claims: Mapping[str, tuple[str, ...]], verdicts: Mapping[str, str], size: int = SHEET_SIZE
                ) -> list[dict[str, str]]:
     """`size` judged claims, a third from each verdict (a stratum with fewer gives all it has, and the rest are made up
     from the others), chosen by the hash of the claim's ID so a rerun picks the same ones. `claims` maps an ID to
-    (setup, text)."""
+    (setup, text) or (setup, text, label, evidence_text)."""
     def order(claim_id: str) -> str:
         return hashlib.sha256(claim_id.encode()).hexdigest()
 
@@ -282,8 +282,9 @@ def sheet_rows(claims: Mapping[str, tuple[str, str]], verdicts: Mapping[str, str
         picked[v] += extra
         short -= len(extra)
     chosen = sorted((c for v in VERDICTS for c in picked[v]), key=order)
-    return [{"claim": c, "setup": claims[c][0], "claim_text": claims[c][1], "judge": verdicts[c], "maintainer": ""}
-            for c in chosen]
+    return [{"claim": c, "setup": claims[c][0], "label": claims[c][2] if len(claims[c]) > 2 else "",
+             "claim_text": claims[c][1], "evidence_text": claims[c][3] if len(claims[c]) > 3 else "",
+             "judge": verdicts[c], "maintainer": ""} for c in chosen]
 
 
 def _filled(path: Path) -> bool:
@@ -329,13 +330,16 @@ def render(scores: Mapping[str, Faithfulness], checked: Agreement | None, *, unj
              "| Setup | Claims | Supported | Partly | Unsupported | Share supported |", "|---|---|---|---|---|---|"]
     lines += [f"| {setup} | {s.claims} | {s.supported} | {s.partly} | {s.unsupported} | {100 * s.share:.1f}% |"
               for setup, s in scores.items()]
-    lines += ["", f"Claims with no usable reply (refused or cut off): {unjudged}", ""]
+    lines += ["", ("The sheet holds the claim's label and its cited evidence as plain text, so each verdict can be judged "
+                    "against what the claim cites."), "",
+              f"Claims with no usable reply (refused or cut off): {unjudged}", ""]
     if checked is None or not checked.checked:
         lines += ["Spot check: the sheet is not filled in yet.", ""]
     else:
         lines += [(f"Spot check: the maintainer checked {checked.checked} claims. The judge matched exactly on "
                    f"{checked.same} ({100 * checked.share:.1f}%), agreed on supported against less on "
-                   f"{checked.binary_same} ({100 * checked.binary:.1f}%), kappa {checked.kappa:.2f}."), ""]
+                   f"{checked.binary_same} ({100 * checked.binary:.1f}%), kappa {checked.kappa:.2f}. The sample is stratified by the judge's verdict (a third from each), so "
+                   "agreement and kappa describe that sample and are not estimates for all claims."), ""]
     return "\n".join(lines)
 
 
