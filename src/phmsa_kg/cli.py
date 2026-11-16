@@ -355,7 +355,7 @@ def eval_qa_command(args: argparse.Namespace) -> int:
                 return 0
             questions = qa.load_questions()
             if args.pin:
-                for line in qa.pin(driver, questions).lines():
+                for line in qa.pin(driver, questions, questions_path=qa.QUESTIONS_FILE).lines():
                     print(line)
                 return 0
             if args.subset == "dev":
@@ -363,7 +363,7 @@ def eval_qa_command(args: argparse.Namespace) -> int:
             out = qa.run(args.setup, questions, driver=driver)
             print(f"Wrote {len(questions)} results to {out}")
             return 0
-    except (qa.WrongBuild, qa.GoldError, FileNotFoundError, neo4j.exceptions.DriverError) as failure:
+    except (qa.WrongBuild, qa.GoldError, qa.RunAborted, FileNotFoundError, neo4j.exceptions.DriverError) as failure:
         print(f"eval qa stopped: {failure}", file=sys.stderr)
         return 1
 

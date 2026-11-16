@@ -20,6 +20,7 @@ SYSTEMS = {"hl": "hazardous liquid", "gt": "gas transmission and gathering"}
 COMPANY = re.compile(r"\b(?:LLC|L\.L\.C|INC|CORP|CORPORATION|COMPANY|CO|LP|L\.P|LTD|LIMITED|PARTNERS|PIPELINE|"
                      r"PIPE LINE|ENERGY|GAS|OIL|TRANSMISSION|PETROLEUM|PRODUCTS|MIDSTREAM|TERMINAL|TERMINALS|"
                      r"UTILITIES|UTILITY|AUTHORITY|COOPERATIVE|ELECTRIC|WATER|CITY OF|PIPELINES)\b")
+RATE_PLACES = 3
 DECADES = ["pre-1940", "1940s", "1950s", "1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"]
 
 
@@ -36,8 +37,16 @@ def _is_company(name: str | None) -> bool:
     return bool(name and COMPANY.search(name.upper()))
 
 
-def _q(cq: int, question: str, kind: str, query: str, **params: Any) -> dict[str, Any]:
-    return {"cq": cq, "question": question, "kind": kind, "query": query, "params": params}
+def clear_at(values: list[Any], k: int) -> bool:
+    """True when the k-th and (k+1)-th of `values` (best first) differ, so the top k of a ranking is well defined. A
+    ranking is only drafted where its edge is clear."""
+    return len(values) > k and values[k - 1] != values[k]
+
+
+def _q(cq: int, question: str, kind: str, query: str, evidence: str | None = None, places: int | None = None,
+       **params: Any) -> dict[str, Any]:
+    return {"cq": cq, "question": question, "kind": kind, "query": query, "params": params, "evidence": evidence,
+            "places": places}
 
 
 def cq1(driver: Any) -> list[dict[str, Any]]:
@@ -105,8 +114,8 @@ def cq4(driver: Any) -> list[dict[str, Any]]:
         return f"in {state}" if state else "nationally"
 
     out = [_q(4, f"What was the rate of onshore line-pipe incidents per 1,000 mile-years {where(s)}, {span}, for "
-                 f"{SYSTEMS[sy]} pipe installed in the {d}? Answer with the rate.", "number", "cq4-decade-rate.cypher",
-              **_cq4_params(sy, s, decade=d)) for sy, s, d in chosen[:3]]
+                 f"{SYSTEMS[sy]} pipe installed in the {d}? Answer with the rate to three decimal places.", "number",
+              "cq4-decade-rate.cypher", places=RATE_PLACES, **_cq4_params(sy, s, decade=d)) for sy, s, d in chosen[:3]]
     sy, s, d = chosen[3]
     out.append(_q(4, f"How many onshore line-pipe incidents {where(s)}, {span}, involved {SYSTEMS[sy]} pipe installed "
                      f"in the {d}? Answer with the count.", "number", "cq4-decade-count.cypher",
@@ -117,8 +126,8 @@ def cq4(driver: Any) -> list[dict[str, Any]]:
             if r["incidents"] >= 10 and r["mile_years"]:
                 materials.append((system, r["material"]))
     out += [_q(4, f"What was the rate of onshore line-pipe incidents per 1,000 mile-years, {span}, for {SYSTEMS[sy]} "
-                  f"pipe of material group {m} (steel, plastic or other)? Answer with the rate.", "number",
-               "cq4-material-rate.cypher", **_cq4_params(sy, None, material=m))
+                  f"pipe of material group {m} (steel, plastic or other)? Answer with the rate to three decimal places.",
+               "number", "cq4-material-rate.cypher", places=RATE_PLACES, **_cq4_params(sy, None, material=m))
             for sy, m in pick(materials, 2, "cq4-material")]
     tops, counts = [], []
     for system in SYSTEMS:
@@ -174,9 +183,13 @@ def cq5(driver: Any) -> list[dict[str, Any]]:
 def cq6(driver: Any) -> list[dict[str, Any]]:
     ops = [r for r in _rows(driver, "MATCH (a:Operator)-[:SIMILAR_TO]->(:Operator) RETURN DISTINCT a.operator_id AS id, "
                                     "a.name AS name ORDER BY id") if _is_company(r["name"])]
+    scores = {r["id"]: r["scores"] for r in _rows(
+        driver, "MATCH (a:Operator)-[any:SIMILAR_TO]->(:Operator) WITH a, max(any.as_of) AS latest "
+                "MATCH (a)-[r:SIMILAR_TO {as_of: latest}]->(:Operator) WITH a, r ORDER BY r.rank "
+                "RETURN a.operator_id AS id, collect(r.score) AS scores")}
+    ranked = [(a, k) for a in ops for k in (3, 5) if clear_at(scores.get(a["id"], []), k)]
     out = []
-    for i, a in enumerate(pick(ops, 6, "cq6-rank")):
-        k = 3 if i % 2 == 0 else 5
+    for a, k in pick(ranked, 6, "cq6-rank"):
         out.append(_q(6, f"Which {k} operators are the closest look-alikes of {a['name']} (operator ID {a['id']}), by "
                          "failure-cause profile and penalties? Rank them, closest first, by operator ID.", "ranking",
                       "cq6-lookalikes.cypher", operator=a["id"], k=k))
@@ -200,18 +213,21 @@ def cq7(driver: Any) -> list[dict[str, Any]]:
                                      "o.name AS operator, toString(i.date) AS date ORDER BY system, report")
             if _is_company(r["operator"])]
     return [_q(7, f"What cause is coded for the {SYSTEMS[r['system']]} incident {r['report']}, reported by "
-                  f"{r['operator']} for {r['date']}, and which narrative chunks support it? Answer with the cause "
-                  "label and then the chunk IRIs.", "list", "cq7-cause-and-chunks.cypher", system=r["system"],
-               report=r["report"]) for r in pick(rows, 10, "cq7")]
+                  f"{r['operator']} for {r['date']}? Answer with the cause label, and cite the narrative chunks that "
+                  "support it as evidence.", "list", "cq7-cause.cypher", evidence="cq7-chunks.cypher",
+               system=r["system"], report=r["report"]) for r in pick(rows, 10, "cq7")]
 
 
 def cq8(driver: Any) -> list[dict[str, Any]]:
-    units = _rows(driver, "MATCH (a:RiskAssessment) WITH a.state AS state, a.system AS system, count(*) AS units "
-                          "WHERE units >= 11 RETURN state, system, units ORDER BY state, system")
-    ks = [5, 3, 10, 5, 3, 10, 5, 3, 5, 10]
+    units = _rows(driver, "MATCH (any:RiskAssessment) WITH any.state AS state, any.system AS system, "
+                          "max(any.as_of) AS latest MATCH (a:RiskAssessment {state: state, system: system, "
+                          "as_of: latest}) WITH state, system, a ORDER BY a.rank WITH state, system, "
+                          "collect(a.score) AS scores WHERE size(scores) >= 11 RETURN state, system, scores "
+                          "ORDER BY state, system")
+    ranked = [(u, k) for u in units for k in (3, 5, 10) if clear_at(u["scores"], k)]
     return [_q(8, f"Rank the top {k} {SYSTEMS[u['system']]} operators in {u['state']} for inspection next quarter. "
                   "Answer with their operator IDs, highest risk first.", "ranking", "cq8-ranking.cypher",
-               state=u["state"], system=u["system"], k=k) for u, k in zip(pick(units, 10, "cq8"), ks, strict=True)]
+               state=u["state"], system=u["system"], k=k) for u, k in pick(ranked, 10, "cq8")]
 
 
 def draft_questions(driver: Any) -> list[Question]:
@@ -222,5 +238,6 @@ def draft_questions(driver: Any) -> list[Question]:
         if len(drafted) != 10:
             raise ValueError(f"CQ{cq} drafted {len(drafted)} questions, not 10")
         out += [Question(id=f"cq{cq}-{n:02d}", cq=cq, question=d["question"], kind=d["kind"],
-                         gold=GoldQuery(query=d["query"], params=d["params"])) for n, d in enumerate(drafted, 1)]
+                         gold=GoldQuery(query=d["query"], params=d["params"], evidence=d["evidence"],
+                                        places=d["places"])) for n, d in enumerate(drafted, 1)]
     return out

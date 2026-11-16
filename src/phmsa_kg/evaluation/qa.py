@@ -44,6 +44,8 @@ DEV_PER_CQ = 2
 class GoldQuery(BaseModel):
     query: str  # a file in benchmark/qa/queries
     params: dict[str, Any]
+    evidence: str | None = None  # a query for what supports the answer: kept in the gold, never scored
+    places: int | None = None  # the decimal places a rate question states, which widens the number rule
 
 
 class Question(BaseModel):
@@ -58,6 +60,10 @@ class Question(BaseModel):
 class WrongBuild(RuntimeError):
     """Neo4j holds a build, or saved look-alikes, communities or assessments, other than the ones the gold answers were
     pinned to."""
+
+
+class RunAborted(RuntimeError):
+    """Questions failed one after another, so the run stopped rather than score the rest 0."""
 
 
 class GoldError(RuntimeError):
@@ -96,7 +102,8 @@ def _rows(driver: Any, query: str, params: dict[str, Any] | None = None) -> list
 def compute_gold(driver: Any, question: Question, queries_dir: Path | None = None) -> dict[str, Any]:
     """Run the question's gold query and reduce its rows to `{"kind", "items", "value"}`: a list's items are the sorted
     distinct values of `item`, a ranking's the values in row order, a number's or a yes or no's value the first row's
-    `value`. Raises GoldError for an empty list or ranking, or a missing value."""
+    `value`. A question with an `evidence` query also gets `evidence`, that query's `item` values in row order; a rate
+    question with `places` gets `places`. Raises GoldError for an empty list or ranking, or a missing value."""
     text = ((queries_dir or QUERIES_DIR) / question.gold.query).read_text()
     rows = _rows(driver, text, question.gold.params)
     kind = question.kind
@@ -104,11 +111,18 @@ def compute_gold(driver: Any, question: Question, queries_dir: Path | None = Non
         items = [str(row["item"]) for row in rows]
         if not items:
             raise GoldError(f"{question.id}: {question.gold.query} returned no rows")
-        return {"kind": kind, "items": sorted(set(items)) if kind == "list" else items, "value": None}
+        gold: dict[str, Any] = {"kind": kind, "items": sorted(set(items)) if kind == "list" else items, "value": None}
+        if question.gold.evidence:
+            evidence_text = ((queries_dir or QUERIES_DIR) / question.gold.evidence).read_text()
+            gold["evidence"] = [str(row["item"]) for row in _rows(driver, evidence_text, question.gold.params)]
+        return gold
     value = rows[0].get("value") if rows else None
     if value is None or (kind == "yes_no") != isinstance(value, bool):
         raise GoldError(f"{question.id}: {question.gold.query} returned {value!r} for a {kind} question")
-    return {"kind": kind, "items": [], "value": value}
+    gold = {"kind": kind, "items": [], "value": value}
+    if question.gold.places is not None and kind == "number":
+        gold["places"] = question.gold.places
+    return gold
 
 
 _CHECKSUMS = {
@@ -152,6 +166,11 @@ def check_pinned(driver: Any, gold: dict[str, Any]) -> None:
         raise WrongBuild(f"Neo4j holds {now['build']}, but the gold answers are pinned to {gold['build']}. Restore "
                          "that build, or run make demo-db and phmsa-kg eval qa --pin, then review the questions "
                          "whose gold changed.")
+    pinned_load = (gold.get("neo4j") or {}).get("loaded_at")
+    if pinned_load is not None and now["loaded_at"] != pinned_load:
+        raise WrongBuild(f"Neo4j holds build {now['build']} loaded at {now['loaded_at']}, but the gold answers were "
+                         f"pinned when it was loaded at {pinned_load}: the database was reloaded under the same "
+                         "build ID. Run phmsa-kg eval qa --pin and review the questions whose gold changed.")
     stale = [name for name, value in gold["checksums"].items() if now["checksums"].get(name) != value]
     if stale:
         raise WrongBuild(f"The saved {', '.join(stale)} in Neo4j differ from the ones pinned with build "
@@ -166,6 +185,7 @@ class PinReport:
     added: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    reset: list[str] = field(default_factory=list)  # reviewed questions put back to pending
     build_changed: tuple[str, str] | None = None  # the build before and after, when it differs
 
     def lines(self) -> list[str]:
@@ -174,6 +194,8 @@ class PinReport:
             first += f" (the pin was {self.build_changed[0]})"
         out = [first + "."]
         out.append(f"Changed ({len(self.changed)}), to be re-reviewed: {', '.join(self.changed) or 'none'}")
+        if self.reset:
+            out.append(f"Review set back to pending ({len(self.reset)}): {', '.join(self.reset)}")
         if self.added:
             out.append(f"Added ({len(self.added)}): {', '.join(self.added)}")
         if self.removed:
@@ -181,9 +203,11 @@ class PinReport:
         return out
 
 
-def pin(driver: Any, questions: list[Question], path: Path | None = None) -> PinReport:
+def pin(driver: Any, questions: list[Question], path: Path | None = None,
+        questions_path: Path | None = None) -> PinReport:
     """Run every gold query on the database and write the gold file: the build ID, Neo4j's build marker, the checksums
-    and each question's gold. Returns what changed against the file it replaces."""
+    and each question's gold. Returns what changed against the file it replaces. With `questions_path`, every question
+    whose gold changed (or is new) that was already reviewed goes back to `review: pending`, and the file is rewritten."""
     path = path or GOLD_FILE
     now = current_state(driver)
     if now["build"] is None:
@@ -197,6 +221,13 @@ def pin(driver: Any, questions: list[Question], path: Path | None = None) -> Pin
                        removed=[qid for qid in before["questions"] if qid not in gold],
                        build_changed=(before["build"], now["build"]) if before["build"] not in (None, now["build"])
                        else None)
+    if questions_path is not None:
+        redo = set(report.changed)
+        report.reset = [q.id for q in questions if q.id in redo and q.review != "pending"]
+        for q in questions:
+            if q.id in redo:
+                q.review = "pending"
+        write_questions(questions, questions_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"build": now["build"], "neo4j": {"build": now["build"], "loaded_at": now["loaded_at"]},
                                 "checksums": now["checksums"], "questions": gold}, indent=1, sort_keys=True) + "\n")
@@ -213,11 +244,19 @@ def _cost_of(run_id: str) -> float:
                if entry.get("run_id") == run_id and "kind" not in entry)
 
 
+MAX_ERRORS_IN_A_ROW = 5
+
+
 async def _run_all(setup: str, questions: list[Question], gold: dict[str, Any], answer: Answerer, out: Path) -> None:
     import time
 
+    errors_in_a_row, error = 0, None
     with spend.purpose_as(PURPOSE), out.open("a") as results:
         for q in questions:
+            if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
+                raise RunAborted(f"The run stopped: {MAX_ERRORS_IN_A_ROW} questions in a row failed with an error "
+                                 f"(the last: {error}). Check the service and the credentials; the lines written so "
+                                 "far are kept.")
             run_id = new_run_id()
             started = time.monotonic()
             result: dict[str, Any] | None = None
@@ -230,6 +269,7 @@ async def _run_all(setup: str, questions: list[Question], gold: dict[str, Any], 
                 raise
             except Exception as failure:  # noqa: BLE001  a failed question is a wrong answer, and the run goes on
                 error = f"{type(failure).__name__}: {failure}"
+            errors_in_a_row = errors_in_a_row + 1 if error else 0
             results.write(json.dumps({
                 "id": q.id, "cq": q.cq, "kind": q.kind, "setup": setup, "run_id": run_id, "accuracy": accuracy,
                 "cost": _cost_of(run_id), "latency_s": round(time.monotonic() - started, 3), "error": error,

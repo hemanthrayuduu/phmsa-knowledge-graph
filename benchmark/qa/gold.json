@@ -1,13 +1,13 @@
 {
- "build": "all-20261116T060109Z",
+ "build": "all-20261116T063255Z",
  "checksums": {
   "assessments": "43183db51c5753af",
   "communities": "a3958834c0d3f7d8",
-  "lookalikes": "73990e7798dea19e"
+  "lookalikes": "4af030f7ed74452e"
  },
  "neo4j": {
-  "build": "all-20261116T060109Z",
-  "loaded_at": "2026-11-16T06:02:49.021Z"
+  "build": "all-20261116T063255Z",
+  "loaded_at": "2026-11-16T06:33:46.001Z"
  },
  "questions": {
   "cq1-01": {
@@ -273,16 +273,19 @@
   "cq4-01": {
    "items": [],
    "kind": "number",
+   "places": 3,
    "value": 0.46702505295265234
   },
   "cq4-02": {
    "items": [],
    "kind": "number",
+   "places": 3,
    "value": 0.07867130614960435
   },
   "cq4-03": {
    "items": [],
    "kind": "number",
+   "places": 3,
    "value": 0.45547428262123496
   },
   "cq4-04": {
@@ -293,11 +296,13 @@
   "cq4-05": {
    "items": [],
    "kind": "number",
+   "places": 3,
    "value": 0.1782708242220012
   },
   "cq4-06": {
    "items": [],
    "kind": "number",
+   "places": 3,
    "value": 8.440076860966618
   },
   "cq4-07": {
@@ -445,18 +450,16 @@
    "items": [
     "39023",
     "32678",
-    "31045"
+    "39462"
    ],
    "kind": "ranking",
    "value": null
   },
   "cq6-02": {
    "items": [
-    "31455",
-    "3527",
-    "2730",
-    "4908",
-    "515"
+    "31728",
+    "15105",
+    "19270"
    ],
    "kind": "ranking",
    "value": null
@@ -464,39 +467,35 @@
   "cq6-03": {
    "items": [
     "31994",
-    "26120",
-    "473"
+    "473",
+    "26120"
    ],
    "kind": "ranking",
    "value": null
   },
   "cq6-04": {
    "items": [
-    "22655",
-    "32262",
-    "207",
-    "2190",
-    "5304"
+    "31341",
+    "39132",
+    "40227"
    ],
    "kind": "ranking",
    "value": null
   },
   "cq6-05": {
    "items": [
-    "18718",
-    "26094",
-    "31178"
+    "31178",
+    "300",
+    "18718"
    ],
    "kind": "ranking",
    "value": null
   },
   "cq6-06": {
    "items": [
-    "18516",
-    "13120",
-    "4280",
-    "10012",
-    "32174"
+    "39348",
+    "39534",
+    "40668"
    ],
    "kind": "ranking",
    "value": null
@@ -522,81 +521,101 @@
    "value": false
   },
   "cq7-01": {
-   "items": [
-    "PUMP OR PUMP-RELATED EQUIPMENT",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20180264/narrative/0"
+   ],
+   "items": [
+    "PUMP OR PUMP-RELATED EQUIPMENT"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-02": {
-   "items": [
-    "MISCELLANEOUS",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20120107/narrative/0"
+   ],
+   "items": [
+    "MISCELLANEOUS"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-03": {
-   "items": [
-    "PUMP OR PUMP-RELATED EQUIPMENT",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20190006/narrative/0"
+   ],
+   "items": [
+    "PUMP OR PUMP-RELATED EQUIPMENT"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-04": {
-   "items": [
-    "TEMPERATURE",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20170430/narrative/0"
+   ],
+   "items": [
+    "TEMPERATURE"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-05": {
-   "items": [
-    "INTERNAL CORROSION",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20130141/narrative/0"
+   ],
+   "items": [
+    "INTERNAL CORROSION"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-06": {
-   "items": [
-    "INTERNAL CORROSION",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20100190/narrative/0"
+   ],
+   "items": [
+    "INTERNAL CORROSION"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-07": {
-   "items": [
-    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20250006/narrative/0"
+   ],
+   "items": [
+    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-08": {
-   "items": [
-    "EXTERNAL CORROSION",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20110386/narrative/0"
+   ],
+   "items": [
+    "EXTERNAL CORROSION"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-09": {
-   "items": [
-    "OTHER INCORRECT OPERATION",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/hl/20250085/narrative/0"
+   ],
+   "items": [
+    "OTHER INCORRECT OPERATION"
    ],
    "kind": "list",
    "value": null
   },
   "cq7-10": {
-   "items": [
-    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT",
+   "evidence": [
     "https://hemanthrayuduu.github.io/phmsa-knowledge-graph/id/incident/gt/20110031/narrative/0"
+   ],
+   "items": [
+    "MALFUNCTION OF CONTROL/RELIEF EQUIPMENT"
    ],
    "kind": "list",
    "value": null

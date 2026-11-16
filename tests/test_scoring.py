@@ -80,3 +80,49 @@ def test_the_rules_are_written_down():
 
     for rule in ("F1", "top k", "exactly", "1%", "yes_no"):
         assert rule in scoring.__doc__
+
+
+# --- fix round 1 ---
+
+def test_section_and_operator_answers_are_normalised():
+    from phmsa_kg import config
+    from phmsa_kg.evaluation.scoring import normalize
+
+    forms = ["195.452", "§ 195.452", "§195.452", "49 CFR 195.452", "49 C.F.R. § 195.452", "Section 195.452",
+             "Sec. 195.452", "section  195.452", f"{config.ID}cfr/49/195.452"]
+    assert {normalize(form) for form in forms} == {"195.452"}
+    assert normalize(f"{config.ID}operator/31618") == normalize("31618") == "31618"
+    assert normalize(f"{config.ID}cause/corrosion-failure") == normalize("CORROSION  Failure")
+    assert normalize(f"{config.ID}cause/material-failure/pump-or-pump-related-equipment") == normalize(
+        "PUMP OR PUMP-RELATED EQUIPMENT")
+    assert normalize("Secondary Holdings") == "secondary holdings"  # a word that starts with "sec" is left alone
+
+
+def test_formatting_does_not_cost_a_list_or_a_ranking_its_score():
+    from phmsa_kg import config
+
+    g = gold("list", ["195.452", "195.401"])
+    assert score(result("list", ["§ 195.452", f"{config.ID}cfr/49/195.401"]), g) == 1.0
+    ranked = gold("ranking", ["12", "34"])
+    assert score(result("ranking", [f"{config.ID}operator/12", "operator 34".replace("operator ", "")]), ranked) == 1.0
+    assert score(result("list", ["49 CFR 195.452"]), gold("list", [f"{config.ID}cfr/49/195.452"])) == 1.0
+
+
+def test_a_rate_is_also_right_within_half_a_unit_of_its_stated_precision():
+    g = {"kind": "number", "items": [], "value": 0.178, "places": 2}
+    assert score(result("number", value=0.18), g) == 1.0  # 0.178 rounds to 0.18 at two places
+    assert score(result("number", value=0.19), g) == 0.0
+    assert score(result("number", value=0.18), gold("number", value=0.178)) == 0.0  # no stated precision: 1% only
+    assert score(result("number", value=0.1785), {**g, "places": 3}) == 1.0
+    assert score(result("number", value=11), {"kind": "number", "items": [], "value": 11, "places": 3}) == 1.0
+    assert score(result("number", value=11.2), {"kind": "number", "items": [], "value": 11, "places": 3}) == 0.0
+
+
+def test_an_answer_of_only_the_derivable_iri_scores_zero_on_the_cause_gold():
+    from phmsa_kg import config
+
+    chunk = f"{config.ID}incident/hl/20180264/narrative/0"
+    g = {"kind": "list", "items": ["PUMP OR PUMP-RELATED EQUIPMENT"], "value": None, "evidence": [chunk]}
+    assert score(result("list", [chunk]), g) == 0.0
+    assert score(result("list", ["Pump or pump-related equipment"]), g) == 1.0
+    assert score(result("list", ["Pump or pump-related equipment", chunk]), g) < 1.0  # extras still cost precision

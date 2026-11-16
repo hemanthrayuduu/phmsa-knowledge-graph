@@ -59,10 +59,34 @@ def test_questions_are_one_short_line_each():
         assert "\n" not in q.question
 
 
-def test_cq7_questions_ask_for_a_cause_and_chunk_iris():
+def test_cq7_questions_ask_for_a_cause_and_score_only_the_label():
     cq7 = [q for q in qa.load_questions() if q.cq == 7]
     assert {q.kind for q in cq7} == {"list"}
-    assert all("chunk" in q.question.lower() and "cause" in q.question.lower() for q in cq7)
+    assert all("cause" in q.question.lower() and "narrative" in q.question.lower() for q in cq7)
+    assert all(q.gold.evidence and (qa.QUERIES_DIR / q.gold.evidence).is_file() for q in cq7)
+    assert not any("iri" in q.question.lower() for q in cq7)  # the chunk's IRI is no part of the answer
+    pinned = json.loads(qa.GOLD_FILE.read_text())["questions"] if qa.GOLD_FILE.exists() else {}
+    for q in cq7:
+        if q.id in pinned:
+            assert len(pinned[q.id]["items"]) == 1 and "/narrative/" not in pinned[q.id]["items"][0]
+            assert pinned[q.id]["evidence"] and all("/narrative/" in e for e in pinned[q.id]["evidence"])
+
+
+def test_every_rate_question_states_its_precision():
+    rates = [q for q in qa.load_questions() if q.cq == 4 and q.gold.query.endswith("-rate.cypher")]
+    assert len(rates) == 5
+    for q in rates:
+        assert q.kind == "number" and q.gold.places == 3 and "three decimal places" in q.question, q.id
+    assert all(q.gold.places is None for q in qa.load_questions() if q not in rates)
+
+
+def test_a_ranking_is_only_drafted_where_the_kth_and_the_next_differ():
+    from phmsa_kg.evaluation import drafting
+
+    rows = [5, 4, 4, 2]
+    assert [k for k in (1, 2, 3) if drafting.clear_at(rows, k)] == [1, 3]
+    assert not drafting.clear_at([3], 1) or drafting.clear_at([3, 2], 1)  # fewer than k+1 rows: no top k to tell
+    assert not drafting.clear_at([3], 1)
 
 
 def test_the_dev_subset_is_two_questions_for_each_cq_chosen_by_hash():
@@ -126,6 +150,25 @@ def test_gold_is_reduced_from_rows_by_kind(tmp_path):
             gold_of(kind, rows)
 
 
+def test_cq7_gold_scores_the_cause_and_keeps_the_chunk_iris_as_evidence(tmp_path):
+    (tmp_path / "cause.cypher").write_text("CAUSE")
+    (tmp_path / "chunks.cypher").write_text("CHUNKS")
+    driver = FakeDriver(lambda query, parameters: [{"item": "A CAUSE"}] if query == "CAUSE" else
+                        [{"item": "https://x/narrative/0"}, {"item": "https://x/narrative/1"}])
+    q = qa.Question(id="cq7-01", cq=7, question="q", kind="list",
+                    gold=qa.GoldQuery(query="cause.cypher", params={}, evidence="chunks.cypher"))
+    assert qa.compute_gold(driver, q, tmp_path) == {"kind": "list", "items": ["A CAUSE"], "value": None,
+                                                    "evidence": ["https://x/narrative/0", "https://x/narrative/1"]}
+
+
+def test_a_rate_question_pins_its_stated_precision(tmp_path):
+    (tmp_path / "q.cypher").write_text("RETURN 1")
+    q = qa.Question(id="cq4-01", cq=4, question="q", kind="number",
+                    gold=qa.GoldQuery(query="q.cypher", params={}, places=3))
+    assert qa.compute_gold(FakeDriver([{"value": 0.1782}]), q, tmp_path) == {"kind": "number", "items": [],
+                                                                            "value": 0.1782, "places": 3}
+
+
 def test_the_gold_query_runs_with_its_parameters(tmp_path):
     (tmp_path / "q.cypher").write_text("MATCH (n) WHERE n.x = $a RETURN n")
     driver = FakeDriver([{"item": "z"}])
@@ -133,8 +176,8 @@ def test_the_gold_query_runs_with_its_parameters(tmp_path):
     assert driver.queries == [("MATCH (n) WHERE n.x = $a RETURN n", {"a": 5})]
 
 
-def state(build="all-20261116T043705Z", checksum="a"):
-    return {"build": build, "loaded_at": "t", "checksums": {"lookalikes": checksum}}
+def state(build="all-20261116T043705Z", checksum="a", loaded_at="t"):
+    return {"build": build, "loaded_at": loaded_at, "checksums": {"lookalikes": checksum}}
 
 
 def test_a_run_refuses_a_different_build(tmp_path, monkeypatch):
@@ -152,6 +195,39 @@ def test_a_run_refuses_a_different_build(tmp_path, monkeypatch):
     with pytest.raises(qa.WrongBuild, match="lookalikes"):
         qa.run("vector", [question()], driver=object(), gold=gold, answer=answer, out=tmp_path / "r.jsonl")
     assert ran == []
+
+
+def test_a_reload_under_the_same_build_id_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(qa, "current_state", lambda driver: state(loaded_at="2026-11-16T07:00:00Z"))
+    gold = gold_file(**{"cq1-01": ("list", ["a"], None)})  # pinned with loaded_at "t"
+    ran = []
+
+    async def answer(text, run_id):
+        ran.append(text)
+
+    with pytest.raises(qa.WrongBuild, match="loaded"):
+        qa.run("vector", [question()], driver=object(), gold=gold, answer=answer, out=tmp_path / "r.jsonl")
+    assert ran == []
+    monkeypatch.setattr(qa, "current_state", lambda driver: state())
+    qa.check_pinned(object(), gold)  # the same load passes
+
+
+def test_pinning_sets_review_pending_for_questions_whose_gold_changed(tmp_path, monkeypatch):
+    gold_path, questions_path = tmp_path / "gold.json", tmp_path / "questions.jsonl"
+    questions = [question("cq1-01"), question("cq1-02")]
+    answers = {"cq1-01": ["a"], "cq1-02": ["b"]}
+    monkeypatch.setattr(qa, "compute_gold", lambda driver, q, queries_dir=None: {"kind": "list",
+                                                                                  "items": answers[q.id], "value": None})
+    monkeypatch.setattr(qa, "current_state", lambda driver: state())
+    qa.pin(object(), questions, gold_path, questions_path)
+    for q in questions:
+        q.review = "keep"
+    qa.write_questions(questions, questions_path)
+    answers["cq1-02"] = ["c"]
+    report = qa.pin(object(), questions, gold_path, questions_path)
+    assert report.changed == ["cq1-02"]
+    assert {q.id: q.review for q in qa.load_questions(questions_path)} == {"cq1-01": "keep", "cq1-02": "pending"}
+    assert any("pending" in line for line in report.lines())
 
 
 def test_pin_writes_the_gold_and_reports_what_changed(tmp_path, monkeypatch):
@@ -329,6 +405,34 @@ def test_a_failed_question_is_recorded_and_the_run_goes_on(tmp_path, monkeypatch
     first, second = [json.loads(line) for line in out.read_text().splitlines()]
     assert first["accuracy"] == 0.0 and "AgentFailed" in first["error"] and first["result"] is None
     assert second["accuracy"] == 1.0 and second["error"] is None
+
+
+def test_repeated_errors_end_the_run_with_a_clear_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(qa, "current_state", lambda driver: state())
+    questions = [question(f"cq1-{n:02d}", text=f"q{n}?") for n in range(1, 9)]
+    gold = gold_file(**{q.id: ("list", ["a"], None) for q in questions})
+    seen = []
+
+    async def answer(text, run_id):
+        seen.append(text)
+        raise RuntimeError("the service is down")
+
+    out = tmp_path / "r.jsonl"
+    with pytest.raises(qa.RunAborted, match="5 questions in a row"):
+        qa.run("single", questions, driver=object(), gold=gold, answer=answer, out=out)
+    assert len(seen) == 5 and len(out.read_text().splitlines()) == 5  # what was tried stays recorded
+
+    seen.clear()
+
+    async def flaky(text, run_id):  # an error now and then doesn't stop a run
+        seen.append(text)
+        if len(seen) % 3:
+            raise RuntimeError("one bad reply")
+        return Answer(question=text, claims=[], result=AnswerResult(kind="list", items=["a"], value=None), caveats=[],
+                      as_of="2026-08-31", build_id="b")
+
+    assert qa.run("single", questions, driver=object(), gold=gold, answer=flaky, out=tmp_path / "r2.jsonl")
+    assert len(seen) == 8
 
 
 def test_the_spend_stop_ends_the_run_and_keeps_what_was_scored(tmp_path, monkeypatch):
