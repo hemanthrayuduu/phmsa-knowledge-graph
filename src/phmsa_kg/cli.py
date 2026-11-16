@@ -368,6 +368,129 @@ def eval_qa_command(args: argparse.Namespace) -> int:
         return 1
 
 
+def _latest_build_id() -> str:
+    return (config.BUILD_DIR / "latest.txt").read_text().strip()
+
+
+def eval_test3_command(args: argparse.Namespace) -> int:
+    """Test 3: every name PHMSA's files write for an operator through `find_operator` against the true IDs, and the
+    manufacturer draft against the maintainer's review (pending while `manufacturers.csv` is still the draft). Writes
+    docs/evaluation/test-3-names.md. Prints counts and scores, never a name."""
+    from phmsa_kg.evaluation import test2, test3
+    from phmsa_kg.mcp_server.graph_tools import GraphTools
+
+    try:
+        facts = test2.latest_facts()
+        names = test3.names_of(facts.operators)
+        uri, user, password = config.neo4j_settings()
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            tools = GraphTools(driver)
+            build = tools.find_operator("probe").build_id
+            if build != _latest_build_id():
+                print(f"eval test3 stopped: Neo4j holds build {build}, the latest build is {_latest_build_id()}; "
+                      "run make demo-db.", file=sys.stderr)
+                return 1
+            operators = test3.operator_scores(names, lambda name: tools.find_operator(name).values)
+        reviewed = None
+        if test3.REVIEWED_FILE.read_bytes() != test3.DRAFT_FILE.read_bytes():
+            reviewed = test3.manufacturer_scores(test3.read_table(test3.DRAFT_FILE),
+                                                 test3.read_table(test3.REVIEWED_FILE))
+    except (FileNotFoundError, neo4j.exceptions.DriverError) as failure:
+        print(f"eval test3 stopped: {failure}", file=sys.stderr)
+        return 1
+    test3.write_report(test3.REPORT_FILE, test3.render(operators, reviewed, build=build))
+    print(f"Looked up {operators.names} names: {operators.answered} answered ({operators.correct} right), "
+          f"{operators.ambiguous} ambiguous, {operators.not_found} not found. Precision {operators.precision:.3f}, "
+          f"recall {operators.recall:.3f}. Manufacturers: {'scored' if reviewed else 'pending the review'}. "
+          f"Report: {test3.REPORT_FILE}")
+    return 0
+
+
+def eval_test4_command(args: argparse.Namespace) -> int:
+    """Test 4: the SHACL-AF rule and the OWL class `kg:SignificantIncident` (a small evaluator in code) against PHMSA's
+    flag, over every incident of the latest build. Writes docs/evaluation/test-4-significance.md."""
+    from phmsa_kg import ask
+    from phmsa_kg.evaluation import test4
+
+    try:
+        graph = ask.latest_graph(names=["ontology", "phmsa-incidents", "derived", "answer-key"])
+        result = test4.run(graph)
+        text = test4.render(result, _latest_build_id())
+    except (FileNotFoundError, KeyError, test4.UnsupportedConstruct) as failure:
+        print(f"eval test4 stopped: {failure}", file=sys.stderr)
+        return 1
+    test4.write_report(test4.REPORT_FILE, text)
+    print(f"{result.incidents} incidents: the rule agrees with PHMSA's flag on {result.rule.agree}, the OWL class on "
+          f"{result.owl.agree}; they differ from each other on {result.owl_vs_rule_differ}. Report: "
+          f"{test4.REPORT_FILE}")
+    return 0
+
+
+def _judged_briefs(path: Path) -> list:
+    """The saved briefs and answers of test 7: a JSON list of {setup, id, kind, draft, ledger}."""
+    from phmsa_kg.agents.brief import AnswerDraft, BriefDraft
+    from phmsa_kg.agents.ledger import EvidenceLedger
+    from phmsa_kg.evaluation.test7 import JudgedBrief
+
+    saved = json.loads(Path(path).read_text())
+    return [JudgedBrief(item["setup"], item["id"],
+                        (AnswerDraft if item["kind"] == "answer" else BriefDraft).model_validate(item["draft"]),
+                        EvidenceLedger.of(item["ledger"])) for item in saved]
+
+
+def eval_test7_command(args: argparse.Namespace) -> int:
+    """Test 7: the faithfulness judge. `--sheet` writes the 30-claim spot-check sheet from the cached verdicts (no
+    call); otherwise judge every claim in one batch (purpose `judge`, under the spend guard; cached claims cost
+    nothing), score each setup, compare with the maintainer's sheet when it is filled in, and write
+    docs/evaluation/test-7-faithfulness.md. Prints counts and scores, never a claim."""
+    from phmsa_kg.evaluation import test7
+    from phmsa_kg.llm import calls
+    from phmsa_kg.mcp_server.graph_tools import GraphTools
+    from phmsa_kg.mcp_server.record_tools import RecordTools
+
+    try:
+        briefs = _judged_briefs(config.JUDGE_BRIEFS_FILE)
+        uri, user, password = config.neo4j_settings()
+        with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+            records = RecordTools(GraphTools(driver))
+
+            def describe(iri):
+                try:
+                    values = records.describe_record(iri).values
+                except ValueError:
+                    return None
+                return values.get("properties") if values.get("found") else None
+
+            if args.sheet:
+                verdicts = test7.cached_verdicts(briefs, describe)
+                claims = {c.custom_id: (c.setup, c.text) for c in test7.claims_of(briefs, describe)}
+                rows = test7.write_sheet(config.JUDGE_SHEET_FILE, test7.sheet_rows(
+                    claims, {k: v for k, (_, v) in verdicts.items()}))
+                print(f"Wrote {rows} claims to {config.JUDGE_SHEET_FILE}: the maintainer column is for the "
+                      "maintainer to fill in (the sheet holds claims, so git ignores it).")
+                return 0
+            client = calls.make_client()
+            if not client.auth_headers:
+                print("eval test7 stopped: no Anthropic credentials (set ANTHROPIC_API_KEY in the environment or "
+                      ".env).", file=sys.stderr)
+                return 1
+            verdicts = test7.judge(client, briefs, describe)
+            total = len(test7.claims_of(briefs, describe))
+        checked = None
+        if config.JUDGE_SHEET_FILE.exists():
+            checked = test7.agreement({k: v for k, (_, v) in verdicts.items()},
+                                      test7.read_sheet(config.JUDGE_SHEET_FILE))
+    except (FileNotFoundError, test7.BadVerdict, test7.SheetHasChecks, neo4j.exceptions.DriverError) as failure:
+        print(f"eval test7 stopped: {failure}", file=sys.stderr)
+        return 1
+    scores = test7.faithfulness(verdicts)
+    test7.write_report(test7.REPORT_FILE, test7.render(scores, checked, unjudged=total - len(verdicts)))
+    for setup, score in scores.items():
+        print(f"{setup}: {score.supported} of {score.claims} claims supported ({100 * score.share:.1f}%), "
+              f"{score.partly} partly, {score.unsupported} unsupported")
+    return 0
+
+
 def extract_orders_command() -> int:
     """Run one batch that reads the sampled final orders (purpose `order-outcomes`, under the spend guard). The
     count-only privacy check runs on the texts first, and a text with an unreviewed name candidate is never sent.
@@ -919,6 +1042,15 @@ def main(argv: list[str] | None = None) -> int:
                                       "benchmark/qa/gold.json keep one)")
     evaluate = commands.add_parser("eval", help="the project's tests of its own answers")
     evaluation = evaluate.add_subparsers(dest="test", required=True)
+    evaluation.add_parser("test3", help="test 3: operator name lookups against the true IDs, and the manufacturer "
+                                        "draft against the maintainer's review")
+    evaluation.add_parser("test4", help="test 4: the SHACL-AF rule and the OWL class kg:SignificantIncident against "
+                                        "PHMSA's flag, over every incident")
+    judge_test = evaluation.add_parser("test7", help="test 7: judge whether each claim is supported by the evidence "
+                                                     "it cites (one batch, purpose judge)")
+    judge_test.add_argument("--sheet", action="store_true",
+                            help="write the 30-claim spot-check sheet benchmark/judge/spot-check.csv from the cached "
+                                 "verdicts (refused when it already holds the maintainer's verdicts)")
     sheet_test = evaluation.add_parser("test5", help="test 5: score the model's readings of the sampled final orders "
                                                      "against the maintainer's hand labels")
     sheet_test.add_argument("--sheet", action="store_true",
@@ -1040,7 +1172,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prune":
         return prune_command()
     if args.command == "eval":
-        return {"test5": eval_test5_command, "test2": eval_test2_command}.get(args.test, eval_qa_command)(args)
+        return {"test5": eval_test5_command, "test2": eval_test2_command, "test3": eval_test3_command,
+                "test4": eval_test4_command, "test7": eval_test7_command}.get(args.test, eval_qa_command)(args)
     if args.command == "extract":
         return extract_narratives_command(args) if args.what == "narratives" else extract_orders_command()
     if args.command == "embed":

@@ -46,6 +46,9 @@ NARRATIVE_PROMPT = "narrative-v1"  # the narrative prompt's file name: its versi
 PILOT_SAMPLE_FILE = ROOT / "benchmark" / "narratives" / "pilot-sample.csv"  # the pilot's incident IRIs, nothing else
 FINDINGS_CHECK_FILE = ROOT / "benchmark" / "narratives" / "findings-check.csv"  # the hand-check sheet (git ignores it)
 NARRATIVE_DECISION_FILE = DATA_DIR / "narrative-decision.json"  # `read all` or `stop`, from the filled sheet (D40)
+JUDGE_PROMPT = "faithfulness-judge-v1"  # test 7's judge prompt: its file name, and its version in every cache key
+JUDGE_BRIEFS_FILE = ROOT / "benchmark" / "judge" / "briefs.json"  # the briefs and answers test 7 judges (Task 16 saves them)
+JUDGE_SHEET_FILE = ROOT / "benchmark" / "judge" / "spot-check.csv"  # the maintainer's spot check (git ignores it)
 TOC_FILE = RAW_DIR / "ecfr_title49_structure_2026-10-01" / "title-49-structure.json"
 
 

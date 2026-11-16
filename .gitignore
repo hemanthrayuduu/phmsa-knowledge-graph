@@ -35,3 +35,7 @@ secrets/
 
 # The hand-check sheet quotes narratives, so it stays on this disk
 benchmark/narratives/findings-check.csv
+
+# The judge's spot-check sheet quotes claims and their evidence, so it stays on this disk
+benchmark/judge/spot-check.csv
+benchmark/judge/briefs.json
