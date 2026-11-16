@@ -36,6 +36,7 @@ import statistics
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 import neo4j
 
@@ -595,8 +596,14 @@ def brief_command(args: argparse.Namespace) -> int:
         print("The brief needs the anthropic and mcp packages: pip install -e '.[agents]'", file=sys.stderr)
         return 1
     question = single.default_question(args.state, args.system)
-    return _run_agent(lambda ledger: single.run_brief(question, args.state, args.system, ledger=ledger),
-                      render_markdown, "briefs")
+    work: Any
+    if args.setup == "single":
+        work = lambda ledger: single.run_brief(question, args.state, args.system, ledger=ledger)
+    else:
+        from phmsa_kg.agents import orchestrator
+        work = lambda ledger: orchestrator.run_investigation(
+            question, state=args.state, system=args.system, ledger=ledger)
+    return _run_agent(work, render_markdown, "briefs")
 
 
 def investigate_command(args: argparse.Namespace) -> int:
@@ -610,8 +617,14 @@ def investigate_command(args: argparse.Namespace) -> int:
             raise
         print("The agent needs the anthropic and mcp packages: pip install -e '.[agents]'", file=sys.stderr)
         return 1
-    return _run_agent(lambda ledger: single.answer(args.question, args.as_of, ledger=ledger),
-                      render_answer_markdown, "answers")
+    work: Any
+    if args.setup == "single":
+        work = lambda ledger: single.answer(args.question, args.as_of, ledger=ledger)
+    else:
+        from phmsa_kg.agents import orchestrator
+        work = lambda ledger: orchestrator.run_investigation(
+            args.question, as_of=args.as_of, ledger=ledger)
+    return _run_agent(work, render_answer_markdown, "answers")
 
 
 COSTS_FILE = config.ROOT / "docs" / "evaluation" / "costs.md"
@@ -711,10 +724,14 @@ def main(argv: list[str] | None = None) -> int:
     briefing = commands.add_parser("brief", help="have an agent write a cited inspection brief for a state and system")
     briefing.add_argument("--state", type=str.upper, required=True, help="two-letter state, like TX")
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
+    briefing.add_argument("--setup", choices=("single", "multi"), default="multi",
+                          help="one agent, or a supervisor with three specialists (default: multi)")
     investigating = commands.add_parser("investigate", help="have an agent answer any question, with cited evidence")
     investigating.add_argument("question")
     investigating.add_argument("--as-of", type=date.fromisoformat, default=None,
                                help="read the facts as of this day (default: 2026-08-31)")
+    investigating.add_argument("--setup", choices=("single", "multi"), default="multi",
+                               help="one agent, or a supervisor with three specialists (default: multi)")
     costing = commands.add_parser("costs", help="report what the model calls cost, from the shared usage log")
     costing.add_argument("--write", action="store_true", help="also write docs/evaluation/costs.md")
     checking = commands.add_parser("verify", help="check a build's answers against the raw files, independently")

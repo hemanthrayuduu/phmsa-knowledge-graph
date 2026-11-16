@@ -193,16 +193,31 @@ def ranking_date(ledger: EvidenceLedger) -> str:
 
 
 async def _save(tools: ToolBox, result: Brief | Answer, ledger: EvidenceLedger, trace: Trace,
-                versions: list[str]) -> str | None:
+                versions: list[str], setup: str = SETUP) -> str | None:
     """Save the checked result, the one write. A failed save (a refusal, the database or its connection failing)
     keeps the result: it warns, and returns None."""
-    run = {"run_id": trace.run_id, "setup": SETUP, "model": MODEL, "prompt_versions": versions}
+    run = {"run_id": trace.run_id, "setup": setup, "model": MODEL, "prompt_versions": versions}
     try:
         return await tools.save(result.model_dump(exclude={"investigation"}), ledger, run)
     except Exception as failure:  # noqa: BLE001  whatever stopped the save, the checked result is kept
         warnings.warn(f"The investigation wasn't saved: {type(failure).__name__}: {failure}", RuntimeWarning,
                       stacklevel=2)
         return None
+
+
+async def ranked_build(tools: ToolBox, state: str, system: str) -> tuple[str, str, str]:
+    """The state and system as the tools take them, and the build of the saved ranking for them, checked by code
+    before any model is asked (no model reads it). Raises AgentFailed when there is no saved ranking."""
+    state, system = state.upper(), system.lower()
+    found = await tools.peek("rank_operators", {"state": state, "system": system, "k": 1})
+    if found.is_error:
+        message = " ".join(getattr(block, "text", "") for block in found.content)
+        raise AgentFailed(f"The ranking for {state} {system} couldn't be read: {message}")
+    item = found.structured_content or {}
+    if not item.get("values", {}).get("found"):
+        raise AgentFailed(f"No saved ranking for {state} {system}: run phmsa-kg backtest, then "
+                          f"phmsa-kg rank --state {state} --system {system} --save")
+    return state, system, str(item.get("build_id", UNKNOWN))
 
 
 async def run_brief(question: str, state: str, system: str, client: Any = None, tools: ToolBox | None = None,
@@ -218,20 +233,12 @@ async def run_brief(question: str, state: str, system: str, client: Any = None, 
     if tools is None:
         async with open_tools() as opened:
             return await run_brief(question, state, system, client, opened, ledger, run_id, save)
-    state, system = state.upper(), system.lower()
-    found = await tools.peek("rank_operators", {"state": state, "system": system, "k": 1})  # no model reads it
-    if found.is_error:
-        message = " ".join(getattr(block, "text", "") for block in found.content)
-        raise AgentFailed(f"The ranking for {state} {system} couldn't be read: {message}")
-    item = found.structured_content or {}
-    if not item.get("values", {}).get("found"):
-        raise AgentFailed(f"No saved ranking for {state} {system}: run phmsa-kg backtest, then "
-                          f"phmsa-kg rank --state {state} --system {system} --save")
+    state, system, build_id = await ranked_build(tools, state, system)
     if client is None:
         client = make_async_client()
     ledger = ledger if ledger is not None else EvidenceLedger()
     if ledger.build_id == UNKNOWN:
-        ledger.build_id = str(item.get("build_id", UNKNOWN))
+        ledger.build_id = build_id
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     notes = await investigate(question, state, system, tools, client, ledger, trace)
     draft = await write_brief(question, ledger, notes, client, trace=trace)

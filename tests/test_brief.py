@@ -528,9 +528,9 @@ def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
 
     monkeypatch.setattr(single, "run_brief", unknown)
     monkeypatch.setattr(single, "answer", unknown)
-    assert cli.brief_command(SimpleNamespace(state="TX", system="hl")) == 1
+    assert cli.brief_command(SimpleNamespace(state="TX", system="hl", setup="single")) == 1
     assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
-    assert cli.investigate_command(SimpleNamespace(question="Which?", as_of=None)) == 1
+    assert cli.investigate_command(SimpleNamespace(question="Which?", as_of=None, setup="single")) == 1
     assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
 
 
