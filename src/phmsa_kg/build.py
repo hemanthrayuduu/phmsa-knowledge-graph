@@ -19,7 +19,7 @@ from phmsa_kg.cfr.parse import parse_part, stub_sections
 from phmsa_kg.cfr.terms import terms_in_part
 from phmsa_kg.cfr.versions import read_versions
 from phmsa_kg.embed import Embedder, embed_all, local_embedder
-from phmsa_kg.extract.labels import final_orders_for, outcomes_from_labels
+from phmsa_kg.extract.labels import final_orders_for, outcomes_from_labels, read_manifest
 from phmsa_kg.facts.chunks import Chunk, narrative_chunks, rule_chunks
 from phmsa_kg.facts.models import Cause, FactSet, Incident, Manufacturer, Section
 from phmsa_kg.facts.rdf import to_graph, write_graphs
@@ -168,9 +168,12 @@ def build_facts(raw_dir: Path, operators: Iterable[int] | None, quarantine: list
     wanted = {v.section_number for c in cases for v in c.violations if v.section_number}
     wanted |= {number for s in sections for number in s.refers_to}
     stubs = stub_sections(sorted(wanted - parsed), _input(raw_dir, config.TOC_FILE))
-    final_orders = final_orders_for(_input(raw_dir, config.FINAL_ORDERS_DIR) / "manifest.csv", cases)
+    orders_dir = _input(raw_dir, config.FINAL_ORDERS_DIR)
+    final_orders = final_orders_for(orders_dir / "manifest.csv", cases)
     problems: list[str] = []
-    outcomes = outcomes_from_labels(labels, cases, final_orders, problems)
+    # the whole sample, so a slice build only counts labels for cases outside it rather than quarantining them
+    outcomes = outcomes_from_labels(labels, cases, final_orders, problems,
+                                    sample=[row["cpf"] for row in read_manifest(orders_dir)])
     if quarantine is not None:
         quarantine += problems
     return FactSet(operators=ops, manufacturers=manufacturers, causes=causes, categories=categories, incidents=incidents, cases=cases,
