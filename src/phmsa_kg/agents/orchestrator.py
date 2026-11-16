@@ -61,11 +61,15 @@ def ask(question: str, setup: str = SETUP, as_of: date | None = None, state: str
     ledger = EvidenceLedger()
     try:
         result = asyncio.run(run_investigation(question, setup, as_of, state=state, system=system, ledger=ledger))
-    except (anthropic.AuthenticationError, TypeError) as failure:
-        if isinstance(failure, TypeError) and "authentication" not in str(failure).lower():
+    except anthropic.AuthenticationError:
+        raise NoApiKey("The Anthropic API rejected the key it was given (a 401). Check ANTHROPIC_API_KEY or the "
+                       "profile or token in use.") from None
+    except TypeError as failure:
+        if "authentication" not in str(failure).lower():
             raise
         raise NoApiKey("There is no Anthropic API key, so a live question can't be asked. Set ANTHROPIC_API_KEY in "
-                       "the environment or in .env.") from None
+                       "the environment or in .env; an `ant auth login` profile or ANTHROPIC_AUTH_TOKEN also work."
+                       ) from None
     return {"kind": "brief" if isinstance(result, Brief) else "answer", "result": result.model_dump(),
             "ledger": [item.model_dump() for item in ledger.items]}
 
