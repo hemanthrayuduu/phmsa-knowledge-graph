@@ -151,6 +151,12 @@ class ToolBox:
         return [async_mcp_tool(_for_a_model(self.tools[name]), session, strict=STRICT)  # type: ignore[arg-type]
                 for name in wanted]
 
+    async def call_recorded(self, name: str, arguments: dict[str, Any], ledger: EvidenceLedger, trace: Trace, *,
+                            role: str, prompt_version: str = "") -> CallToolResult:
+        """A call made by code through the recording session: recorded in `ledger` and counted against the cap, as a
+        model's call is."""
+        return await _Recording(self, ledger, trace, role, prompt_version, None, False).call_tool(name, arguments)
+
     async def peek(self, name: str, arguments: dict[str, Any]) -> CallToolResult:
         """A call made by code, whose result no model reads: it is neither recorded nor counted."""
         return await self.client.call_tool(name, arguments)

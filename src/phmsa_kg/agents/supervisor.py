@@ -103,10 +103,12 @@ def waves(plan: Plan) -> list[list[Step]]:
 
 
 async def make_plan(question: str, client: Any, trace: Trace, *, as_of: date | None = None,
-                    failed: tuple[str, str] | None = None) -> Plan:
+                    state: str | None = None, system: str | None = None, failed: tuple[str, str] | None = None) -> Plan:
     """One structured-output call at effort high. `failed` is a rejected plan's text and why, for the second ask.
     Raises AgentFailed when the reply is refused, cut off, or not a plan; InvalidPlan is for `validate`."""
     content = f"Question: {question}"
+    if state and system:
+        content += f"\n\nState: {state}. System: {system}."
     if as_of is not None:
         content += f"\n\nAnswer as of {as_of.isoformat()}."
     if failed is not None:
@@ -123,9 +125,16 @@ async def make_plan(question: str, client: Any, trace: Trace, *, as_of: date | N
         raise AgentFailed(f"The supervisor stopped without a plan: {failure}") from failure
     text = calls.text_of(response)
     try:
-        return _PlanDraft.model_validate_json(text).plan()
+        draft = _PlanDraft.model_validate_json(text)
     except ValidationError as invalid:
         raise _Unreadable(text, str(invalid)) from invalid
+    for step in draft.steps:
+        names = [pair.name for pair in step.inputs]
+        repeated = sorted({name for name in names if names.count(name) > 1})
+        if repeated:
+            raise _Unreadable(text, f"Step {step.id} gives the input {', '.join(repr(n) for n in repeated)} twice; "
+                                    "each input name may appear once.")
+    return draft.plan()
 
 
 class _Unreadable(InvalidPlan):
@@ -134,12 +143,13 @@ class _Unreadable(InvalidPlan):
         self.text = text
 
 
-async def plan_for(question: str, client: Any, trace: Trace, as_of: date | None = None) -> Plan:
+async def plan_for(question: str, client: Any, trace: Trace, as_of: date | None = None, *,
+                   state: str | None = None, system: str | None = None) -> Plan:
     """The supervisor's valid plan. An invalid one goes back once with its error; a second ends in AgentFailed."""
     failed: tuple[str, str] | None = None
     for attempt in (1, 2):
         try:
-            plan = await make_plan(question, client, trace, as_of=as_of, failed=failed)
+            plan = await make_plan(question, client, trace, as_of=as_of, state=state, system=system, failed=failed)
             validate(plan)
             return plan
         except InvalidPlan as invalid:

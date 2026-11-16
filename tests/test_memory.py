@@ -81,7 +81,7 @@ def test_save_runs_one_write_after_the_check(monkeypatch, tmp_path):
     assert properties["prov_generated_at"] == properties["created_at"] and properties["setup"] == "single"
     assert properties["saved_by"] == "agent"
     assert properties["model"] == "claude-haiku-5-5"
-    assert properties["prompt_versions"] == ["investigator-v2", "writer-v2"]
+    assert properties["prompt_versions"] == ["investigator-v2", "writer-v3"]
     assert params["operators"] == properties["operators"] == [operator_iri(7)]
     assert params["sources"] == properties["sources"] == [RANKED["iri"]]
     assert json.loads(properties["brief_json"])["ranking"][0]["operator"] == "7"

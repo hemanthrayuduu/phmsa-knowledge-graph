@@ -47,16 +47,28 @@ def spent() -> float:
 async def _wave(steps: list[Step], notes: dict[str, str], tools: ToolBox, client: Any, ledger: EvidenceLedger,
                 trace: Trace, as_of: date | None) -> None:
     """Run a wave's steps side by side. When one fails the others are cancelled, and its error is raised."""
+    # Parallel specialists each pass the spend guard against the same logged total, so a wave can overshoot the stop
+    # by at most one turn per step: a few cents, inside the gap between the $25 stop and the $30 cap.
     tasks = {asyncio.ensure_future(specialists.run_step(
         step, {need: notes[need] for need in step.depends_on}, tools, client, ledger, trace, as_of)): step
         for step in steps}
-    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+    try:
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+    except BaseException:  # cancelled from outside (Ctrl-C, a timeout): no specialist keeps running or spending
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
     for task in pending:
         task.cancel()
     await asyncio.gather(*pending, return_exceptions=True)
-    for task in done:
-        if task.exception() is not None:
-            raise task.exception()  # type: ignore[misc]
+    errors = [(step, task.exception()) for task, step in tasks.items()
+              if task in done and not task.cancelled() and task.exception() is not None]
+    if errors:
+        for _, error in errors:
+            if isinstance(error, BudgetExceeded):
+                raise error
+        raise errors[0][1]  # type: ignore[misc]  # the first by step order
     for task, step in tasks.items():
         notes[step.id] = task.result()
 
@@ -107,16 +119,36 @@ async def run_investigation(question: str, setup: str = SETUP, as_of: date | Non
         ledger.build_id = build_id
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     day = as_of if as_of is not None or (state and system) else AS_OF_LATEST
-    plan = await supervisor.plan_for(question, client, trace, day)
+    plan = await supervisor.plan_for(question, client, trace, day, state=state, system=system)
     await run_plan(plan, tools, client, ledger, trace, day)
     versions = _versions(plan)
     if state and system:
+        await _ensure_ranking(tools, state, system, ledger, trace)
         result: Brief | Answer = await _brief(question, ledger, client, trace)
     else:
         result = await _answer(question, day or AS_OF_LATEST, ledger, client, trace)
     if save:
         result.investigation = await single._save(tools, result, ledger, trace, versions, setup=SETUP)
     return result
+
+
+RANK_K = 5  # the brief's five units
+
+
+async def _ensure_ranking(tools: ToolBox, state: str, system: str, ledger: EvidenceLedger, trace: Trace) -> None:
+    """A brief needs a recorded `rank_operators` result for its state and system. When the plan left it out, code makes
+    the call through the recording session, so it is in the ledger and counted like any tool call."""
+    def ranked(item: Any) -> bool:
+        return item.tool == "rank_operators" and not (isinstance(item.values, dict) and item.values.get("error"))
+
+    for item in ledger.items:
+        if (ranked(item) and str(item.arguments.get("state", "")).upper() == state.upper()
+                and str(item.arguments.get("system", "")).lower() == system.lower()):
+            return
+    await tools.call_recorded("rank_operators", {"state": state, "system": system, "k": RANK_K}, ledger, trace,
+                              role="orchestrator")
+    if not any(ranked(item) for item in ledger.items):
+        raise AgentFailed(f"The ranking for {state} {system} could not be recorded, so no brief can be checked.")
 
 
 NO_NOTES = "There are no notes: the evidence ledger below is everything there is."

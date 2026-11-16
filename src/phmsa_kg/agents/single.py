@@ -42,7 +42,7 @@ MAX_TOKENS = 16000
 MAX_ITERATIONS = 12  # replies the investigator's loop asks for at most
 PURPOSE = "investigation"  # the spend ceiling the investigator and the writer count against
 SETUP = "single"
-INVESTIGATOR, ANSWERER, WRITER = "investigator-v2", "answerer-v1", "writer-v2"  # prompt versions: the files' names
+INVESTIGATOR, ANSWERER, WRITER = "investigator-v2", "answerer-v1", "writer-v3"  # prompt versions: the files' names
 PROMPTS = Path(__file__).parent / "prompts"
 TOOL_EFFORT, WRITER_EFFORT = "medium", "high"
 CACHE = {"type": "ephemeral"}
@@ -73,6 +73,7 @@ def _check_stop(stop_reason: str | None, what: str, trace: Trace) -> None:
         raise AgentFailed(f"The {what} stopped with stop_reason {stop_reason!r}, so its answer can't be trusted.")
 
 
+ITERATION_CAP_NOTE = "no notes: the step reached its iteration cap"
 TOOL_RESULT_TOKENS = 8000  # allowed for the results of the tools run between two turns
 
 
@@ -117,7 +118,10 @@ async def _tool_loop(client: Any, version: str, tools: list[Any], content: str, 
     if last is None:
         raise AgentFailed("The investigation made no request.")
     _check_stop(last.stop_reason, "investigation", trace)
-    return calls.text_of(last)
+    text = calls.text_of(last)
+    if last.stop_reason == "tool_use" and not text.strip():  # the iteration cap ended it while it still wanted tools
+        return ITERATION_CAP_NOTE
+    return text
 
 
 async def investigate(question: str, state: str, system: str, tools: ToolBox, client: Any, ledger: EvidenceLedger,

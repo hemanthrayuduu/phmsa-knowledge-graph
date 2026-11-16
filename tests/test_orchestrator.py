@@ -62,6 +62,8 @@ class FakeRunner:
                 (block,) = error.content
             self.client.results.append(block["text"])
         self.client.ended.append(self.who)
+        if self.who in self.client.cut_off:  # the loop's iteration cap ends it on a turn that still asks for a tool
+            return
         yield SimpleNamespace(usage=usage, stop_reason="end_turn",
                               content=[SimpleNamespace(type="text", text=self.client.notes.get(self.who, "Notes."))])
 
@@ -94,6 +96,7 @@ class FakeClient:
                     await asyncio.wait_for(self.gates.setdefault(other, asyncio.Event()).wait(), 2)
 
     uses_roles: tuple = ()
+    cut_off: tuple = ()
 
     def tool_runner(self, **kwargs):
         self.runner_calls.append(kwargs)
@@ -379,3 +382,94 @@ def test_multi_agent_brief_end_to_end():
                             iri=brief.investigation).consume()
     assert len(brief.ranking) >= 3 and check_citations(brief, ledger) == []
     assert cost < 0.15
+
+
+def test_the_supervisor_is_told_the_state_and_system():
+    client = FakeClient([reply(plan_json(step("s1"))), reply(draft_json())],
+                        uses={"graph_analyst": [("rank_operators", RANK_TX)]})
+    investigate(client, state="tx", system="HL")
+    content = client.create_calls[0]["messages"][0]["content"]
+    assert "State: TX. System: hl" in content
+
+
+def test_a_brief_is_ranked_by_code_when_the_plan_never_ranks():
+    client = FakeClient([reply(plan_json(step("s1", "rules_expert"))), reply(draft_json())])
+    brief, ledger = investigate(client, state="TX", system="hl")
+    ranked = [item for item in ledger.items if item.tool == "rank_operators"]
+    assert len(ranked) == 1 and ranked[0].arguments["state"] == "TX" and ledger.tool_calls == len(ledger.items)
+    assert brief.ranking[0].reasons and brief.removed_claims == []
+
+
+def test_a_ranking_already_in_the_ledger_is_not_made_again():
+    client = FakeClient([reply(plan_json(step("s1"))), reply(draft_json())],
+                        uses={"graph_analyst": [("rank_operators", RANK_TX)]})
+    _, ledger = investigate(client, state="TX", system="hl")
+    assert [item.tool for item in ledger.items].count("rank_operators") == 1
+
+
+def test_cancelling_a_wave_cancels_every_specialist(monkeypatch):
+    started, cancelled = [], []
+
+    async def slow(step, *args, **kwargs):
+        started.append(step.id)
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.append(step.id)
+            raise
+
+    monkeypatch.setattr(specialists, "run_step", slow)
+    plan = Plan(steps=[Step(id="s1", specialist="graph_analyst", task="t"),
+                       Step(id="s2", specialist="rules_expert", task="t")])
+
+    async def go():
+        outer = asyncio.ensure_future(orchestrator.run_plan(plan, None, None, EvidenceLedger(), None))
+        while len(started) < 2:
+            await asyncio.sleep(0)
+        outer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await outer
+        assert cancelled == ["s1", "s2"]
+        assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+
+    run(go())
+
+
+def test_budget_exceeded_wins_over_other_failures_and_all_are_retrieved(monkeypatch):
+    async def failing(step, *args, **kwargs):
+        if step.id == "s3":
+            raise single.BudgetExceeded("spent")
+        raise single.AgentFailed(f"{step.id} stopped")
+
+    monkeypatch.setattr(specialists, "run_step", failing)
+    steps = [Step(id=f"s{n}", specialist="graph_analyst", task="t") for n in (1, 2, 3)]
+    with pytest.raises(single.BudgetExceeded):
+        run(orchestrator.run_plan(Plan(steps=steps), None, None, EvidenceLedger(), None))
+    with pytest.raises(single.AgentFailed, match="s1 stopped"):
+        run(orchestrator.run_plan(Plan(steps=steps[:2]), None, None, EvidenceLedger(), None))
+
+
+def test_a_step_that_hits_its_iteration_cap_says_so():
+    client = FakeClient([reply(plan_json(step("s1"), step("s2", depends_on=["s1"]))), reply(draft_json())],
+                        uses={"graph_analyst": [("rank_operators", RANK_TX)]})
+    client.cut_off = ("graph_analyst",)
+    notes = over_mcp(lambda box: orchestrator.run_plan(
+        supervisor.Plan.model_validate(json.loads(plan_json(step("s1")).replace('"inputs": [{"name": "state", "value": "TX"}]', '"inputs": {}'))),
+        box, client, EvidenceLedger(), single.Trace("r", "p")))
+    assert notes["s1"] == "no notes: the step reached its iteration cap"
+
+
+def test_a_repeated_input_name_is_an_invalid_plan_sent_back_once():
+    twice = step("s1")
+    twice["inputs"] = [{"name": "state", "value": "TX"}, {"name": "state", "value": "OK"}]
+    client = FakeClient([reply(plan_json(twice)), reply(plan_json(step("s1"))), reply(draft_json())],
+                        uses={"graph_analyst": [("rank_operators", RANK_TX)]})
+    investigate(client, state="TX", system="hl")
+    assert "state" in json.dumps(client.create_calls[1]["messages"]) and "twice" in json.dumps(
+        client.create_calls[1]["messages"])
+
+
+def test_both_setups_use_writer_v3():
+    assert single.WRITER == "writer-v3"
+    assert "work from the evidence ledger alone" in single.prompt("writer-v3")
+    assert single.prompt("writer-v2")
