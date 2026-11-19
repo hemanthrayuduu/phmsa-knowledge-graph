@@ -190,8 +190,11 @@ def test_tools_read_saved_communities_and_look_alikes(neo4j_driver):
         "top_causes": [{"cause": "EXCAVATION DAMAGE", "share": 1.0, "share_percent": 100}],
         "members": ["OPERATOR 201", "OPERATOR 202", "OPERATOR 203"]}
     assert community.sources == [community_iri("hl", latest, 2)] + [operator_iri(n) for n in (201, 202, 203)]
-    missing = tools.operator_community(301, "hl").values  # too few incidents to be in a community
-    assert missing == {"found": False, "saved_dates": ["2020-12-31", "2021-12-31"]}
+    unclustered = tools.operator_community(301, "hl").values  # too few incidents to be in a community
+    assert (unclustered["found"], unclustered["in_community"], unclustered["operator"], unclustered["as_of"]) == (
+        False, False, "OPERATOR 301", "2021-12-31")
+    nothing_saved = tools.operator_community(301, "hl", as_of=date(2019, 1, 1)).values
+    assert nothing_saved == {"found": False, "saved_dates": ["2020-12-31", "2021-12-31"]}
 
     similar = tools.similar_operators(101, k=2).values
     assert (similar["found"], similar["as_of"]) == (True, "2021-12-31")

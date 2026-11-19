@@ -100,8 +100,11 @@ CALL gds.graph.nodeProperty.stream($name, 'embedding', ['Operator']) YIELD nodeI
 WITH gds.util.asNode(nodeId) AS o, propertyValue
 RETURN o.operator_id AS operator_id, o.name AS name, propertyValue AS embedding
 """
+# A penalty is known once its final order is issued (or, with no final order date, the case closed): a case opened
+# before `as_of` whose penalty was assessed later is not part of what was known on `as_of`.
 LARGE_PENALTY = """
-MATCH (c:EnforcementCase) WHERE c.opened <= $as_of AND c.assessed_penalty > 0
+MATCH (c:EnforcementCase)
+WHERE c.opened <= $as_of AND coalesce(c.final_order, c.closed) <= $as_of AND c.assessed_penalty > 0
 RETURN percentileDisc(c.assessed_penalty, $percentile) AS threshold
 """
 LATER_PENALTIES = """
@@ -275,8 +278,9 @@ def similar_operators(driver, operator_id: int, k: int = 5, as_of: date = AS_OF_
 def penalty_lookalikes(driver, as_of: date = AS_OF_PENALTIES, k: int = 5, seed: int = SEED) -> dict:
     """Which operators look like those that later received large penalties, and were they penalized too?
 
-    A penalty is large if it reaches the PENALTY_PERCENTILE of the penalties above 0 assessed in cases opened up to
-    `as_of`. The targets are the profiled operators with a case opened after `as_of` whose assessed penalty is large.
+    A penalty is large if it reaches the PENALTY_PERCENTILE of the penalties above 0 that were known on `as_of`: assessed
+    in cases opened up to `as_of` whose final order, or failing that closing, is dated on or before `as_of` (a penalty
+    assessed later is not known yet, and a case with neither date is left out). The targets are the profiled operators with a case opened after `as_of` whose assessed penalty is large.
     Each target is listed with its `k` most similar profiled operators that are not targets. `hit_rate` is the share
     of those look-alikes (each counted once) assessed a penalty above 0 in a case opened after `as_of`, and
     `base_rate` the same share of every profiled operator that is not a target; `hits` of `listed`, and `base_hits` of

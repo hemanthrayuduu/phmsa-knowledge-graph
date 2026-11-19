@@ -384,13 +384,17 @@ ANALYTICS_EARLIER_CASES = {
 ANALYTICS_LATER_CASES = {101: 50000, 102: 18000, 201: 250000, 202: 17999, 301: 0, 302: 5000}
 
 
-def analytics_case(cpf: str, operator: int, opened, category: str, penalty: float | None):
-    """An enforcement case with one alleged violation, in `category`. `penalty` is the assessed penalty."""
+def analytics_case(cpf: str, operator: int, opened, category: str, penalty: float | None, final_order=None):
+    """An enforcement case with one alleged violation, in `category`. `penalty` is the assessed penalty, known from the
+    date of its final order: 30 days after the case opened unless `final_order` says otherwise."""
+    from datetime import timedelta
+
     from phmsa_kg.facts.models import AllegedViolation, Case
     from phmsa_kg.ids import case_iri, category_iri, operator_iri, violation_iri
 
     return Case(iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(operator),
                 case_type="Notice of Probable Violation", opened=opened, assessed_penalty=penalty,
+                final_order=final_order or opened + timedelta(days=30),
                 violations=[AllegedViolation(iri=violation_iri(cpf, "195.402"), case_iri=case_iri(cpf),
                                              citation="195.402", section_number=None, paragraph=None,
                                              category_iri=category_iri(category))])

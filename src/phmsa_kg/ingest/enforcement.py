@@ -91,7 +91,12 @@ def link_citations(cases: Iterable[Case], sections: Iterable[Section], versions:
 
 
 def category_votes(df: pd.DataFrame) -> dict[str, Counter]:
-    """For each cited section, how often each category appears in cases that have exactly one category."""
+    """For each cited section, how often each category appears in cases that have exactly one category.
+
+    The votes come from the whole file, cases of every date, and only fill in the category of a violation in a case
+    that lists several (`infer_category`). The build runs once, not per cutoff date, so a violation's category is one
+    fixed label of the graph, not recomputed as of a date: for an early case it can draw on later cases' labels. That
+    is a limit of the category labels, not of the dated facts, and it affects only multi-category cases."""
     votes: dict[str, Counter] = {}
     for categories, citations in zip(df.Violation_Category, df.Cited_Regulations):
         names = split_list(categories)

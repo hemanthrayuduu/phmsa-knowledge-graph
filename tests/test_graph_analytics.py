@@ -185,6 +185,19 @@ def test_lookalikes_ignore_the_future(neo4j_driver):
 
 
 @pytest.mark.neo4j
+def test_the_large_penalty_threshold_counts_only_penalties_decided_by_as_of(neo4j_driver):
+    facts = analytics_facts(enforcement=True)
+    # opened before the cutoff, but the penalty was assessed by a final order after it: not known on 2021-12-31
+    facts.cases += [analytics_case(f"103-undecided-{n}", 103, date(2021, n, 1), "Corrosion Control", 900_000.0,
+                                   final_order=date(2022, 6, n)) for n in (6, 7, 8)]
+    load_facts_into(neo4j_driver, facts)
+
+    result = penalty_lookalikes(neo4j_driver, LOOKALIKE_AS_OF, k=2)
+
+    assert result["threshold"] == 18000
+
+
+@pytest.mark.neo4j
 def test_penalty_lookalikes_exclude_targets(neo4j_driver):
     load_facts_into(neo4j_driver, analytics_facts(enforcement=True))
     result = penalty_lookalikes(neo4j_driver, LOOKALIKE_AS_OF, k=2)
