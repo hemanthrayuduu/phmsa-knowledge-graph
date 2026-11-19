@@ -562,6 +562,17 @@ def test_find_operator_keeps_an_alias_match_behind_many_shorter_names(neo4j_driv
 
 
 @pytest.mark.neo4j
+def test_find_operator_limit_never_hides_a_whole_word_match_behind_substring_matches(neo4j_driver):
+    _operators(neo4j_driver, *[(n, f"GASKET {n}", []) for n in range(1, 61)],
+               (100, "A MUCH LONGER REGISTERED GAS COMPANY NAME", []))  # GASKET only contains "gas"
+
+    values = GraphTools(neo4j_driver).find_operator("gas").values
+
+    assert [c["operator_id"] for c in values["candidates"]] == [100]
+    assert values["ambiguous"] is False and "truncated" not in values
+
+
+@pytest.mark.neo4j
 def test_find_operator_ignores_punctuation_in_the_stored_name(neo4j_driver):
     _operators(neo4j_driver, (1, "A.B.C. PIPELINE", []), (2, "MID-AMERICA PIPELINE", []), (3, "O'BRIEN GAS", []),
                (4, "SMITH & SONS", []), (5, "OTHER", ["O'BRIEN, INC."]))

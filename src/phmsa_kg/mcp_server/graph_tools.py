@@ -266,10 +266,13 @@ def _plain(text: str) -> str:
     return f"replace({expression}, '&', ' and ')"
 
 
+# Every word of the question must be a whole word of the name or of an alias (as `words_of` splits them), so the LIMIT
+# only ever cuts true matches, never hides one behind names that merely contain a word.
 FIND_OPERATOR = f"""
 MATCH (o:Operator)
-WHERE ALL(word IN $words WHERE {_plain("o.name")} CONTAINS word
-          OR any(alias IN coalesce(o.aliases, []) WHERE {_plain("alias")} CONTAINS word))
+WHERE ALL(word IN $words WHERE {_plain("o.name")} =~ ('.*(^|[^a-z0-9])' + word + '([^a-z0-9]|$).*')
+          OR any(alias IN coalesce(o.aliases, []) WHERE
+                 {_plain("alias")} =~ ('.*(^|[^a-z0-9])' + word + '([^a-z0-9]|$).*')))
 RETURN o.iri AS iri, o.operator_id AS operator_id, o.name AS name, coalesce(o.aliases, []) AS aliases
 ORDER BY CASE WHEN {_plain("o.name")} = $phrase THEN 0
               WHEN any(alias IN coalesce(o.aliases, []) WHERE {_plain("alias")} = $phrase) THEN 1 ELSE 2 END,
