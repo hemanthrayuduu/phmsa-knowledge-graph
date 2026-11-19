@@ -168,6 +168,15 @@ RETURN c.iri AS iri, toString(c.as_of) AS as_of, c.size AS size, c.top_causes AS
 ORDER BY c.iri LIMIT 1
 """
 
+# The latest date a set is saved on or before `as_of` (null when none is), and the operator's name (null when there is
+# no such operator): what "in no community at that date" says.
+COMMUNITY_LATEST = """
+MATCH (c:Community {system: $system}) WHERE c.as_of <= $as_of
+WITH max(c.as_of) AS as_of
+OPTIONAL MATCH (o:Operator {iri: $operator})
+RETURN toString(as_of) AS as_of, o.name AS operator
+"""
+
 COMMUNITY_MEMBERS = """
 MATCH (m:Operator)-[:IN_COMMUNITY]->(:Community {iri: $community})
 RETURN m.iri AS iri, m.name AS name
@@ -499,7 +508,9 @@ class GraphTools:
     def operator_community(self, operator_id: int, system: str, as_of: date = AS_OF_LATEST) -> Evidence:
         """The saved community an operator is in for a system (hl or gt), as of the latest date saved on or before
         `as_of`: its number and size, its top causes with their shares (and the shares as whole percents) of its
-        members' incidents, and up to 10 of its members' names."""
+        members' incidents, and up to 10 of its members' names. An operator left out of the latest saved set gets
+        `found: false` with `in_community: false`, the set's date and its name; with no set saved on or before `as_of`
+        it gets `found: false` and the saved dates."""
         system, operator = system.lower(), operator_iri(operator_id)
         arguments = {"operator_id": operator_id, "system": system, "as_of": as_of.isoformat()}
 
@@ -507,10 +518,18 @@ class GraphTools:
             found = tx.run(COMMUNITY, operator=operator, system=system, as_of=as_of).data()
             members = (tx.run(COMMUNITY_MEMBERS, community=found[0]["iri"], rows=COMMUNITY_MEMBERS_SHOWN).data()
                        if found else [])
-            dates = [] if found else tx.run(COMMUNITY_DATES, system=system, rows=guards.MAX_ROWS).data()
-            return found, members, dates
+            latest = [] if found else tx.run(COMMUNITY_LATEST, operator=operator, system=system, as_of=as_of).data()
+            saved = bool(latest and latest[0]["as_of"])
+            dates = [] if found or saved else tx.run(COMMUNITY_DATES, system=system, rows=guards.MAX_ROWS).data()
+            return found, members, dates, latest[0] if saved else None
 
-        (found, members, dates), build = self._read(work)
+        (found, members, dates, latest), build = self._read(work)
+        if not found and latest:  # communities are saved: this operator is in none of the latest set
+            values = {"found": False, "in_community": False, "operator_id": operator_id,
+                      "operator": latest["operator"], "system": system, "as_of": latest["as_of"],
+                      "note": f"the operator is in no community in the set saved at {latest['as_of']}, the latest "
+                              f"on or before the date asked"}
+            return evidence("operator_community", arguments, values, [operator] if latest["operator"] else [], build)
         if not found:
             values = {"found": False, "saved_dates": [d["as_of"] for d in dates]}
             return evidence("operator_community", arguments, values, [], build)

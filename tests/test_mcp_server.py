@@ -19,6 +19,7 @@ from phmsa_kg.mcp_server import graph_tools, guards
 from phmsa_kg.mcp_server.graph_tools import (
     BUILD,
     COMMUNITY_DATES,
+    COMMUNITY_LATEST,
     COMMUNITY_MEMBERS,
     FIND_OPERATOR,
     LOOKALIKE_DATES,
@@ -461,6 +462,44 @@ def test_explain_score_uses_the_population_of_the_score(neo4j_driver):
     assert case_iri("inside") in item.sources
     assert case_iri("before-mark") not in item.sources and case_iri("on-mark") not in item.sources
     assert item.values["most_cited_sections"][0]["citations"] == 1  # only the one case inside the window
+
+
+def test_an_operator_outside_every_community_at_the_latest_date_is_not_reported_as_nothing_saved():
+    driver = ReadDriver({COMMUNITY_LATEST: [{"as_of": "2021-12-31", "operator": "ACME PIPELINE CO"}]})
+
+    values = GraphTools(driver).operator_community(7, "hl", as_of=date(2022, 6, 30)).values
+
+    assert values["found"] is False and values["in_community"] is False
+    assert (values["operator"], values["as_of"]) == ("ACME PIPELINE CO", "2021-12-31")
+    assert "saved_dates" not in values and "no community" in values["note"]
+    assert COMMUNITY_DATES not in [query for query, _ in driver.asked]
+
+
+def test_no_saved_communities_still_lists_the_saved_dates():
+    driver = ReadDriver({COMMUNITY_LATEST: [{"as_of": None, "operator": "ACME PIPELINE CO"}],
+                         COMMUNITY_DATES: [{"as_of": "2021-12-31"}]})
+
+    values = GraphTools(driver).operator_community(7, "hl", as_of=date(2019, 1, 1)).values
+
+    assert values == {"found": False, "saved_dates": ["2021-12-31"]}
+
+
+@pytest.mark.neo4j
+def test_operator_community_says_when_the_operator_is_unclustered_at_the_latest_date(neo4j_driver):
+    nodes, rels = to_rows(analytics_facts(), {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    save_communities(neo4j_driver, [{"community": 1, "size": 3, "members": [101, 102, 103],
+                                     "top_causes": [{"cause": "CORROSION FAILURE", "share": 1.0}]}], "hl",
+                     date(2020, 12, 31))
+    save_communities(neo4j_driver, [{"community": 1, "size": 2, "members": [102, 103],
+                                     "top_causes": [{"cause": "CORROSION FAILURE", "share": 1.0}]}], "hl",
+                     date(2021, 12, 31))
+
+    values = GraphTools(neo4j_driver).operator_community(101, "hl", as_of=date(2021, 12, 31)).values
+
+    assert values["found"] is False and values["in_community"] is False
+    assert (values["operator"], values["as_of"]) == ("OPERATOR 101", "2021-12-31")
+    assert GraphTools(neo4j_driver).operator_community(102, "hl", as_of=date(2021, 12, 31)).values["found"] is True
 
 
 def _isolate_secrets(monkeypatch, tmp_path, dotenv: str):
