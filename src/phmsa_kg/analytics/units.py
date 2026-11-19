@@ -133,7 +133,7 @@ def outcome_rates(facts: FactSet, significant: set[str], start: date, end: date)
 
     The miles are the unit's mean onshore miles over the window's report years in which it has a record with onshore
     miles above 0: the distinct years min(year, 2025) for the calendar years the window touches, each counted once,
-    and a year without such a record left out, not counted as 0. The years are (end - start).days / 365.25. A unit
+    and a year without such a record left out, not counted as 0. The years are ((end - start).days + 1) / 365.25, both ends counted. A unit
     with no reported year in the window has no rate.
     """
     years = {min(y, LATEST_YEAR) for y in range(start.year, end.year + 1)}
@@ -145,7 +145,7 @@ def outcome_rates(facts: FactSet, significant: set[str], start: date, end: date)
             reported[_unit(m)] += 1
     counts = Counter(unit for incident, unit in _linked(facts)
                      if incident.iri in significant and start <= incident.date <= end)
-    span = (end - start).days / 365.25
+    span = ((end - start).days + 1) / 365.25
     units = sorted(total)
     return pd.Series([counts[u] / (total[u] / reported[u] / 1000) / span for u in units], dtype=float,
                      index=pd.MultiIndex.from_tuples(units, names=UNIT_NAMES), name="outcome_rate")

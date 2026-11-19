@@ -98,7 +98,13 @@ def test_outcome_rate_uses_average_miles():
     late = incident("3", date(2026, 3, 1))  # 2026 has no annual report: its miles are 2025's
     start, end = date(2026, 1, 1), date(2026, 8, 31)
     rates = outcome_rates(facts_with(records, [late]), {late.iri}, start, end)
-    assert rates[("hl", OPERATOR, "TX")] == pytest.approx(1 / (0.4 * (end - start).days / 365.25))
+    assert rates[("hl", OPERATOR, "TX")] == pytest.approx(1 / (0.4 * ((end - start).days + 1) / 365.25))
+
+
+def test_outcome_window_is_inclusive_of_both_ends():
+    one = incident("1", date(2022, 1, 1))
+    rates = outcome_rates(facts_with([mileage(2022, 1000)], [one]), {one.iri}, date(2022, 1, 1), date(2022, 12, 31))
+    assert rates[("hl", OPERATOR, "TX")] == pytest.approx(1 / 1.0 / (365 / 365.25))  # 365 days, not 364
 
 
 def test_outcome_miles_average_only_the_years_a_unit_reported():
@@ -109,7 +115,7 @@ def test_outcome_miles_average_only_the_years_a_unit_reported():
     late = incident("2", date(2025, 6, 1))
     start, end = date(2024, 1, 1), date(2026, 8, 31)  # report years 2024 and 2025, 2025 once
     rates = outcome_rates(facts_with([mileage(2024, 100), mileage(2025, 300)], [late]), {late.iri}, start, end)
-    assert rates[unit] == pytest.approx(1 / (0.2 * (end - start).days / 365.25))
+    assert rates[unit] == pytest.approx(1 / (0.2 * ((end - start).days + 1) / 365.25))
 
 
 def test_small_units_arent_scored():
