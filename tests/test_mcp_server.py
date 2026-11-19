@@ -12,7 +12,8 @@ from conftest import analytics_facts
 from mcp import Client
 
 from phmsa_kg import config
-from phmsa_kg.ids import incident_iri, operator_iri, risk_iri
+from phmsa_kg.facts.models import AllegedViolation
+from phmsa_kg.ids import incident_iri, operator_iri, risk_iri, violation_iri
 from phmsa_kg.load.neo4j_loader import load, save_assessments, save_communities, to_rows
 from phmsa_kg.mcp_server import graph_tools, guards
 from phmsa_kg.mcp_server.graph_tools import (
@@ -412,6 +413,54 @@ def test_as_of_hides_later_incidents(neo4j_driver):
 
     assert (everything["incidents"], earlier["incidents"]) == (6, 1)  # dated 2016 to 2021
     assert earlier["as_of"] == "2016-12-31" and incident_iri("hl", "1010") not in earlier["latest_significant"]
+
+
+@pytest.mark.neo4j
+def test_explain_score_uses_the_population_of_the_score(neo4j_driver):
+    from datetime import timedelta
+
+    from phmsa_kg.facts.models import Case, DecadeMileage, FactSet, Operator, Section
+    from phmsa_kg.ids import case_iri, mileage_iri, section_iri
+
+    causes = analytics_facts().causes
+    unit = mileage_iri("hl", 101, 2021, "TX")
+    facts = FactSet(operators=[Operator(iri=operator_iri(101), operator_id=101, name="OPERATOR 101")],
+                    causes=causes, sections=[Section(iri=section_iri("195.402"), number="195.402", part=195,
+                                                           title="Procedures")],
+                    mileage=[DecadeMileage(iri=unit, system="hl", operator_iri=operator_iri(101), year=2021,
+                                           state="TX", miles=500.0, onshore_miles=500.0)])
+    cause = analytics_facts().incidents[0].cause_iri
+    template = analytics_facts().incidents[0]
+    linked = template.model_copy(update={"report_number": "L1", "iri": incident_iri("hl", "L1"),
+                                         "date": date(2021, 3, 1), "mileage_unit_iri": unit})
+    other = template.model_copy(update={"report_number": "N1", "iri": incident_iri("hl", "N1"), "line_pipe": False,
+                                        "date": date(2021, 4, 1), "mileage_unit_iri": None})
+    facts.incidents = [linked, other]
+    scored = date(2021, 12, 31)
+    edge = date(2016, 12, 31)  # the exact five-year mark: a case opened on or before it is outside the window
+
+    def case(cpf, opened):
+        return Case(iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(101), case_type="NOPV", opened=opened,
+                    violations=[AllegedViolation(iri=violation_iri(cpf, "195.402"), case_iri=case_iri(cpf),
+                                                 citation="195.402", section_number="195.402", paragraph=None,
+                                                 category_iri=None)])
+
+    facts.cases = [case("before-mark", date(2016, 6, 1)), case("on-mark", edge), case("inside", edge + timedelta(1))]
+    nodes, rels = to_rows(facts, {linked.iri: ["rule"], other.iri: ["rule"]}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    save_assessments(neo4j_driver, [{
+        "iri": risk_iri("risk-test", scored, "hl", 101, "TX"), "operator": operator_iri(101),
+        "system": "hl", "state": "TX", "operator_id": 101, "as_of": scored, "rank": 1, "score": 3.5,
+        "top_factors": ["shrunk_sig_rate"], "model_version": "risk-test", "miles": 500.0,
+        "sig_count": 1, "sig_rate": 0.4, "enforcement_rate": 0.25}])
+
+    item = GraphTools(neo4j_driver).explain_score(101, "TX", "hl", as_of=scored)
+
+    assert [row["iri"] for row in item.values["latest_significant"]] == [linked.iri]  # not the non-line-pipe one
+    assert other.iri not in item.sources
+    assert case_iri("inside") in item.sources
+    assert case_iri("before-mark") not in item.sources and case_iri("on-mark") not in item.sources
+    assert item.values["most_cited_sections"][0]["citations"] == 1  # only the one case inside the window
 
 
 def _isolate_secrets(monkeypatch, tmp_path, dotenv: str):

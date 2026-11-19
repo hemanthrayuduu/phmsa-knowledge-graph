@@ -11,7 +11,7 @@ own significance flag, which is an answer key: "significant" is always the proje
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 from typing import Any
@@ -21,7 +21,7 @@ from neo4j import unit_of_work
 from phmsa_kg import config
 from phmsa_kg.analytics.graph import AS_OF_LATEST
 from phmsa_kg.analytics.rates import MATERIAL_CAVEAT
-from phmsa_kg.analytics.units import ENFORCEMENT_YEARS, FIRST_YEAR, report_year
+from phmsa_kg.analytics.units import ENFORCEMENT_YEARS, FIRST_YEAR, _years_before, report_year
 from phmsa_kg.ids import operator_iri, section_iri
 from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server.cypher import checked_cypher, keyed, plain
@@ -87,6 +87,18 @@ ORDER BY incidents DESC, category LIMIT 5
 PROFILE_SIGNIFICANT = """
 MATCH (:Operator {iri: $operator})<-[:REPORTED_BY]-(i:Incident)-[:HAS_CAUSE]->(c:Cause)
 WHERE i.significant AND i.state = $state AND i.system = $system AND i.date >= $since AND i.date <= $as_of
+OPTIONAL MATCH (c)-[:BROADER]->(parent:Cause)
+WITH i, coalesce(parent, c) AS category
+RETURN i.iri AS iri, toString(i.date) AS date, category.label AS cause, i.cost_1984 AS cost_1984
+ORDER BY i.date DESC, i.iri LIMIT 5
+"""
+
+# The significant incidents behind a saved score: line-pipe incidents tied to the unit's mileage records, which is the
+# population `unit_features` counts (a significant incident that is not line pipe is not part of the score).
+UNIT_SIGNIFICANT = """
+MATCH (:Operator {iri: $operator})<-[:FOR_OPERATOR]-(:Mileage {state: $state, system: $system})
+      <-[:IN_UNIT]-(i:Incident)-[:HAS_CAUSE]->(c:Cause)
+WHERE i.line_pipe AND i.significant AND i.date >= $since AND i.date <= $as_of
 OPTIONAL MATCH (c)-[:BROADER]->(parent:Cause)
 WITH i, coalesce(parent, c) AS category
 RETURN i.iri AS iri, toString(i.date) AS date, category.label AS cause, i.cost_1984 AS cost_1984
@@ -341,7 +353,9 @@ class GraphTools:
 
     def explain_score(self, operator_id: int, state: str, system: str, as_of: date = AS_OF_LATEST) -> Evidence:
         """The top factors of one unit's saved score (an operator in a state and system), each with its feature
-        value where one is saved, and the facts behind them: its significant incidents and its enforcement cases."""
+        value where one is saved, and the facts behind them, from the population the score used: its significant line-pipe
+        incidents in the unit, and its enforcement cases opened in the five years up to the score's date (after the
+        date five years earlier, up to and including it)."""
         state, system, operator = state.upper(), system.lower(), operator_iri(operator_id)
         arguments = {"operator_id": operator_id, "state": state, "system": system, "as_of": as_of.isoformat()}
 
@@ -353,8 +367,10 @@ class GraphTools:
             scored = date.fromisoformat(unit[0]["as_of"])  # the facts the score was made from
             params = {"operator": operator, "state": state, "system": system, "since": date(FIRST_YEAR, 1, 1),
                       "as_of": scored}
-            cases = {"operator": operator, "as_of": scored, "since": date(scored.year - ENFORCEMENT_YEARS, 1, 1)}
-            return (unit, [], tx.run(PROFILE_SIGNIFICANT, **params).data(), tx.run(MOST_CITED, **cases).data(),
+            # the score's window is (five years before, scored]: the queries' `since` is inclusive, so the next day
+            cases = {"operator": operator, "as_of": scored,
+                     "since": _years_before(scored, ENFORCEMENT_YEARS) + timedelta(days=1)}
+            return (unit, [], tx.run(UNIT_SIGNIFICANT, **params).data(), tx.run(MOST_CITED, **cases).data(),
                     tx.run(LATEST_CASES, **cases).data())
 
         (unit, dates, significant, cited, latest), build = self._read(work)
