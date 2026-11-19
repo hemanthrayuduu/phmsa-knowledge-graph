@@ -113,7 +113,7 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
 
     async def operator_profile(operator_id: int, state: str, system: System, as_of: date = AS_OF_LATEST) -> Evidence:
         """An operator's incidents in a state and system since 2010: counts, the top 5 cause categories, the 5
-        latest significant incidents and the latest complete year's onshore miles."""
+        latest significant incidents and the onshore miles of the latest report year already due on `as_of`."""
         return await run(lambda: graph.operator_profile(operator_id, state, system, as_of))
 
     async def enforcement_history(operator_id: int, since_year: int = 2016, as_of: date = AS_OF_LATEST) -> Evidence:

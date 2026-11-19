@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from phmsa_kg.analytics.metrics import any_incident_precision, evaluate, ndcg_at_k, precision_at_k
-from phmsa_kg.analytics.units import outcome_rates, unit_features
+from phmsa_kg.analytics.units import outcome_rates, report_year, unit_features
 from phmsa_kg.facts.models import Case, Cause, DecadeMileage, FactSet, Incident, Operator
 from phmsa_kg.ids import case_iri, cause_iri, incident_iri, mileage_iri, operator_iri
 
@@ -45,9 +45,9 @@ def facts_with(records, incidents=(), cases=()):
 
 
 def test_features_count_only_line_pipe_before_as_of():
-    records = [mileage(2019, 100), mileage(2020, 200), mileage(2021, 300, by_decade={"1950s": 90, "1980s": 150,
-                                                                                    "unknown": 60}),
-               mileage(2021, 100, state="LA"), mileage(2021, 0, state="OK")]
+    records = [mileage(2019, 100), mileage(2020, 300, by_decade={"1950s": 90, "1980s": 150, "unknown": 60}),
+               mileage(2020, 100, state="LA"), mileage(2020, 0, state="OK"),
+               mileage(2021, 999)]  # the 2021 report is not due until 2022-06-15: its miles are not known yet
     corroded = incident("1", date(2020, 3, 1), cause=EXTERNAL)
     plain = incident("2", date(2021, 2, 1))
     later = incident("3", date(2021, 9, 1))
@@ -56,15 +56,36 @@ def test_features_count_only_line_pipe_before_as_of():
              case("after", date(2021, 9, 1))]
     facts = facts_with(records, [corroded, plain, later, not_line_pipe], cases)
     features = unit_features(facts, {corroded.iri, later.iri, not_line_pipe.iri}, date(2021, 6, 30))
-    assert list(features.index) == [("hl", OPERATOR, "LA"), ("hl", OPERATOR, "TX")]  # no mileage in 2021: no unit
+    assert list(features.index) == [("hl", OPERATOR, "LA"), ("hl", OPERATOR, "TX")]  # no onshore miles in 2020: no unit
     tx = features.loc[("hl", OPERATOR, "TX")]
     assert (tx.incident_count, tx.sig_count, tx.corrosion_count) == (2, 1, 1)
-    assert tx.miles == 300 and tx.exposure == pytest.approx(0.6)  # 2019 to 2021, in 1,000 mile-years
-    assert tx.sig_rate == pytest.approx(1 / 0.6) and tx.incident_rate == pytest.approx(2 / 0.6)
+    assert tx.miles == 300 and tx.exposure == pytest.approx(0.4)  # 2019 to 2020, in 1,000 mile-years
+    assert tx.sig_rate == pytest.approx(1 / 0.4) and tx.incident_rate == pytest.approx(2 / 0.4)
     assert tx.enforcement_rate == pytest.approx(2 / 0.4)  # two cases in (2016-06-30, 2021-06-30], 400 miles across states
     assert tx.old_pipe_share == pytest.approx(90 / 240)  # the unknown decade is left out
     la = features.loc[("hl", OPERATOR, "LA")]
     assert (la.incident_count, la.old_pipe_share, la.enforcement_rate) == (0, 0, pytest.approx(2 / 0.4))
+
+
+def test_report_year_is_the_latest_year_whose_filing_deadline_has_passed():
+    # gas transmission files by March 15 of the next year (49 CFR 191.17), hazardous liquid by June 15 (195.49)
+    for system in ("gt", "hl"):
+        assert report_year(system, date(2021, 12, 31)) == 2020
+        assert report_year(system, date(2026, 8, 31)) == 2025
+        assert report_year(system, date(2030, 1, 1)) == 2025  # capped at the last annual report year
+    assert (report_year("gt", date(2022, 4, 1)), report_year("hl", date(2022, 4, 1))) == (2021, 2020)
+    assert report_year("gt", date(2022, 3, 15)) == 2021 and report_year("gt", date(2022, 3, 14)) == 2020
+    assert report_year("hl", date(2022, 6, 15)) == 2021 and report_year("hl", date(2022, 6, 14)) == 2020
+    assert report_year("gg-c", date(2022, 4, 1)) == 2021  # gas gathering files as gas does
+
+
+def test_features_use_each_systems_report_year():
+    def gt(year, onshore):
+        return mileage(year, onshore, system="gt")
+    facts = facts_with([mileage(2020, 100), mileage(2021, 200), gt(2020, 300), gt(2021, 400)])
+    features = unit_features(facts, set(), date(2022, 4, 1))
+    assert features.loc[("gt", OPERATOR, "TX"), "miles"] == 400  # the gas 2021 report was due 2022-03-15
+    assert features.loc[("hl", OPERATOR, "TX"), "miles"] == 100  # the liquid one is due 2022-06-15
 
 
 def test_outcome_rate_uses_average_miles():

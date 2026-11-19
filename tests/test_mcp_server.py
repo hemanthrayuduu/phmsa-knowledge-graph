@@ -189,6 +189,15 @@ def test_as_of_is_passed_to_every_query(name):
             assert params.get("as_of") == date(2020, 12, 31), query
 
 
+def test_mileage_year_is_the_last_report_already_due_for_the_system():
+    # the same year as the ranking uses: gas files by March 15, hazardous liquid by June 15, of the next year
+    assert (graph_tools.mileage_year(date(2021, 12, 31), "gt"), graph_tools.mileage_year(date(2021, 12, 31), "hl")) \
+        == (2020, 2020)
+    assert (graph_tools.mileage_year(date(2022, 4, 1), "gt"), graph_tools.mileage_year(date(2022, 4, 1), "hl")) \
+        == (2021, 2020)
+    assert graph_tools.mileage_year(date(2026, 8, 31), "hl") == graph_tools.mileage_year(date(2026, 8, 31), "gt") == 2025
+
+
 def test_saved_analytics_are_read_at_the_latest_date_before_as_of():
     # the saved dates are 2020-12-31 and 2021-12-31: asked as of 2021-06-30, only the first may be read
     assert "a.as_of <= $as_of" in RANK and "c.as_of <= $as_of" in graph_tools.COMMUNITY

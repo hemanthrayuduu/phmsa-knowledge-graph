@@ -21,7 +21,7 @@ from neo4j import unit_of_work
 from phmsa_kg import config
 from phmsa_kg.analytics.graph import AS_OF_LATEST
 from phmsa_kg.analytics.rates import MATERIAL_CAVEAT
-from phmsa_kg.analytics.units import ENFORCEMENT_YEARS, FIRST_YEAR, LATEST_YEAR
+from phmsa_kg.analytics.units import ENFORCEMENT_YEARS, FIRST_YEAR, report_year
 from phmsa_kg.ids import operator_iri, section_iri
 from phmsa_kg.mcp_server import guards
 from phmsa_kg.mcp_server.cypher import checked_cypher, keyed, plain
@@ -273,10 +273,10 @@ def words_of(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", re.sub(r"[.'\-,]", "", text.lower()).replace("&", " and "))
 
 
-def mileage_year(as_of: date) -> int:
-    """The last annual report year that is complete on `as_of`: a year's miles are dated its last day."""
-    year = as_of.year if as_of >= date(as_of.year, 12, 31) else as_of.year - 1
-    return min(year, LATEST_YEAR)
+def mileage_year(as_of: date, system: str) -> int:
+    """The last annual report year already filed on `as_of` for a system: the same `report_year` the ranking uses
+    (gas reports are due March 15 and hazardous liquid reports June 15 of the next year), at most 2025."""
+    return report_year(system, as_of)
 
 
 def order_outcomes(decided: list[dict]) -> list[dict]:
@@ -381,13 +381,13 @@ class GraphTools:
     def incident_rates(self, dimension: str, system: str, state: str | None = None, cause: str | None = None,
                        as_of: date = AS_OF_LATEST) -> Evidence:
         """Line-pipe incidents per 1,000 mile-years by installation decade (per state or national) or by material
-        (national), from the report years that are complete on `as_of`, with the records behind the numbers."""
+        (national), from the report years already due on `as_of`, with the records behind the numbers."""
         system, state = system.lower(), state.upper() if state else None
         if dimension not in ("decade", "material"):
             raise ValueError("dimension is decade or material")
         if dimension == "material" and state:
             raise ValueError("Material rates are national: the annual reports give material miles with no state.")
-        first, last = FIRST_YEAR, mileage_year(as_of)
+        first, last = FIRST_YEAR, mileage_year(as_of, system)
         arguments = {"dimension": dimension, "system": system, "state": state, "cause": cause,
                      "as_of": as_of.isoformat()}
         params = {"system": system, "state": state, "cause": cause, "as_of": as_of, "first_year": first,
@@ -546,7 +546,7 @@ class GraphTools:
 
     def operator_profile(self, operator_id: int, state: str, system: str, as_of: date = AS_OF_LATEST) -> Evidence:
         """An operator's incidents in a state and system from 2010 to `as_of`: counts, the top 5 cause categories,
-        the 5 latest significant incidents and the latest complete year's onshore miles."""
+        the 5 latest significant incidents and the latest report year's onshore miles (the newest already due on `as_of`)."""
         state, system, operator = state.upper(), system.lower(), operator_iri(operator_id)
         arguments = {"operator_id": operator_id, "state": state, "system": system, "as_of": as_of.isoformat()}
         params = {"operator": operator, "state": state, "system": system, "since": date(FIRST_YEAR, 1, 1),
@@ -555,7 +555,7 @@ class GraphTools:
         def work(tx):
             counts = tx.run(PROFILE_COUNTS, **params).data()
             return (counts, tx.run(PROFILE_CAUSES, **params).data(), tx.run(PROFILE_SIGNIFICANT, **params).data(),
-                    tx.run(PROFILE_MILEAGE, **params, mileage_year=mileage_year(as_of), rows=guards.MAX_ROWS).data())
+                    tx.run(PROFILE_MILEAGE, **params, mileage_year=mileage_year(as_of, system), rows=guards.MAX_ROWS).data())
 
         (counts, causes, significant, mileage), build = self._read(work)
         found = counts[0] if counts else None

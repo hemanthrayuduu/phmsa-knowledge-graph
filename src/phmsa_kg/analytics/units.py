@@ -23,6 +23,8 @@ Unit = tuple[str, int, str]
 UNIT_NAMES = ["system", "operator_id", "state"]
 FIRST_YEAR = 2010  # the first annual report year
 LATEST_YEAR = 2025  # the last annual report year: later dates use its miles
+GAS_DEADLINE = (3, 15)  # a gas report for year Y is due on this month and day of Y + 1 (49 CFR 191.17)
+LIQUID_DEADLINE = (6, 15)  # a hazardous liquid report is due on this month and day of Y + 1 (49 CFR 195.49)
 OLD_DECADES = ("pre-1940", "1940s", "1950s", "1960s")
 ENFORCEMENT_YEARS = 5
 
@@ -66,15 +68,26 @@ def _years_before(day: date, years: int) -> date:
         return day.replace(year=day.year - years, day=28)
 
 
+def report_year(system: str, as_of: date) -> int:
+    """The latest annual report year whose filing deadline is on or before `as_of`, so its miles were known that day:
+    year Y's report is due on March 15 of Y + 1 for gas (`gt`, `gg-*`) and June 15 of Y + 1 for hazardous liquid
+    (`hl`). Capped at LATEST_YEAR, the last report year there is."""
+    month, day = LIQUID_DEADLINE if system == "hl" else GAS_DEADLINE
+    year = as_of.year - 1 if (as_of.month, as_of.day) >= (month, day) else as_of.year - 2
+    return min(year, LATEST_YEAR)
+
+
 def unit_features(facts: FactSet, significant: set[str], as_of: date) -> pd.DataFrame:
-    """One row per unit with onshore miles in year Y = min(as_of.year, 2025), using only what was known by `as_of`.
+    """One row per unit with onshore miles in its system's latest report year Y (`report_year`: the newest annual
+    report already due on `as_of`, so a later filing's miles are never used), using only what was known by `as_of`.
 
     Incidents are counted up to `as_of`; exposure is every onshore mile-year from 2010 to Y, in 1,000 mile-years;
     `enforcement_rate` is the operator's cases opened in the five years up to `as_of` (after the date five years
-    earlier, up to and including `as_of`) per 1,000 of its onshore miles in the unit's system in year Y, across states.
+    earlier, up to and including `as_of`), in all systems, per 1,000 of its onshore miles in the unit's own system in
+    year Y, across states.
     """
-    year = min(as_of.year, LATEST_YEAR)
-    current = [m for m in facts.mileage if m.year == year and m.onshore_miles > 0]
+    year_of = {system: report_year(system, as_of) for system in {m.system for m in facts.mileage}}
+    current = [m for m in facts.mileage if m.year == year_of[m.system] and m.onshore_miles > 0]
     miles = {_unit(m): m.onshore_miles for m in current}
     operator_miles: defaultdict[tuple[str, int], float] = defaultdict(float)
     old_share: dict[Unit, float] = {}
@@ -84,7 +97,7 @@ def unit_features(facts: FactSet, significant: set[str], as_of: date) -> pd.Data
         old_share[_unit(m)] = sum(m.by_decade.get(k, 0.0) for k in OLD_DECADES) / known if known > 0 else 0.0
     exposure: defaultdict[Unit, float] = defaultdict(float)
     for m in facts.mileage:
-        if FIRST_YEAR <= m.year <= year and _unit(m) in miles:
+        if FIRST_YEAR <= m.year <= year_of[m.system] and _unit(m) in miles:
             exposure[_unit(m)] += m.onshore_miles
     corrosion = {cause_iri("CORROSION FAILURE")} | {c.iri for c in facts.causes
                                                     if c.broader_iri == cause_iri("CORROSION FAILURE")}

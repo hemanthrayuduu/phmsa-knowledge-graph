@@ -351,6 +351,7 @@ Graph analytics runs after each load, inside Neo4j (GDS), and writes its results
 - **Backtest (rolling origin):**
   - Train with features as of 2017-12-31 and labels from 2018–2021.
   - Test with features as of 2021-12-31 and labels from 2022 to 2026-08-31, the incident data's cutoff.
+  - **Miles known at the cutoff:** a unit's miles are those of the latest annual report already due on the cutoff date (gas by March 15, hazardous liquid by June 15 of the next year), so at 2021-12-31 both systems use 2020.
   - **Target:** a unit riskier than its size explains: the top 10% of significant line-pipe incidents per 1,000 miles ([D43](#key-decisions)).
   - **Baselines:** pipe miles, past incident count and past per-mile rate run through the same code. The first results are in the [test 1 report](../evaluation/test-1-backtest.md).
   - **Rules move during the test window:** 120 sections in force today changed in 2022 or later, so every rule lookup in the backtest uses the wording in force at its cutoff date.

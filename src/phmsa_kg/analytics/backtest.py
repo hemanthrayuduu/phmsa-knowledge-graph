@@ -50,7 +50,8 @@ Can a ranking made from what was known on one date pick out the pipeline units t
 their size explains?
 
 - **A unit** is an operator, a system and a state. Only hazardous liquid (`hl`) and gas transmission (`gt`) units with
-  at least {min_miles} miles of onshore line pipe in the cutoff year are scored. Gas gathering isn't scored: Type C
+  at least {min_miles} miles of onshore line pipe in the latest annual report filed by the cutoff (due March 15 of
+  the next year for gas, June 15 for hazardous liquid) are scored. Gas gathering isn't scored: Type C
   entered PHMSA's data in 2022, so it has no history before the test window, and Types A and B have too few incidents.
 - **The outcome** is significant line-pipe incidents per 1,000 miles per year during the outcome window, using the
   unit's average reported mileage over the window. "Significant" is this project's own rule applied to each incident,
