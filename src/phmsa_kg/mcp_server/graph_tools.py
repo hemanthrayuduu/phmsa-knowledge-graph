@@ -629,16 +629,17 @@ class GraphTools:
                     tx.run(MOST_CITED, **params).data(), tx.run(LATEST_CASES, **params).data())
 
         (by_type, sections, latest), build = self._read(work)
+        name = by_type[0]["operator"] if by_type else None  # an operator with no case in the window has one null row
         by_type = [row for row in by_type if row["cases"]]
         values = {
-            "operator_id": operator_id, "operator": by_type[0]["operator"] if by_type else None,
+            "operator_id": operator_id, "operator": name,
             "since_year": since_year, "cases": sum(row["cases"] for row in by_type),
             "cases_by_type": {row["case_type"]: row["cases"] for row in by_type},
             "proposed_penalty_total": round(sum((row["proposed"] or 0.0 for row in by_type), 0.0), 2),
             "assessed_penalty_total": round(sum((row["assessed"] or 0.0 for row in by_type), 0.0), 2),
             "most_cited_sections": [{"number": row["number"], "title": row["title"], "citations": row["citations"],
                                      "status": ALLEGED} for row in sections]}
-        sources = [operator] if by_type else []
+        sources = [operator] if name else []
         sources += [row["iri"] for row in sections] + [row["iri"] for row in latest]
         return evidence("enforcement_history", arguments, values, sources, build)
 

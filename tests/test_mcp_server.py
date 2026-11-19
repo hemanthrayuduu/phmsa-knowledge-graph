@@ -19,6 +19,7 @@ from phmsa_kg.mcp_server import graph_tools, guards
 from phmsa_kg.mcp_server.graph_tools import (
     BUILD,
     COMMUNITY_DATES,
+    CASES_BY_TYPE,
     COMMUNITY_LATEST,
     COMMUNITY_MEMBERS,
     FIND_OPERATOR,
@@ -473,6 +474,14 @@ def test_an_operator_outside_every_community_at_the_latest_date_is_not_reported_
     assert (values["operator"], values["as_of"]) == ("ACME PIPELINE CO", "2021-12-31")
     assert "saved_dates" not in values and "no community" in values["note"]
     assert COMMUNITY_DATES not in [query for query, _ in driver.asked]
+
+
+def test_enforcement_history_names_an_operator_with_no_cases_in_the_window():
+    empty = {"operator": "ACME PIPELINE CO", "case_type": None, "cases": 0, "proposed": None, "assessed": None}
+    values = GraphTools(ReadDriver({CASES_BY_TYPE: [empty]})).enforcement_history(7, 2016).values
+
+    assert (values["operator"], values["cases"], values["cases_by_type"]) == ("ACME PIPELINE CO", 0, {})
+    assert GraphTools(ReadDriver()).enforcement_history(7, 2016).values["operator"] is None  # no such operator
 
 
 def test_no_saved_communities_still_lists_the_saved_dates():
