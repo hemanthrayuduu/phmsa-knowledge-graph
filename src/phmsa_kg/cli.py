@@ -374,7 +374,7 @@ def _latest_build_id() -> str:
 
 def eval_test3_command(args: argparse.Namespace) -> int:
     """Test 3: every name PHMSA's files write for an operator through `find_operator` against the true IDs, and the
-    manufacturer draft against the maintainer's review (pending while `manufacturers.csv` is still the draft). Writes
+    manufacturer draft against the reviewed table (pending while `manufacturers.csv` is still the draft). Writes
     docs/evaluation/test-3-names.md. Prints counts and scores, never a name."""
     from phmsa_kg.evaluation import test2, test3
     from phmsa_kg.mcp_server.graph_tools import GraphTools
@@ -862,8 +862,8 @@ def lookalikes_command(args: argparse.Namespace) -> int:
         print(f"No penalty was assessed up to {as_of}, or no company has a profile: is Neo4j loaded? Run make build.")
         return 0
     print(f"A large penalty is an assessed penalty of at least ${result['threshold']:,.0f}, the "
-          f"{round(PENALTY_PERCENTILE * 100)}th percentile of the penalties above $0 assessed in cases opened up to "
-          f"{as_of}.")
+          f"{round(PENALTY_PERCENTILE * 100)}th percentile of the penalties above $0 known by {as_of}: assessed in "
+          f"cases opened up to then whose final order (or closing) was dated by then.")
     print(f"{len(result['targets'])} of {result['embedded']} companies were assessed one in a case opened later. "
           f"Their {args.k} most similar companies that weren't:")
     for target in result["targets"]:
@@ -1055,7 +1055,7 @@ def main(argv: list[str] | None = None) -> int:
     evaluate = commands.add_parser("eval", help="the project's tests of its own answers")
     evaluation = evaluate.add_subparsers(dest="test", required=True)
     evaluation.add_parser("test3", help="test 3: operator name lookups against the true IDs, and the manufacturer "
-                                        "draft against the maintainer's review")
+                                        "draft against the reviewed table")
     evaluation.add_parser("test4", help="test 4: the SHACL-AF rule and the OWL class kg:SignificantIncident against "
                                         "PHMSA's flag, over every incident")
     judge_test = evaluation.add_parser("test7", help="test 7: judge whether each claim is supported by the evidence "

@@ -1,5 +1,5 @@
 """Test 3: name resolution. Operators go through the lookup agents use and are scored against the true IDs; an
-ambiguous lookup is no answer, not a wrong one. Manufacturers: the frozen draft against the maintainer's review."""
+ambiguous lookup is no answer, not a wrong one. Manufacturers: the frozen draft against the reviewed table."""
 
 import csv
 

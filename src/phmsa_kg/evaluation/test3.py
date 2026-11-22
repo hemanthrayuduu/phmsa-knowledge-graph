@@ -7,10 +7,12 @@ Recall: of all the names, the share that returned the right ID. A lookup that fi
 one: that is no answer, not a wrong one, and it is reported apart (with how often the truth was among its candidates),
 as are the names that find nothing.
 
-Manufacturers: `data/lookups/manufacturers.draft.csv` is the draft table frozen before the maintainer's review, and
-`manufacturers.csv` is the table after it. Precision is the share of the draft's names that the review kept; recall
-is the share of spellings that name a manufacturer, by the review, that the draft mapped to a name. The review is the
-hand check. The report holds counts and scores only.
+Manufacturers: `data/lookups/manufacturers.draft.csv` is the draft table frozen before the review, and
+`manufacturers.csv` is the reviewed table. Precision is the share of the draft's names that the review kept; recall
+is the share of spellings that name a manufacturer, by the review, that the draft mapped to a name. For Release 1.0
+the review was drafted by Claude for the spellings the maintainer hadn't yet reviewed, then checked and corrected by
+the maintainer (`REVIEW_MADE`); it scores the draft, a rule-based normaliser, not Claude. The report holds counts and
+scores only.
 """
 
 from __future__ import annotations
@@ -32,6 +34,13 @@ Lookup = Callable[[str], Mapping[str, Any]]  # a name -> the values of `find_ope
 
 __all__ = ["read_table"]
 
+
+# How the reviewed manufacturer table of Release 1.0 was made, said wherever its scores are shown.
+REVIEW_MADE = ("How the reviewed table was made: the maintainer reviewed 47 of the 339 spellings by hand; Claude drafted "
+               "names for the other 292 (written rules, with a confidence and a reason for each), and the maintainer "
+               "checked them, changed one and had three groups merged (ten spellings). It is a Claude-drafted, "
+               "maintainer-checked reference, not one written by hand from scratch. It scores the draft, a rule-based "
+               "normaliser, not Claude.")
 
 @dataclass(frozen=True)
 class OperatorScores:
@@ -181,15 +190,16 @@ def render(operators: OperatorScores, manufacturers: ManufacturerScores | None, 
         lines += [f"| {rule} | {s.names} | {s.answered} | {s.correct} | {s.ambiguous} | {s.not_found} | "
                   f"{_percent(s.precision)} | {_percent(s.recall)} |" for rule, s in variants.items()]
         lines += [""]
-    lines += ["## Manufacturers, the draft against the maintainer's review", ""]
+    lines += ["## Manufacturers, the draft against the reviewed table", ""]
     if manufacturers is None:
-        lines += [("Pending the maintainer's review of `data/lookups/manufacturers.csv` (about an hour, spec 6.4). The "
+        lines += [("Pending the review of `data/lookups/manufacturers.csv` (about an hour, spec 6.4). The "
                    "draft is frozen as `data/lookups/manufacturers.draft.csv`; once the review is done, run "
                    "`phmsa-kg eval test3` again and this section holds the scores."), ""]
     else:
         lines += [("The draft table (`manufacturers.draft.csv`, frozen before the review) against the reviewed "
                    "`manufacturers.csv`. Precision is the share of the draft's names the review kept; recall is the "
                    "share of spellings that name a manufacturer, by the review, that the draft mapped."), "",
+                  REVIEW_MADE, "",
                   f"- Names in the draft: {manufacturers.draft_names}, kept by the review: {manufacturers.kept_names}",
                   (f"- Spellings that name a manufacturer, by the review: {manufacturers.named}; mapped by the draft: "
                    f"{manufacturers.mapped}, under the same name: {manufacturers.same_name}"),

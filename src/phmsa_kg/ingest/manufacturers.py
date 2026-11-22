@@ -1,7 +1,8 @@
 """Pipe manufacturers: the spellings the incident files write, merged to one name each through a lookup table.
 
-The table `data/lookups/manufacturers.csv` is a draft the maintainer reviews at release: `phmsa-kg lookups
-manufacturers --draft` writes it from the spellings in the incident files, merging those that differ only in
+The table `data/lookups/manufacturers.csv` starts as a draft and is reviewed at release (for Release 1.0, drafted by
+Claude for the spellings the maintainer hadn't reviewed, then checked and corrected by the maintainer): `phmsa-kg
+lookups manufacturers --draft` writes the draft from the spellings in the incident files, merging those that differ only in
 punctuation, spacing, case or a company suffix, and the known variants of U.S. Steel."""
 
 from __future__ import annotations
