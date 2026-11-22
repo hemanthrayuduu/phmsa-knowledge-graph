@@ -19,7 +19,7 @@
 
 **Spec:** [`design-spec.md`](design-spec.md), approved 2026-10-25. Its sections 5.1–5.4 and the "Core complete" milestone (section 10).
 
-**Branch:** `open-items`, cut from `graph-analytics` at ce1a5b1 in the worktree `.claude/worktrees/full-data`. `graph-analytics` stays unchanged, as `full-data` did for plan 2c.
+**Branch:** `open-items`, cut from `graph-analytics` at ce1a5b1. `graph-analytics` stays unchanged, as `full-data` did for plan 2c.
 
 ## Global Constraints
 

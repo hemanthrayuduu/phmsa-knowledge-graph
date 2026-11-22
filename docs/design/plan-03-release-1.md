@@ -33,7 +33,7 @@ Every task that calls a model is built and tested with a stand-in client first. 
 
 **Spec:** [`design-spec.md`](design-spec.md), approved 2026-10-25: sections 2, 3, 5.3.1, 5.5, 5.6 and 6, and the "Second build" and "Release 1.0" milestones. The maintainer's decisions of 2026-11-14 are folded into Global Constraints.
 
-**Branch:** `release-1`, cut from `open-items` at 615d02e in the worktree `.claude/worktrees/full-data`. `open-items` stays unchanged.
+**Branch:** `release-1`, cut from `open-items` at 615d02e. `open-items` stays unchanged.
 
 ## Global Constraints
 
