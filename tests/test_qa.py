@@ -550,3 +550,14 @@ def test_one_question_per_setup():
             assert line["cost"] > 0 and line["latency_s"] > 0 and 0 <= line["accuracy"] <= 1
     finally:
         driver.close()
+
+
+def test_cq3_gold_stops_at_the_date_the_tools_answer_for():
+    # cited_sections counts incidents and cases dated up to as_of (AS_OF_LATEST by default); so must CQ3's gold
+    from phmsa_kg.analytics.graph import AS_OF_LATEST
+
+    cq3 = [q for q in qa.load_questions() if q.gold.query == "cq3-sections.cypher"]
+    assert len(cq3) == 10 and all(q.gold.params.get("as_of") == AS_OF_LATEST.isoformat() for q in cq3)
+    for name in ("cq3-sections.cypher", "cq3-sections-all.cypher"):
+        text = (qa.QUERIES_DIR / name).read_text()
+        assert "i.date <= date($as_of)" in text and "c.opened <= date($as_of)" in text, name

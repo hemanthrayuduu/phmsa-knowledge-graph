@@ -11,6 +11,7 @@ import random
 import re
 from typing import Any
 
+from phmsa_kg.analytics.graph import AS_OF_LATEST
 from phmsa_kg.analytics.units import FIRST_YEAR, LATEST_YEAR
 from phmsa_kg.evaluation.qa import QUERIES_DIR, GoldQuery, Question, _rows
 
@@ -82,7 +83,7 @@ def cq3(driver: Any) -> list[dict[str, Any]]:
     pairs = []
     for c in _rows(driver, "MATCH (c:Cause) OPTIONAL MATCH (c)-[:BROADER]->(p:Cause) RETURN c.iri AS iri, "
                            "c.label AS label, p.label AS parent ORDER BY iri"):
-        rows = _rows(driver, _text("cq3-sections-all.cypher"), {"cause": c["iri"]})
+        rows = _rows(driver, _text("cq3-sections-all.cypher"), {"cause": c["iri"], "as_of": AS_OF_LATEST.isoformat()})
         for k in (3, 5):
             if len(rows) > k and rows[k - 1]["count"] > rows[k]["count"]:  # no tie at the edge of the top k
                 pairs.append((c, k))
@@ -91,7 +92,8 @@ def cq3(driver: Any) -> list[dict[str, Any]]:
         name = c["label"] + (f" (under {c['parent']})" if c["parent"] else "")
         out.append(_q(3, f"Which {k} rule sections are cited most often in the alleged violations of enforcement cases "
                          f"that name incidents with the cause {name}? Rank them, most cited first, as section "
-                         "numbers.", "ranking", "cq3-sections.cypher", cause=c["iri"], k=k))
+                         "numbers.", "ranking", "cq3-sections.cypher", cause=c["iri"], k=k,
+                      as_of=AS_OF_LATEST.isoformat()))
     return out
 
 
