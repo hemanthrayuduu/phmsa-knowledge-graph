@@ -613,7 +613,7 @@ IRIs are minted from source keys, so every rebuild produces the same IRIs. A mil
 | `operator_communities` | CQ5 | system, `as_of` | The saved communities with size, top causes and up to 10 members |
 | `operator_community` | CQ5 | operator, system, `as_of` | The community one operator is in |
 | `similar_operators` | CQ6 | operator, k, `as_of` | Look-alike operators and their similarity |
-| `cited_sections` | CQ3 | cause category, system, `as_of` | Sections most often alleged in cases that name incidents with that cause |
+| `cited_sections` | CQ3 | cause (a category or a sub-cause, "NAME (under CATEGORY)" when a name repeats), system (optional: all systems, each case once), `as_of` | Sections most often alleged in cases that name incidents with that cause or its sub-causes |
 | `operator_profile` | CQ8 | operator, state, system, `as_of` | Incident counts, top causes, latest significant incidents and onshore miles |
 | `enforcement_history` | CQ8 | operator, since year, `as_of` | Cases by type, penalty totals and the most-cited sections, all alleged |
 | `find_operator` | name resolution | name, `as_of` | Up to 10 candidates with how each matched. It never picks one |

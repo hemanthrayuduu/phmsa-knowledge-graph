@@ -106,9 +106,12 @@ def build_server(driver, rules=None, embedder=None) -> MCPServer:
         10 of its members' names."""
         return await run(lambda: graph.operator_community(operator_id, system, as_of))
 
-    async def cited_sections(cause_category: str, system: System, as_of: date = AS_OF_LATEST) -> Evidence:
+    async def cited_sections(cause_category: str, system: System | None = None,
+                             as_of: date = AS_OF_LATEST) -> Evidence:
         """The rule sections cited most often, as alleged violations, in enforcement cases that name incidents of a
-        top-level cause category (or its sub-causes) in a system. Every citation is alleged, never proven."""
+        cause: a top-level category (with its sub-causes) or a sub-cause, written "NAME (under CATEGORY)" when the
+        name occurs under two categories. Leave out `system` for all systems, each case counted once. Every citation
+        is alleged, never proven."""
         return await run(lambda: graph.cited_sections(cause_category, system, as_of))
 
     async def operator_profile(operator_id: int, state: str, system: System, as_of: date = AS_OF_LATEST) -> Evidence:

@@ -132,10 +132,17 @@ MATCH (:Operator {iri: $operator})<-[:AGAINST]-(c:EnforcementCase) WHERE c.opene
 RETURN c.iri AS iri ORDER BY c.opened DESC, c.iri LIMIT 10
 """
 
+CAUSES = """
+MATCH (cause:Cause) WHERE toUpper(cause.label) = toUpper($label)
+OPTIONAL MATCH (cause)-[:BROADER]->(parent:Cause)
+WITH cause, parent WHERE $parent IS NULL OR toUpper(parent.label) = toUpper($parent)
+RETURN cause.iri AS iri, cause.label AS label, parent.label AS parent
+ORDER BY parent, iri
+"""
+
 CITED = """
-MATCH (category:Cause) WHERE NOT (category)-[:BROADER]->() AND toUpper(category.label) = toUpper($category)
-MATCH (category)<-[:BROADER*0..]-(:Cause)<-[:HAS_CAUSE]-(i:Incident {system: $system})<-[:NAMES]-(c:EnforcementCase)
-WHERE i.date <= $as_of AND c.opened <= $as_of
+MATCH (:Cause {iri: $cause})<-[:BROADER*0..]-(:Cause)<-[:HAS_CAUSE]-(i:Incident)<-[:NAMES]-(c:EnforcementCase)
+WHERE ($system IS NULL OR i.system = $system) AND i.date <= $as_of AND c.opened <= $as_of
 WITH DISTINCT c
 MATCH (c)-[:ALLEGES]->(v:AllegedViolation)-[:CITES]->(s:Section)
 OPTIONAL MATCH (o:FinalOrder {iri: v.outcome_source}) WHERE v.order_outcome IS NOT NULL AND o.date <= $as_of
@@ -565,18 +572,30 @@ class GraphTools:
                                "similarity": row["similarity"]} for rank, row in enumerate(rows, start=1)]}
         return evidence("similar_operators", arguments, values, [operator] + [row["iri"] for row in rows], build)
 
-    def cited_sections(self, cause_category: str, system: str, as_of: date = AS_OF_LATEST) -> Evidence:
-        """CQ3 for any cause category: the sections cited most often, as alleged violations, in enforcement cases
-        opened on or before `as_of` that name incidents of that category (or its sub-causes) in a system."""
-        system = system.lower()
+    def cited_sections(self, cause_category: str, system: str | None = None, as_of: date = AS_OF_LATEST) -> Evidence:
+        """CQ3 for any cause, a top-level category or a sub-cause: the sections cited most often, as alleged
+        violations, in enforcement cases opened on or before `as_of` that name incidents of that cause (or its
+        sub-causes), in one system or, when `system` is None, in all of them, each case counted once. A sub-cause
+        name that occurs under two categories is written "NAME (under CATEGORY)"; a bare one comes back
+        `ambiguous`, listing the ways to write it, and an unknown one with `found` false."""
+        system = system.lower() if system else None
         arguments = {"cause_category": cause_category, "system": system, "as_of": as_of.isoformat()}
+        qualified = re.fullmatch(r"\s*(.+?)\s*\(\s*under\s+(.+?)\s*\)\s*", cause_category, re.IGNORECASE)
+        label, parent = qualified.groups() if qualified else (cause_category.strip(), None)
 
         def work(tx):
-            return tx.run(CITED, category=cause_category, system=system, as_of=as_of, rows=CITED_SECTIONS).data()
+            causes = tx.run(CAUSES, label=label, parent=parent).data()
+            if len(causes) != 1:
+                return causes, []
+            return causes, tx.run(CITED, cause=causes[0]["iri"], system=system, as_of=as_of, rows=CITED_SECTIONS).data()
 
-        rows, build = self._read(work)
-        values = {"cause_category": cause_category, "system": system,
-                  "sections": [{"number": row["number"], "title": row["title"], "citations": row["citations"],
+        (causes, rows), build = self._read(work)
+        values: dict = {"cause_category": cause_category, "system": system or "all", "found": bool(causes)}
+        if len(causes) > 1:
+            values["ambiguous"] = [f"{c['label']} (under {c['parent']})" if c["parent"] else c["label"] for c in causes]
+        elif causes:
+            values["cause"] = causes[0]["label"] + (f" (under {causes[0]['parent']})" if causes[0]["parent"] else "")
+        values |= {"sections": [{"number": row["number"], "title": row["title"], "citations": row["citations"],
                                 "status": ALLEGED, "order_outcomes": order_outcomes(row.get("decided") or [])}
                                for row in rows]}
         orders = sorted({source for row in rows for d in row.get("decided") or [] for source in [d["source"]]})

@@ -372,7 +372,7 @@ def test_outcomes_reach_neo4j_rows_beside_the_allegation(tiny_facts_with_cases):
 
 
 def test_cited_sections_counts_outcomes_with_their_sources():
-    from phmsa_kg.mcp_server.graph_tools import CITED, GraphTools
+    from phmsa_kg.mcp_server.graph_tools import CAUSES, CITED, GraphTools
 
     order = final_order_iri(CPF)
     rows = [{"iri": "id/cfr/49/195.452", "number": "195.452", "title": "Integrity", "citations": 3,
@@ -380,7 +380,8 @@ def test_cited_sections_counts_outcomes_with_their_sources():
                          {"outcome": "upheld", "source": order, "violation": "v2"},
                          {"outcome": "withdrawn", "source": final_order_iri("3-2021-5002"), "violation": "v3"}]},
             {"iri": "id/cfr/49/195.402", "number": "195.402", "title": "Manual", "citations": 1, "decided": []}]
-    item = GraphTools(ReadDriver({CITED: rows})).cited_sections("CORROSION FAILURE", "hl")
+    cause = [{"iri": "id/cause/corrosion-failure", "label": "CORROSION FAILURE", "parent": None}]
+    item = GraphTools(ReadDriver({CAUSES: cause, CITED: rows})).cited_sections("CORROSION FAILURE", "hl")
     first, second = item.values["sections"]
     assert first["status"] == "alleged" and first["citations"] == 3
     assert first["order_outcomes"] == [{"outcome": "upheld", "violations": 2, "sources": [order]},

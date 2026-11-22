@@ -216,3 +216,50 @@ def test_a_saved_community_whose_members_are_gone_lists_no_members(neo4j_driver)
     item = GraphTools(neo4j_driver).operator_communities("hl")
     assert [c["members"] for c in item.values["communities"]] == [[]]
     assert item.sources == [community_iri("hl", as_of, 1)]
+
+
+@pytest.mark.neo4j
+def test_cited_sections_takes_any_cause_and_counts_each_case_once_across_systems(neo4j_driver):
+    from conftest import analytics_incident
+
+    from phmsa_kg.facts.models import Cause, FactSet, Operator
+    from phmsa_kg.ids import cause_iri
+
+    external, internal = ("CORROSION FAILURE", "EXTERNAL CORROSION"), ("CORROSION FAILURE", "INTERNAL CORROSION")
+    hl, gt, inner = (analytics_incident("1", 101, external, date(2019, 3, 1), "hl"),
+                     analytics_incident("2", 101, external, date(2019, 4, 1), "gt"),
+                     analytics_incident("3", 101, internal, date(2019, 5, 1), "hl"))
+
+    def case(cpf, names, number):
+        return Case(iri=case_iri(cpf), cpf=cpf, operator_iri=operator_iri(101), case_type="Notice of Probable Violation",
+                    opened=date(2020, 2, 3), names=[i.iri for i in names],
+                    violations=[AllegedViolation(iri=violation_iri(cpf, number), case_iri=case_iri(cpf), citation=number,
+                                                 section_number=number, paragraph=None, category_iri=None)])
+
+    causes = [Cause(iri=cause_iri("CORROSION FAILURE"), label="CORROSION FAILURE"),
+              Cause(iri=cause_iri(*external), label="EXTERNAL CORROSION", broader_iri=cause_iri("CORROSION FAILURE")),
+              Cause(iri=cause_iri(*internal), label="INTERNAL CORROSION", broader_iri=cause_iri("CORROSION FAILURE"))]
+    for parent in ("EQUIPMENT FAILURE", "OTHER INCIDENT CAUSE"):  # one sub-cause name under two parents
+        causes += [Cause(iri=cause_iri(parent), label=parent),
+                   Cause(iri=cause_iri(parent, "MISCELLANEOUS"), label="MISCELLANEOUS", broader_iri=cause_iri(parent))]
+    facts = FactSet(operators=[Operator(iri=operator_iri(101), operator_id=101, name="OPERATOR 101")], causes=causes,
+                    incidents=[hl, gt, inner],
+                    sections=[Section(iri=section_iri(n), number=n, part=195, title=f"Section {n}")
+                              for n in ("195.452", "195.402")],
+                    cases=[case("1-2020-0001", [hl, gt], "195.452"), case("1-2020-0002", [inner], "195.402")])
+    nodes, rels = to_rows(facts, {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    tools = GraphTools(neo4j_driver)
+
+    def cited(cause, system=None):
+        return {s["number"]: s["citations"] for s in tools.cited_sections(cause, system).values["sections"]}
+
+    assert cited("EXTERNAL CORROSION") == {"195.452": 1}  # a sub-cause; the case naming both systems counts once
+    assert cited("external corrosion (under Corrosion Failure)") == {"195.452": 1}  # the questions' own wording
+    assert cited("CORROSION FAILURE") == {"195.452": 1, "195.402": 1}  # a category takes in its sub-causes
+    assert cited("EXTERNAL CORROSION", "gt") == {"195.452": 1} and cited("INTERNAL CORROSION", "gt") == {}
+    unclear = tools.cited_sections("MISCELLANEOUS", None).values
+    assert unclear["sections"] == [] and unclear["ambiguous"] == ["MISCELLANEOUS (under EQUIPMENT FAILURE)",
+                                                                  "MISCELLANEOUS (under OTHER INCIDENT CAUSE)"]
+    assert cited("MISCELLANEOUS (under EQUIPMENT FAILURE)") == {}
+    assert tools.cited_sections("NO SUCH CAUSE", None).values["found"] is False

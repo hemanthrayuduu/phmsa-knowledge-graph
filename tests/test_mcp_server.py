@@ -18,8 +18,9 @@ from phmsa_kg.load.neo4j_loader import load, save_assessments, save_communities,
 from phmsa_kg.mcp_server import graph_tools, guards
 from phmsa_kg.mcp_server.graph_tools import (
     BUILD,
-    COMMUNITY_DATES,
     CASES_BY_TYPE,
+    CAUSES,
+    COMMUNITY_DATES,
     COMMUNITY_LATEST,
     COMMUNITY_MEMBERS,
     FIND_OPERATOR,
@@ -51,7 +52,8 @@ PART_2 = {"sections_for_topic", "follow_references", "section_text", "check_sign
           "search_narratives", "describe_record", "sparql"}  # tested in test_mcp_rules.py and test_mcp_narratives.py
 AGENTS = {"cypher", "save_investigation", "recall_investigations"}  # tested in test_mcp_client.py and test_memory.py
 EVIDENCE_KEYS = {"tool", "arguments", "build_id", "values", "sources", "retrieved_at"}
-NOT_DATED = {BUILD, COMMUNITY_MEMBERS, FIND_OPERATOR, RANK_DATES, COMMUNITY_DATES, LOOKALIKE_DATES}  # nothing dated, or every date
+NOT_DATED = {BUILD, CAUSES, COMMUNITY_MEMBERS, FIND_OPERATOR, RANK_DATES, COMMUNITY_DATES,
+             LOOKALIKE_DATES}  # nothing dated, or every date
 
 
 class ReadDriver:
@@ -431,7 +433,6 @@ def test_explain_score_uses_the_population_of_the_score(neo4j_driver):
                                                            title="Procedures")],
                     mileage=[DecadeMileage(iri=unit, system="hl", operator_iri=operator_iri(101), year=2021,
                                            state="TX", miles=500.0, onshore_miles=500.0)])
-    cause = analytics_facts().incidents[0].cause_iri
     template = analytics_facts().incidents[0]
     linked = template.model_copy(update={"report_number": "L1", "iri": incident_iri("hl", "L1"),
                                          "date": date(2021, 3, 1), "mileage_unit_iri": unit})
