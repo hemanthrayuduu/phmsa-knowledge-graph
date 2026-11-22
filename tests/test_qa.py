@@ -40,7 +40,7 @@ def test_questions_file():
         assert sum(q.cq == cq for q in questions) == 10
     for q in questions:
         assert q.kind in KINDS
-        assert q.review == "pending"  # the maintainer's keep, fix or drop
+        assert q.review in ("pending", "keep", "fix", "drop")  # pending until the maintainer keeps, fixes or drops it
         assert (qa.QUERIES_DIR / q.gold.query).is_file(), q.gold.query
         assert q.id.startswith(f"cq{q.cq}-")
     assert all(q.gold.params is not None for q in questions)
