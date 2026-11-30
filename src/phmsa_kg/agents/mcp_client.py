@@ -43,6 +43,8 @@ from phmsa_kg.mcp_server.memory import Memory
 
 MAX_TOOL_CALLS = 40  # per investigation: past it, every tool returns an error result
 STRICT = True  # strict tool schemas, with tool_choice auto
+MAX_STRICT_TOOLS, MAX_STRICT_OPTIONAL = 20, 24  # the API refuses more strict tools, or more optional parameters
+                                                # across their schemas, in one request
 CODE_ONLY = frozenset({"save_investigation"})  # the code saves an investigation; no model is given the tool
 RECALL, CLIENT_SAVES = "recall_investigations", "include_client_saved"  # an argument the code sets, never a model
 SERVER_ENV = ("NEO4J_PASSWORD", "GRAPHDB_READER_PASSWORD", "PHMSA_KG_CACHE_DIR", "TMPDIR", "LANG")  # what it needs
@@ -62,6 +64,13 @@ def _error(text: str) -> CallToolResult:
 
 def _text(result: CallToolResult) -> str:
     return " ".join(block.text for block in result.content if isinstance(block, TextContent))
+
+
+def fits_strict(schemas: Sequence[dict[str, Any]]) -> bool:
+    """Whether these tool schemas can all be strict in one request: at most MAX_STRICT_TOOLS tools and at most
+    MAX_STRICT_OPTIONAL optional parameters across them."""
+    optional = sum(len(set(s.get("properties", {})) - set(s.get("required", []))) for s in schemas)
+    return len(schemas) <= MAX_STRICT_TOOLS and optional <= MAX_STRICT_OPTIONAL
 
 
 class _Recording:
@@ -148,8 +157,11 @@ class ToolBox:
             if name not in self.tools:
                 raise ValueError(f"The domain server has no tool {name!r}")
         session = _Recording(self, ledger, trace, role, prompt_version, as_of, include_client_saved)
-        return [async_mcp_tool(_for_a_model(self.tools[name]), session, strict=STRICT)  # type: ignore[arg-type]
-                for name in wanted]
+        # Strict schemas when the set fits the API's limits on strict tools; a larger set (the single agent gets every
+        # tool) goes without, and the server still validates every call's arguments.
+        shown = [_for_a_model(self.tools[name]) for name in wanted]
+        strict = STRICT and fits_strict([tool.input_schema or {} for tool in shown])
+        return [async_mcp_tool(tool, session, strict=strict) for tool in shown]  # type: ignore[arg-type]
 
     async def call_recorded(self, name: str, arguments: dict[str, Any], ledger: EvidenceLedger, trace: Trace, *,
                             role: str, prompt_version: str = "") -> CallToolResult:

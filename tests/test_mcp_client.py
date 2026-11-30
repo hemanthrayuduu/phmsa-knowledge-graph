@@ -265,3 +265,22 @@ def test_cypher_reads_what_is_only_a_read(query):
 
     assert not result.is_error, text_of(result)
     assert [asked for asked, _ in driver.asked if asked != BUILD] == [query]  # the query as written
+
+
+def test_every_tool_at_once_stays_within_the_apis_strict_tool_limits(tmp_path):
+    # the API refuses more than 20 strict tools, or more than 24 optional parameters across them, in one request;
+    # the single agent is given every tool, so its set goes without strict schemas, and smaller sets keep them
+    ledger, trace = EvidenceLedger(), trace_in(tmp_path)
+
+    async def go():
+        async with mcp_client.open_tools(in_memory()) as box:
+            every = [tool.to_dict() for tool in box.runner_tools(ledger, None, trace)]
+            some = [tool.to_dict() for tool in box.runner_tools(ledger, ["sparql", "find_operator"], trace)]
+        return every, some
+
+    every, some = asyncio.run(go())
+    assert not mcp_client.fits_strict([tool["input_schema"] for tool in every])
+    assert not any(tool.get("strict") for tool in every)
+    assert all(tool.get("strict") is True for tool in some)
+    assert mcp_client.fits_strict([{"properties": {"a": {}, "b": {}}, "required": ["a"]}] * 20)
+    assert not mcp_client.fits_strict([{"properties": {"a": {}, "b": {}}, "required": []}] * 13)  # 26 optional
