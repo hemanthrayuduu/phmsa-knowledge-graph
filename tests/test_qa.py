@@ -532,9 +532,11 @@ def test_gold_answers_compute_on_the_pinned_build():
 
 
 @pytest.mark.llm
-def test_one_question_per_setup():
+def test_one_question_per_setup(monkeypatch, tmp_path):
     """One question for each setup, live (under $0.05): the vector baseline, the single agent and the multi-agent
     system answer a CQ1 question over the pinned build, and each answer is scored and logged under `qa`."""
+    monkeypatch.delenv("PHMSA_KG_CACHE_DIR")  # the live test spends from the real, shared log
+    monkeypatch.setattr(spend, "USAGE_LOG", config.cache_dir() / "llm-usage.jsonl")
     from phmsa_kg.llm import calls
 
     if not calls.make_client().auth_headers:
@@ -545,7 +547,8 @@ def test_one_question_per_setup():
     try:
         questions = [q for q in qa.load_questions() if q.id == "cq1-02"]
         for setup in ("vector", "single", "multi"):
-            out = qa.run(setup, questions, driver=driver, gold=json.loads(qa.GOLD_FILE.read_text()))
+            out = qa.run(setup, questions, driver=driver, gold=json.loads(qa.GOLD_FILE.read_text()),
+                         out=tmp_path / f"{setup}.jsonl")
             (line,) = [json.loads(x) for x in out.read_text().splitlines()]
             assert line["cost"] > 0 and line["latency_s"] > 0 and 0 <= line["accuracy"] <= 1
     finally:

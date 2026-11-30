@@ -628,9 +628,11 @@ def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
 
 
 @pytest.mark.llm
-def test_brief_end_to_end():
+def test_brief_end_to_end(monkeypatch):
     neo4j = pytest.importorskip("neo4j")
     from phmsa_kg import config
+    monkeypatch.delenv("PHMSA_KG_CACHE_DIR")  # the live test spends from the real, shared log
+    monkeypatch.setattr(spend, "USAGE_LOG", config.cache_dir() / "llm-usage.jsonl")
     from phmsa_kg.llm.trace import new_run_id
 
     client = single.make_async_client()

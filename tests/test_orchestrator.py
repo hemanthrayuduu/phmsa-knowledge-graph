@@ -348,9 +348,11 @@ def test_the_multi_setup_goes_to_the_orchestrator(monkeypatch):
 
 
 @pytest.mark.llm
-def test_multi_agent_brief_end_to_end():
+def test_multi_agent_brief_end_to_end(monkeypatch):
     neo4j = pytest.importorskip("neo4j")
     from phmsa_kg import config
+    monkeypatch.delenv("PHMSA_KG_CACHE_DIR")  # the live test spends from the real, shared log
+    monkeypatch.setattr(spend, "USAGE_LOG", config.cache_dir() / "llm-usage.jsonl")
     from phmsa_kg.llm.trace import new_run_id
 
     client = single.make_async_client()
