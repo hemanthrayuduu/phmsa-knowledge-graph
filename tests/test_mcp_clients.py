@@ -150,8 +150,12 @@ def test_graphdb_mcp_answers_the_reader_and_refuses_updates(graphdb):
             assert tools
             for name in tools:
                 assert "update" not in name.lower() or name.lower().startswith("get")
-            answer = await client.call_tool("sparql_query", {"query": "ASK { ?s ?p ?o }"})
+            repository = {"repositoryId": config.GRAPHDB_REPOSITORY}
+            answer = await client.call_tool("sparql_query", {"query": "ASK { ?s ?p ?o }", **repository})
             assert not answer.is_error
+            update = await client.call_tool("sparql_query", {"query": "INSERT DATA { <urn:a> <urn:b> <urn:c> }",
+                                                             **repository})
+            assert update.is_error  # the reader's tool takes a query, never an update
 
     asyncio.run(session())
 

@@ -888,7 +888,7 @@ A larger model for one role is an option only if the pilot or test 6 shows Haiku
 
 | Service | How it runs | Default port | Notes |
 |---|---|---|---|
-| GraphDB Free | Docker Compose, capped memory (heap 1.5–2 GB) | 7200 | Needs a free license key, never committed. Built-in MCP endpoint at `/mcp`; confirm it is enabled in the Free edition (Q3). Security on, with a read-only user |
+| GraphDB Free | Docker Compose, capped memory (heap 1.5–2 GB) | 7200 | Needs a free license key, never committed. Built-in MCP endpoint at `/mcp`, which works in the Free edition (Q3). Security on, with a read-only user. On an 8 GB laptop with Docker's default 4 GB, it runs in place of Neo4j, not beside it |
 | Neo4j 5 Community with GDS Community and APOC | Docker Compose, capped memory (heap 1.5 GB, page cache 512 MB) | 7474 (HTTP), 7687 (Bolt) | No roles in Community: read-only is enforced by the clients |
 | Pipeline | Python command-line tool | Not applicable | `make build` runs all stages; `make load`, `make eval` |
 | Domain MCP server | Python process (stdio for local clients) | Not applicable | Started by an MCP client with `phmsa-kg mcp serve` |
@@ -976,7 +976,7 @@ These are estimates from the profiled data. They show that everything fits comfo
 
 | # | Question or risk | Why it matters | Plan |
 |---|---|---|---|
-| Q3 | Is GraphDB's built-in MCP server enabled in the Free edition? | Decides part of the tool layer | The 11.5 documentation sets no edition limit on it, but its edition table doesn't list it either. Confirm at setup; fall back to SPARQL tools in the domain server |
+| Q3 | Is GraphDB's built-in MCP server enabled in the Free edition? | Decides part of the tool layer | Answered at setup with GraphDB 11.5.2 Free: yes. Through the proxy, as the read-only user, it offers seven tools (SPARQL query, IRI discovery, similarity search and lookups); a query runs and an update is refused (`test_graphdb_mcp_answers_the_reader_and_refuses_updates`). The agents keep the domain server's SPARQL tools, which answer from rdflib when GraphDB is down |
 | R1 | Too much for one person | Missed milestones | Build the core first (①–⑦); a single agent before the multi-agent layer (D31); stretch goals last |
 | R2 | The two stores drift apart | Wrong answers | D2, D3 and D7, plus the reconcile gate |
 | R3 | LLM extraction is not good enough | Weak facts | Test 2 measures it; low-confidence facts stay flagged; coded fields remain the default |
