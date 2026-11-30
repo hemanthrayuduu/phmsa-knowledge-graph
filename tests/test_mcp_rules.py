@@ -1,6 +1,7 @@
 """The rules, significance, record and SPARQL tools of the domain server, over rdflib and a stand-in driver."""
 
 import json
+import re
 import socket
 import threading
 import time
@@ -288,6 +289,31 @@ def test_rules_tools_agree_on_both_stores(graphdb):
         assert mine.pop("store") == "rdflib" and theirs.pop("store") == "graphdb"
         assert mine == theirs, name
 
+
+
+@pytest.mark.graphdb
+def test_cq1_parity(graphdb):
+    """CQ1, Part 195 Subpart H and its cross-references, gives the same rows from GraphDB as from rdflib."""
+    from phmsa_kg.load.graphdb import load_graphdb
+    from phmsa_kg.mcp_server.rules import GraphDBRules, latest_dir
+
+    try:
+        out_dir = latest_dir()
+    except FileNotFoundError:
+        pytest.skip("no build to load")
+    load_graphdb(out_dir)
+    query = (config.QUERIES_DIR / "cq1.sparql").read_text()
+    local = RdflibRules()
+
+    def rows(found: list[dict]) -> list[tuple]:  # an unbound OPTIONAL is None in rdflib and absent from GraphDB's rows
+        return sorted(tuple(sorted((name, str(value)) for name, value in row.items() if value is not None))
+                      for row in found)
+
+    found = local.select(query)
+    mine, theirs = rows(found), rows(GraphDBRules(local.build_id).select(query))
+    assert mine == theirs
+    # 22 sections and 33 cross-references, as phmsa-kg verify's CQ1 check counts them in the regulation's XML
+    assert len({row["number"] for row in found}) == 22 and sum(row.get("refers_to") is not None for row in found) == 33
 
 # The SPARQL sandbox: what the free-form tool refuses, and the limits it keeps (fix round 1 of Task 6).
 
@@ -605,3 +631,14 @@ class Watching(StubEmbedder):
     def embed(self, texts):
         self.inside.append(self.driver._reading)
         return super().embed(texts)
+
+
+def test_bound_adds_only_the_prefixes_a_query_does_not_declare():
+    # GraphDB refuses a prefix declared twice ("Multiple prefix declarations for prefix 'kg'"); rdflib doesn't mind
+    from phmsa_kg.mcp_server.rules import PREFIXES
+
+    query = (config.QUERIES_DIR / "cq1.sparql").read_text()  # declares kg, rdfs and xsd itself
+    text = bound(query, None)
+    for prefix in ("kg", "rdfs", "xsd"):
+        assert len(re.findall(rf"(?im)^\s*PREFIX\s+{prefix}:", text)) == 1, prefix
+    assert bound("SELECT ?s WHERE { ?s ?p ?o }", None).startswith(PREFIXES)  # a bare query gets them all

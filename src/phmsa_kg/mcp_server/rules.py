@@ -110,8 +110,15 @@ def bound(query: str, bindings: Bindings) -> str:
     if MARKER not in query:
         if bindings:
             raise RulesError("the query has no place for bindings")
-        return PREFIXES + query
-    return PREFIXES + query.replace(MARKER, values_clause(bindings))
+        return _prefixes_for(query) + query
+    return _prefixes_for(query) + query.replace(MARKER, values_clause(bindings))
+
+
+def _prefixes_for(query: str) -> str:
+    """The standard PREFIX lines the query doesn't declare itself: GraphDB refuses a prefix declared twice."""
+    declared = set(re.findall(r"(?im)^\s*PREFIX\s+([\w-]*):", query))
+    return "".join(line + "\n" for line in PREFIXES.splitlines()
+                   if re.match(r"PREFIX\s+([\w-]*):", line).group(1) not in declared)  # type: ignore[union-attr]
 
 
 def _translate(text: str) -> tuple[Query, str]:
