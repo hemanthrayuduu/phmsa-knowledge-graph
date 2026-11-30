@@ -160,10 +160,13 @@ def load_graphdb(build_dir: Path) -> dict[str, int]:
 
 
 def mcp_answers() -> bool:
-    """Whether GraphDB's `GET /mcp` endpoint answers (plan 2a Q3)."""
+    """Whether GraphDB's `GET /mcp` endpoint answers (plan 2a Q3). It speaks MCP over a stream, so a bare GET gets a
+    400 asking for an event-stream Accept header: that, too, means it's there."""
     try:
         _request("GET", "/mcp")
     except urllib.error.HTTPError as exc:
+        if exc.code == 400:
+            return b"accept" in exc.read().lower()  # wants the streaming transport's Accept header
         return exc.code < 400 or exc.code in (401, 405, 406)  # it's there, but wants auth or a different request
     except OSError:
         return False

@@ -67,3 +67,22 @@ def test_binding_leaves_longer_variables_alone():
 def test_unmarked_tests_never_reach_graphdb():
     assert config.GRAPHDB_LICENSE != config.ROOT / "secrets" / "graphdb.license"
     assert not config.GRAPHDB_LICENSE.exists()
+
+
+def test_mcp_answers_counts_a_streaming_endpoint_that_wants_its_accept_header(monkeypatch):
+    # GraphDB's /mcp speaks MCP over a stream: a bare GET gets "400 Invalid Accept header. Expected TEXT_EVENT_STREAM"
+    import io
+
+    from phmsa_kg.load import graphdb
+
+    def refuse(body: bytes, code: int = 400):
+        def request(*args, **kwargs):
+            raise urllib.error.HTTPError("http://127.0.0.1:7200/mcp", code, "Bad Request", {}, io.BytesIO(body))
+        return request
+
+    monkeypatch.setattr(graphdb, "_request", refuse(b"Invalid Accept header. Expected TEXT_EVENT_STREAM"))
+    assert graphdb.mcp_answers()
+    monkeypatch.setattr(graphdb, "_request", refuse(b"no such resource", 404))
+    assert not graphdb.mcp_answers()
+    monkeypatch.setattr(graphdb, "_request", refuse(b"bad request"))
+    assert not graphdb.mcp_answers()
