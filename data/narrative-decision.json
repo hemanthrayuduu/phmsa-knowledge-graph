@@ -1,0 +1,17 @@
+{
+  "decision": "stop",
+  "correct": 84,
+  "checked": 94,
+  "share": 0.8936,
+  "interval": [
+    0.8151,
+    0.9412
+  ],
+  "bar": 0.9,
+  "model": "claude-haiku-5-5",
+  "prompt_version": "narrative-v1",
+  "run": "20261201T042907Z-0c5e",
+  "batch_run": "20261201T030336Z-73a2",
+  "sheet_sha256": "b9dc188bf69c173bf0e624fa665f6790135935ab0405ccd4e8a78f9dbd7f9f62",
+  "decided_at": "2026-12-01T04:29:07+00:00"
+}
