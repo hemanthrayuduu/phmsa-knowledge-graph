@@ -16,7 +16,7 @@ from phmsa_kg.extract import narratives, schemas
 from phmsa_kg.facts import findings
 from phmsa_kg.facts.models import Cause, FactSet, Incident
 from phmsa_kg.ids import cause_iri, incident_iri, operator_iri
-from phmsa_kg.llm import calls, spend
+from phmsa_kg.llm import batches, calls, spend
 from phmsa_kg.llm.cache import ResultCache
 
 PROMPT = "an instruction block"
@@ -211,13 +211,15 @@ class NarrativeBatches(FakeBatches):
     """Answers each request with the reading scripted for its custom ID, as a batch result's JSON text."""
 
     def __init__(self, replies):
-        super().__init__({custom_id: ["ok"] for custom_id in replies})
+        super().__init__({batches.wire_id(iri): ["ok"] for iri in replies})
         self.replies = replies
+        self.iri_of = {batches.wire_id(iri): iri for iri in replies}  # the API gets IDs it takes, not the IRIs
 
     def results(self, batch_id):
         for custom_id in reversed(self.current):
+            reply = self.replies[self.iri_of[custom_id]]
             yield SimpleNamespace(custom_id=custom_id, result=SimpleNamespace(
-                type="succeeded", message=message(text=self.replies[custom_id].model_dump_json(), u=usage(900, 150))))
+                type="succeeded", message=message(text=reply.model_dump_json(), u=usage(900, 150))))
 
 
 def client_for(batch, create=None):
@@ -250,7 +252,7 @@ def test_a_stand_in_pilot_runs_end_to_end():
                               iris[2]: reading([], category="EXCAVATION DAMAGE", detail="LIGHTNING", incident=iris[2])})
     client = client_for(batch)
     run = narratives.extract(client, iris, texts, purpose="narrative-pilot", poll_seconds=0)
-    assert batch.created == 1 and sorted(batch.submitted[0]) == sorted(iris)
+    assert batch.created == 1 and sorted(batch.submitted[0]) == sorted(batches.wire_id(iri) for iri in iris)
     assert [(f.type) for f in run.kept[iris[0]].findings] == ["action_taken"] and run.kept[iris[1]].findings == []
     assert run.kept[iris[2]].cause_category is None
     assert run.dropped[iris[1]][0].reason == narratives.NOT_IN_TEXT and run.missing == []
@@ -266,17 +268,17 @@ def test_the_all_run_reuses_the_pilots_cache_and_counts_under_its_own_purpose():
     batch = NarrativeBatches({iri: reading([], incident=iri) for iri in iris})
     narratives.extract(client_for(batch), iris[:2], texts, purpose="narrative-pilot", poll_seconds=0)
     more = narratives.extract(client_for(batch), iris, texts, purpose="narrative-all", poll_seconds=0)
-    assert batch.submitted[1] == [iris[2]] and sorted(more.kept) == sorted(iris)
+    assert batch.submitted[1] == [batches.wire_id(iris[2])] and sorted(more.kept) == sorted(iris)
     purposes = [json.loads(line)["purpose"] for line in spend.USAGE_LOG.read_text().splitlines() if '"kind"' not in line]
     assert purposes == ["narrative-pilot"] * 2 + ["narrative-all"]
 
 
 def test_an_incident_with_no_text_or_no_usable_reply_is_listed_as_missing():
     iris, _ = three("k")
-    batch = FakeBatches({iris[0]: ["refusal"], iris[1]: ["ok"]})  # refused, and a reply that doesn't fit the schema
+    batch = FakeBatches({batches.wire_id(iris[0]): ["refusal"], batches.wire_id(iris[1]): ["ok"]})  # refused, and a reply that doesn't fit the schema
     run = narratives.extract(client_for(batch), iris, {iris[0]: TEXT, iris[1]: TEXT}, purpose="narrative-pilot",
                              poll_seconds=0)
-    assert sorted(run.missing) == sorted(iris) and batch.submitted == [[iris[0], iris[1]]]
+    assert sorted(run.missing) == sorted(iris) and batch.submitted == [[batches.wire_id(iris[0]), batches.wire_id(iris[1])]]
 
 
 # --- the SHACL re-ask ---

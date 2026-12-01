@@ -16,7 +16,7 @@ from phmsa_kg.extract.quotes import locate
 from phmsa_kg.facts.models import AllegedViolation, FinalOrder, OrderOutcome
 from phmsa_kg.facts.rdf import KG, graph_name, to_graph, write_graphs
 from phmsa_kg.ids import case_iri, final_order_iri, violation_iri
-from phmsa_kg.llm import calls, spend
+from phmsa_kg.llm import batches, calls, spend
 from phmsa_kg.snapshot.verify import load_snapshot, source_of
 from phmsa_kg.validate.gate import run_gate
 
@@ -139,13 +139,15 @@ class OrderBatches(FakeBatches):
     """Answers each request with the outcomes scripted for its custom ID, as a batch result's JSON text."""
 
     def __init__(self, replies):
-        super().__init__({custom_id: ["ok"] for custom_id in replies})
+        super().__init__({batches.wire_id(case): ["ok"] for case in replies})
         self.replies = replies
+        self.case_of = {batches.wire_id(case): case for case in replies}  # the API gets IDs it takes, not the IRIs
 
     def results(self, batch_id):
         for custom_id in reversed(self.current):
-            text = schemas.OrderOutcomes(case=custom_id, document="final order",
-                                         outcomes=self.replies[custom_id]).model_dump_json()
+            case = self.case_of[custom_id]
+            text = schemas.OrderOutcomes(case=case, document="final order",
+                                         outcomes=self.replies[case]).model_dump_json()
             yield SimpleNamespace(custom_id=custom_id, result=SimpleNamespace(
                 type="succeeded", message=message(text=text, u=SimpleNamespace(
                     input_tokens=5000, output_tokens=300, cache_creation_input_tokens=0,
@@ -168,7 +170,7 @@ def test_a_stand_in_batch_runs_end_to_end():
                           cases[1].iri: [outcome(None, "upheld", "The order finds a violation", second.iri)]})
     client = SimpleNamespace(messages=SimpleNamespace(batches=batch))
     run = orders.extract(client, cases, texts, poll_seconds=0)
-    assert batch.created == 1 and sorted(batch.submitted[0]) == sorted(c.iri for c in cases)
+    assert batch.created == 1 and sorted(batch.submitted[0]) == sorted(batches.wire_id(c.iri) for c in cases)
     assert {iri: [(o.alleged_violation, o.outcome) for o in kept] for iri, kept in run.kept.items()} == {
         cases[0].iri: [(violations()[0].iri, "upheld"), (violations()[2].iri, "withdrawn")],
         cases[1].iri: [(second.iri, "upheld")]}
@@ -183,7 +185,7 @@ def test_a_stand_in_batch_runs_end_to_end():
 
 def test_a_case_with_no_reply_is_listed_as_missing():
     cases, _ = two_cases()
-    batch = FakeBatches({cases[0].iri: ["refusal"], cases[1].iri: ["ok"]})
+    batch = FakeBatches({batches.wire_id(cases[0].iri): ["refusal"], batches.wire_id(cases[1].iri): ["ok"]})
     client = SimpleNamespace(messages=SimpleNamespace(batches=batch))
     run = orders.extract(client, cases, {CPF: TEXT, cases[1].cpf: "text"}, poll_seconds=0)
     assert run.missing == [c.iri for c in cases]  # a refused reply, and one that doesn't fit the schema
@@ -194,7 +196,7 @@ def test_a_case_without_a_text_is_never_sent():
     batch = OrderBatches({cases[0].iri: []})
     client = SimpleNamespace(messages=SimpleNamespace(batches=batch))
     run = orders.extract(client, cases, {CPF: TEXT}, poll_seconds=0)
-    assert batch.submitted == [[cases[0].iri]] and run.missing == [cases[1].iri]
+    assert batch.submitted == [[batches.wire_id(cases[0].iri)]] and run.missing == [cases[1].iri]
 
 
 # --- the order texts are verified (Task 2's F17) ---

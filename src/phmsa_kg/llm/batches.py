@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,15 @@ from phmsa_kg.llm.trace import new_run_id
 
 RESUBMISSIONS = 2
 MAX_WAIT_SECONDS = 26 * 3600  # a batch ends within 24 hours; waiting longer means something is wrong
+
+
+API_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # what the Message Batches API takes as a custom ID
+
+
+def wire_id(key: str) -> str:
+    """The custom ID sent for a request the caller keys `key`: the key itself when the API takes it, otherwise a
+    stable digest of it (the extractors key requests by record IRI, longer than 64 characters and with slashes)."""
+    return key if API_ID.fullmatch(key) else "r-" + hashlib.sha256(key.encode()).hexdigest()[:40]
 
 
 class BatchTimeout(RuntimeError):
@@ -37,7 +47,7 @@ def _submit(client: Any, pending: dict[str, dict[str, Any]], *, purpose: str, ru
     reservation_id = spend.reserve(worst, purpose, run_id)
     try:
         batch = client.messages.batches.create(
-            requests=[{"custom_id": custom_id, "params": params} for custom_id, params in pending.items()])
+            requests=[{"custom_id": wire_id(custom_id), "params": params} for custom_id, params in pending.items()])
     except BaseException:
         spend.release(reservation_id)
         raise
@@ -83,10 +93,12 @@ def run_batch(client: Any, requests: dict[str, dict[str, Any]], *, purpose: str,
                                    "stays reserved; run again to collect it.")
             time.sleep(poll_seconds)
         failed: dict[str, dict[str, Any]] = {}
+        by_wire = {wire_id(key): key for key in pending}
         for entry in client.messages.batches.results(batch_id):  # in any order: key by custom_id
-            custom_id, result = entry.custom_id, entry.result
-            if custom_id not in pending:
+            key, result = by_wire.get(entry.custom_id), entry.result
+            if key is None:
                 continue
+            custom_id = key
             if result.type in ("errored", "expired", "canceled"):
                 failed[custom_id] = pending[custom_id]
             elif result.type == "succeeded":

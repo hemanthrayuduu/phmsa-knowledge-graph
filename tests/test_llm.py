@@ -522,3 +522,18 @@ def test_a_cached_prefix_is_read_and_priced(monkeypatch):
                for _ in range(2)]
     assert replies[1].usage.cache_read_input_tokens > 0
     assert log_lines()[-1]["cost"] == pytest.approx(pricing.cost(MODEL, replies[1].usage))
+
+
+def test_a_batch_sends_ids_the_api_takes_and_keys_results_by_the_callers_ids():
+    # the API takes custom IDs of at most 64 letters, digits, - and _; the extractors key requests by record IRI
+    import re
+
+    iris = [f"https://example.org/phmsa-knowledge-graph/id/incident/hl/2010{n:04d}" for n in range(3)]
+    batch = FakeBatches({batches.wire_id(iri): ["ok"] for iri in iris} | {"short_id": ["ok"]})
+    client = SimpleNamespace(messages=SimpleNamespace(batches=batch))
+    out = batches.run_batch(client, {key: params(key[-4:]) for key in [*iris, "short_id"]}, purpose="smoke",
+                            cache=ResultCache("t"), prompt_version="v1", poll_seconds=0)
+    assert sorted(out) == sorted([*iris, "short_id"])
+    assert all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", sent) for sent in batch.submitted[0])
+    assert "short_id" in batch.submitted[0]  # an ID the API already takes is sent as it is
+    assert out[iris[0]]["content"][0]["text"] == f"text-{batches.wire_id(iris[0])}"
