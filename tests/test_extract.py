@@ -3,6 +3,7 @@ outcomes that reach the graph (from the maintainer's hand labels only, Decision 
 nothing calls the network."""
 
 import json
+import re
 from datetime import date
 from types import SimpleNamespace
 
@@ -473,3 +474,23 @@ def test_eval_test5_writes_a_sheet_and_a_report_without_text(tmp_path, monkeypat
     assert cli.main(["eval", "test5", "--sheet"]) == 0 and "Wrote 4 rows" in capsys.readouterr().out
     assert cli.main(["eval", "test5"]) == 0
     assert "No labels yet" in (tmp_path / "report.md").read_text()
+
+
+def test_extract_orders_honours_a_keep_as_the_scrub_review_lists_it(monkeypatch, capsys):
+    # the review lists an order's candidate under its file, raw/final_orders_sample/<case>.txt, keyed by the case
+    from phmsa_kg import cli
+    from phmsa_kg.extract import labels
+    from phmsa_kg.snapshot.scrub import ORDERS, find_names, write_review
+    from phmsa_kg.snapshot.verify import load_snapshot
+
+    cases, _ = two_cases()
+    text = "Mr. Zzyzx Quibble signed it."
+    monkeypatch.setattr(labels, "sample_cases", lambda: cases)
+    monkeypatch.setattr(labels, "read_texts", lambda: {CPF: text})
+    review = config.PRIVATE_DIR / f"name-review-{load_snapshot(config.DATA_DIR).tag}.csv"
+    write_review(find_names([(f"{ORDERS}/{CPF}.txt", CPF, text)]), review)  # as `snapshot scrub --find` writes it
+    review.write_bytes(re.sub(rb",(\r?\n)", rb",keep\1", review.read_bytes()))
+    monkeypatch.setattr(calls, "make_client", lambda: SimpleNamespace(auth_headers={}))
+    assert cli.main(["extract", "orders"]) == 1
+    err = capsys.readouterr().err
+    assert "name candidates" not in err and "No Anthropic credentials" in err  # past the privacy check

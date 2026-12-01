@@ -505,7 +505,6 @@ def extract_orders_command() -> int:
     Prints counts, never a quote."""
     from phmsa_kg.extract import labels, orders
     from phmsa_kg.llm import calls, spend
-    from phmsa_kg.snapshot.scrub import ORDERS
 
     cases, texts = labels.sample_cases(), labels.read_texts()
     if not texts:
@@ -516,7 +515,7 @@ def extract_orders_command() -> int:
     except FileNotFoundError:
         review = Path("")
     keeps = read_keeps(review) if review.is_file() else set()
-    counts = privacy_counts([(ORDERS, cpf, text) for cpf, text in texts.items()], keeps)
+    counts = privacy_counts(orders.privacy_records(texts), keeps)
     if any(counts.values()):
         print("Not sent: the order texts hold " + ", ".join(f"{count} {name}" for name, count in counts.items()
                                                             if count) + " (counts only).", file=sys.stderr)

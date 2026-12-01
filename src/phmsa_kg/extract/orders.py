@@ -9,7 +9,7 @@ graph's outcomes come from the maintainer's hand labels (Decision 4).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -79,6 +79,14 @@ def parse_reply(result: Any) -> OrderOutcomes | None:
     except (KeyError, AttributeError, TypeError, ValidationError):
         return None
 
+
+
+def privacy_records(texts: Mapping[str, str]) -> list[tuple[str, str, str]]:
+    """`(source, key, text)` for the count-only privacy check, as the scrub's own review lists them: each order under
+    its file in raw/, keyed by its case number."""
+    from phmsa_kg.snapshot.scrub import ORDERS
+
+    return [(f"{ORDERS}/{cpf}.txt", cpf, text) for cpf, text in texts.items()]
 
 def name_candidates(kept: Sequence[Outcome]) -> int:
     """How many kept quotes the scrub's name finder flags. A count only: the match is never returned."""
