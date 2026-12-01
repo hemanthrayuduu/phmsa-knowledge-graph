@@ -468,6 +468,13 @@ def tiny_facts_with_cases(tiny_facts):
 
 
 @pytest.fixture(autouse=True)
+def _private_files_stay_out(monkeypatch, tmp_path_factory):
+    """No test reads the maintainer's private files, the name review list among them: a test that needs one writes it
+    in its own private folder."""
+    monkeypatch.setattr(config, "PRIVATE_DIR", tmp_path_factory.mktemp("private"))
+
+
+@pytest.fixture(autouse=True)
 def _llm_files_stay_in_tmp(monkeypatch, tmp_path_factory):
     """No test writes the shared usage log, the traces, the result cache or the refusals file."""
     cache = tmp_path_factory.mktemp("llm-cache")
