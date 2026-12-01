@@ -46,8 +46,11 @@ def neo4j_reader():
 
 
 @pytest.fixture
-def neo4j_driver(neo4j_reader):
+def neo4j_driver(neo4j_reader, request):
     import yaml
+
+    if request.node.get_closest_marker("neo4j") is None:  # make test-fast leaves out only the tests marked neo4j
+        pytest.fail(f"{request.node.name} clears the database, so it must be marked @pytest.mark.neo4j")
 
     from phmsa_kg.load.neo4j_loader import ForeignDatabase, clear_database
 

@@ -205,6 +205,7 @@ def test_tools_read_saved_communities_and_look_alikes(neo4j_driver):
     assert tools.similar_operators(999).values["found"] is False
 
 
+@pytest.mark.neo4j
 def test_a_saved_community_whose_members_are_gone_lists_no_members(neo4j_driver):
     # a community can outlive its members' links, e.g. saved with IDs the graph no longer holds
     nodes, rels = to_rows(analytics_facts(enforcement=True), {}, MAPPING)
