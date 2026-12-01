@@ -1,13 +1,13 @@
 {
- "build": "all-20261122T211814Z",
+ "build": "all-20261201T000822Z",
  "checksums": {
   "assessments": "18e2f616d7afac5f",
   "communities": "a3958834c0d3f7d8",
-  "lookalikes": "0d7e6e9b3a53e977"
+  "lookalikes": "d1b99a1503c237c4"
  },
  "neo4j": {
-  "build": "all-20261122T211814Z",
-  "loaded_at": "2026-11-22T21:20:49.837Z"
+  "build": "all-20261201T000822Z",
+  "loaded_at": "2026-12-01T00:09:26.13Z"
  },
  "questions": {
   "cq1-01": {
@@ -450,15 +450,15 @@
    "items": [
     "39023",
     "32678",
-    "32288"
+    "39462"
    ],
    "kind": "ranking",
    "value": null
   },
   "cq6-02": {
    "items": [
-    "31728",
     "19270",
+    "31728",
     "2616"
    ],
    "kind": "ranking",
@@ -467,8 +467,8 @@
   "cq6-03": {
    "items": [
     "31994",
-    "32005",
-    "26120"
+    "31816",
+    "32005"
    ],
    "kind": "ranking",
    "value": null
@@ -476,7 +476,7 @@
   "cq6-04": {
    "items": [
     "31341",
-    "32495",
+    "39132",
     "40227"
    ],
    "kind": "ranking",
@@ -484,9 +484,9 @@
   },
   "cq6-05": {
    "items": [
-    "300",
-    "18718",
-    "31178"
+    "31178",
+    "11551",
+    "18718"
    ],
    "kind": "ranking",
    "value": null
@@ -508,7 +508,7 @@
   "cq6-08": {
    "items": [],
    "kind": "yes_no",
-   "value": true
+   "value": false
   },
   "cq6-09": {
    "items": [],
