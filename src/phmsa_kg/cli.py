@@ -883,7 +883,7 @@ def lookalikes_command(args: argparse.Namespace) -> int:
 AGENT_PACKAGES = ("anthropic", "mcp")
 
 
-def _run_agent(work, render, folder: str) -> int:
+def _run_agent(work, render, folder: str, judged: str | None = None) -> int:
     """Run an agent (`work(ledger)` gives its coroutine), print what `render(result, ledger)` gives, and save the
     result with its ledger under the build's `folder`. One line on stderr when it fails."""
     import asyncio
@@ -912,6 +912,12 @@ def _run_agent(work, render, folder: str) -> int:
     saved.write_text(json.dumps({folder[:-1]: result.model_dump(), "ledger": [item.model_dump()
                                                                              for item in ledger.items]}, indent=2) + "\n")
     print(f"Saved it and its ledger → {saved}")
+    if judged:  # the setup that wrote it, for test 7
+        from phmsa_kg.evaluation import test7
+
+        held = test7.save_judged(config.JUDGE_BRIEFS_FILE, test7.judged_entry(
+            judged, f"{saved.stem}-{judged}", result, [item.model_dump() for item in ledger.items]))
+        print(f"Added it for test 7 → {config.JUDGE_BRIEFS_FILE} ({held} held)")
     print(f"Saved in Neo4j as {result.investigation}" if result.investigation
           else "Not saved in Neo4j as an investigation (see the warning above).")
     print(f"Cost of this run: ${spend.spent() - before:.4f}; spent so far: ${spend.spent():.2f} "
@@ -940,7 +946,7 @@ def brief_command(args: argparse.Namespace) -> int:
         from phmsa_kg.agents import orchestrator
         work = lambda ledger: orchestrator.run_investigation(
             question, state=args.state, system=args.system, ledger=ledger)
-    return _run_agent(work, render_markdown, "briefs")
+    return _run_agent(work, render_markdown, "briefs", judged=args.setup if args.judge else None)
 
 
 def investigate_command(args: argparse.Namespace) -> int:
@@ -1131,6 +1137,9 @@ def main(argv: list[str] | None = None) -> int:
     briefing.add_argument("--system", choices=SCORED_SYSTEMS, required=True)
     briefing.add_argument("--setup", choices=("single", "multi"), default="multi",
                           help="one agent, or a supervisor with three specialists (default: multi)")
+    briefing.add_argument("--judge", action="store_true",
+                          help="also add the brief, its setup and its ledger to benchmark/judge/briefs.json, which "
+                               "eval test7 judges")
     investigating = commands.add_parser("investigate", help="have an agent answer any question, with cited evidence")
     investigating.add_argument("question")
     investigating.add_argument("--as-of", type=date.fromisoformat, default=None,

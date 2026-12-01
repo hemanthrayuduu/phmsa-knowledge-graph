@@ -346,3 +346,25 @@ def render(scores: Mapping[str, Faithfulness], checked: Agreement | None, *, unj
 def write_report(path: Path, text: str) -> None:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(text)
+
+
+def judged_entry(setup: str, brief_id: str, result: Any, ledger: list[dict[str, Any]]) -> dict[str, Any]:
+    """The file entry test 7 reads for a saved brief or answer: its setup, an ID, its kind, the fields of its draft (the
+    saved result also carries its date, build and removed claims, which a draft doesn't take), and its ledger."""
+    from phmsa_kg.agents.brief import AnswerDraft, BriefDraft
+
+    kind = "answer" if isinstance(result, AnswerDraft) else "brief"
+    fields = (AnswerDraft if kind == "answer" else BriefDraft).model_fields
+    draft = {name: value for name, value in result.model_dump().items() if name in fields}
+    return {"setup": setup, "id": brief_id, "kind": kind, "draft": draft, "ledger": ledger}
+
+
+def save_judged(path: Path, entry: dict[str, Any]) -> int:
+    """Add an entry to the file of briefs and answers test 7 judges, replacing one with the same ID. Returns how many
+    the file holds."""
+    path = Path(path)
+    items = json.loads(path.read_text()) if path.exists() else []
+    items = [item for item in items if item["id"] != entry["id"]] + [entry]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(items, indent=1) + "\n")
+    return len(items)

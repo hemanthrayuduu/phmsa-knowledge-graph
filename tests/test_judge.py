@@ -184,3 +184,19 @@ def test_the_sheet_shows_the_label_and_the_cited_evidence():
 def test_the_report_says_the_spot_check_is_not_a_population_estimate():
     agreement = test7.Agreement(3, 2, 2, 0.5)
     assert "stratified" in test7.render({}, agreement).lower()
+
+
+def test_a_saved_brief_is_added_to_the_judge_file_as_test7_reads_it(tmp_path):
+    # phmsa-kg brief --judge keeps each brief, its setup and its ledger in the file eval test7 judges
+    from phmsa_kg import cli
+    from phmsa_kg.agents.brief import Brief
+
+    path = tmp_path / "briefs.json"
+    final = Brief(**brief().model_dump(), as_of="2026-08-31", build_id="b-test", removed_claims=["a stripped claim"])
+    items = [item.model_dump() for item in ledger().items]
+    assert test7.save_judged(path, test7.judged_entry("single", "20261201T000000Z-single", final, items)) == 1
+    assert test7.save_judged(path, test7.judged_entry("single", "20261201T000000Z-single", final, items)) == 1
+    assert test7.save_judged(path, test7.judged_entry("multi", "20261201T000100Z-multi", final, items)) == 2
+    first = cli._judged_briefs(path)[0]
+    assert first.setup == "single" and first.brief_id == "20261201T000000Z-single" and first.draft == brief()
+    assert len(first.ledger.items) == len(items)
