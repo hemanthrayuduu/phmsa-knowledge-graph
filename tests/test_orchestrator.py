@@ -342,7 +342,7 @@ def test_the_multi_setup_goes_to_the_orchestrator(monkeypatch):
         raise single.AgentFailed("stop")
 
     monkeypatch.setattr(orchestrator, "run_investigation", fake)
-    assert cli.brief_command(SimpleNamespace(state="TX", system="hl", setup="multi")) == 1
+    assert cli.brief_command(SimpleNamespace(state="TX", system="hl", setup="multi", judge=False)) == 1
     assert cli.investigate_command(SimpleNamespace(question="Which?", as_of=None, setup="multi")) == 1
     assert [row[1:] for row in seen] == [("TX", "hl"), (None, None)]
 

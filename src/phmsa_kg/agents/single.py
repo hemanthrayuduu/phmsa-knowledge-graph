@@ -39,6 +39,9 @@ from phmsa_kg.llm.trace import Trace, new_run_id
 
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 16000
+# The writer's reply carries its thinking at effort high and, for a state with many scored units, a long
+# brief: 16,000 cut off the largest. 21,000 is near the most the SDK sends without streaming (21,333).
+WRITER_MAX_TOKENS = 21_000
 MAX_ITERATIONS = 12  # replies the investigator's loop asks for at most
 PURPOSE = "investigation"  # the spend ceiling the investigator and the writer count against
 SETUP = "single"
@@ -154,7 +157,7 @@ async def _write(model_class: type[BaseModel], content: str, client: Any, trace:
     try:  # `calls.acreate` and not `messages.parse`: parse raises on a refused or cut-off reply before it is recorded
         response = await calls.acreate(
             client, purpose=PURPOSE, role="writer", trace=trace, prompt_version=WRITER, model=MODEL,
-            max_tokens=MAX_TOKENS, system=[{"type": "text", "text": prompt(WRITER), "cache_control": CACHE}],
+            max_tokens=WRITER_MAX_TOKENS, system=[{"type": "text", "text": prompt(WRITER), "cache_control": CACHE}],
             messages=[{"role": "user", "content": blocks}],
             output_config={"effort": WRITER_EFFORT,
                            "format": {"type": "json_schema", "schema": anthropic.transform_schema(model_class)}})

@@ -486,6 +486,8 @@ def test_writer_runs_at_high_effort():
     (writer,) = client.create_calls
     assert writer["model"] == "claude-haiku-5-5" and writer["output_config"]["effort"] == "high"
     assert writer["output_config"]["format"]["type"] == "json_schema"
+    # room for a large state's brief and its thinking, and still within what the SDK sends without streaming
+    assert writer["max_tokens"] == single.WRITER_MAX_TOKENS and 16_000 < single.WRITER_MAX_TOKENS <= 21_333
     (investigator,) = client.runner_calls
     assert investigator["model"] == "claude-haiku-5-5" and investigator["output_config"] == {"effort": "medium"}
     for call in (writer, investigator):
@@ -621,7 +623,7 @@ def test_an_unknown_model_ends_the_brief_with_one_line(monkeypatch, capsys):
 
     monkeypatch.setattr(single, "run_brief", unknown)
     monkeypatch.setattr(single, "answer", unknown)
-    assert cli.brief_command(SimpleNamespace(state="TX", system="hl", setup="single")) == 1
+    assert cli.brief_command(SimpleNamespace(state="TX", system="hl", setup="single", judge=False)) == 1
     assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
     assert cli.investigate_command(SimpleNamespace(question="Which?", as_of=None, setup="single")) == 1
     assert capsys.readouterr().err.strip() == "No prices for model 'claude-nope'"
