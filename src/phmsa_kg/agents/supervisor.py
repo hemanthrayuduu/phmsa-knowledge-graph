@@ -18,7 +18,7 @@ from phmsa_kg.llm import calls
 from phmsa_kg.llm.trace import Trace
 
 MAX_STEPS = 8
-VERSION = "supervisor-v1"
+VERSION = "supervisor-v2"
 EFFORT = "high"
 MAX_TOKENS = 4000
 Specialist = Literal["graph_analyst", "rules_expert", "compliance_checker"]
