@@ -223,6 +223,18 @@ def test_each_specialist_holds_only_its_tools():
         assert all(tool.to_dict().get("strict") is True for tool in call["tools"])
 
 
+def test_the_supervisor_knows_each_specialists_tools_by_name():
+    # without the tool names it wrote tasks as hand computations and Cypher, and the specialists followed them
+    text = supervisor.prompt(supervisor.VERSION)
+    sections = {name: text.index(f"- {name}:") for name in specialists.TOOLS}
+    ordered = sorted(sections, key=sections.get)
+    for number, name in enumerate(ordered):
+        end = sections[ordered[number + 1]] if number + 1 < len(ordered) else text.index("How to plan:")
+        held = text[sections[name]:end]
+        assert all(f"{tool}" in held for tool in specialists.TOOLS[name]), name
+    assert "name that tool in the task" in text and "not how to compute it" in text
+
+
 def test_the_writer_sees_only_the_question_and_the_ledger():
     client = FakeClient([reply(plan_json(step("s1"))), reply(draft_json())],
                         uses={"graph_analyst": [("rank_operators", RANK_TX)]},
@@ -287,7 +299,7 @@ def test_a_multi_agent_brief_is_checked_and_saved(monkeypatch):
     ((result, items, run),) = saved
     assert run["setup"] == "multi" and run["model"] == "claude-haiku-5-5"
     assert items == [item.model_dump() for item in ledger.items] and result["question"] == QUESTION
-    assert "supervisor-v1" in run["prompt_versions"] and "graph-analyst-v1" in run["prompt_versions"]
+    assert supervisor.VERSION in run["prompt_versions"] and "graph-analyst-v1" in run["prompt_versions"]
 
 
 def test_a_multi_agent_answer_for_any_question():
