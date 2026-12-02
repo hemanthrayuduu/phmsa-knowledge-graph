@@ -35,7 +35,7 @@ QUESTIONS_FILE = QA_DIR / "questions.jsonl"
 QUERIES_DIR = QA_DIR / "queries"
 GOLD_FILE = config.GOLD_FILE
 RESULTS_DIR = QA_DIR / "results"
-SETUPS = ("vector", "single", "multi")
+SETUPS = ("vector", "hybrid", "single", "multi")
 SUBSETS = ("dev", "full")
 PURPOSE = "qa"
 DEV_PER_CQ = 2
@@ -280,22 +280,26 @@ async def _run_all(setup: str, questions: list[Question], gold: dict[str, Any], 
 
 async def _with_setup(setup: str, questions: list[Question], gold: dict[str, Any], out: Path, driver: Any,
                       client: Any, embedder: Any) -> None:
-    """Run with the real setup: the vector baseline over `driver`, or an agent over the domain MCP server, opened once
-    for the whole run. No investigation is saved: a run writes nothing to the graph."""
+    """Run with the real setup: the vector or hybrid baseline over `driver`, or an agent over the domain MCP server,
+    opened once for the whole run. No investigation is saved: a run writes nothing to the graph."""
     if client is None:
         from phmsa_kg.llm.calls import make_async_client
 
         client = make_async_client()
-    if setup == "vector":
+    if setup in ("vector", "hybrid"):
         from phmsa_kg.embed import LocalEmbedder
         from phmsa_kg.evaluation import baseline
 
         embedder = embedder or LocalEmbedder()
+        corpus = baseline.Corpus.load(driver) if setup == "hybrid" else None
 
-        async def vector(text: str, run_id: str) -> Any:
+        async def retrieval(text: str, run_id: str) -> Any:
+            if corpus is not None:
+                return await baseline.hybrid_answer(text, client=client, driver=driver, embedder=embedder,
+                                                    corpus=corpus, run_id=run_id)
             return await baseline.vector_answer(text, client=client, driver=driver, embedder=embedder, run_id=run_id)
 
-        await _run_all(setup, questions, gold, vector, out)
+        await _run_all(setup, questions, gold, retrieval, out)
         return
     from phmsa_kg.agents import orchestrator, single
     from phmsa_kg.agents.mcp_client import open_tools
@@ -312,7 +316,7 @@ async def _with_setup(setup: str, questions: list[Question], gold: dict[str, Any
 
 def run(setup: str, questions: list[Question], *, driver: Any, gold: dict[str, Any] | None = None,
         answer: Answerer | None = None, client: Any = None, embedder: Any = None, out: Path | None = None) -> Path:
-    """Answer each question with `setup` (vector, single or multi), score it against the pinned gold, and write one
+    """Answer each question with `setup` (vector, hybrid, single or multi), score it against the pinned gold, and write one
     line a question to a results file: its answer, accuracy, cost (what the usage log holds under the run's ID) and
     latency. Every model call counts under the purpose `qa`, behind the spend guard. Refuses, before any call, when
     the database isn't the pinned build (WrongBuild). A question that fails is a wrong answer with its error; the

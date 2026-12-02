@@ -1088,7 +1088,7 @@ def main(argv: list[str] | None = None) -> int:
                                 help="overwrite an existing data/narrative-decision.json")
     qa_test = evaluation.add_parser("qa", help="test 6: answer the 80 questions with a setup and score them against "
                                                "gold answers pinned to one build")
-    qa_test.add_argument("--setup", choices=["vector", "single", "multi"], default="vector")
+    qa_test.add_argument("--setup", choices=["vector", "hybrid", "single", "multi"], default="vector")
     qa_test.add_argument("--subset", choices=["dev", "full"], default="dev",
                          help="dev: 16 questions, two for each CQ (default); full: all 80")
     qa_test.add_argument("--pin", action="store_true",

@@ -360,6 +360,67 @@ def test_the_baseline_prompt_is_a_versioned_file():
     assert (baseline.PROMPTS / "baseline-v1.md").read_text().strip()
 
 
+# --- the hybrid baseline ---
+
+NARRATIVE_DOCS = [{"iri": row["iri"], "text": row["text"], "report": f"2010000{n}", "system": "hl",
+                   "date": f"2010-01-0{n}", "state": "TX", "operator": f"ACME PIPE {n}", "operator_id": 100 + n}
+                  for n, row in enumerate(CHUNKS[:3], 1)]
+RULE_DOCS = [{"iri": CHUNKS[3]["iri"], "text": "rule text", "section": "195.452",
+              "title": "Pipeline integrity management.", "paragraph": f"{config.ID}cfr/49/195.452/c"}]
+
+
+def hybrid_driver():
+    def rows(query, parameters):
+        if "Build" in query:
+            return [{"id": "all-20261116T043705Z"}]
+        if "REPORTED_BY" in query:
+            return NARRATIVE_DOCS
+        if "HAS_TEXT" in query:
+            return RULE_DOCS
+        return [row for row in CHUNKS if row["index"] == parameters["index"]][:parameters["k"]]
+
+    return FakeDriver(rows)
+
+
+def test_the_hybrid_baseline_fuses_keyword_and_vector_rankings_and_shows_each_chunks_header():
+    client = FakeClient([drafted([])])
+    ledger = EvidenceLedger()
+    asyncio.run(baseline.hybrid_answer("Tell me about 20100003", k=2, client=client, driver=hybrid_driver(),
+                                       embedder=StubEmbedder(), ledger=ledger))
+    # the keyword search finds only the third narrative; the vector search ranks it third: together it comes first
+    assert [item.sources for item in ledger.items] == [[CHUNKS[2]["iri"]], [CHUNKS[0]["iri"]]]
+    assert {item.tool for item in ledger.items} == {"hybrid_search"}
+    assert ledger.items[0].values["text"] == ("Incident report 20100003, hazardous liquid, reported by ACME PIPE 3 "
+                                              "(operator ID 103) for 2010-01-03 in TX.\nchunk text 3")
+    assert ledger.items[0].values["report_number"] == "20100003" and ledger.items[0].values["operator_id"] == 103
+    assert ledger.items[0].values["date"] == "2010-01-03"  # so a claim can cite them: no digits come from a sentence
+    (call,) = client.calls
+    assert "keyword search" in call["system"][0]["text"] and call["output_config"]["effort"] == "medium"
+
+
+def test_a_rule_chunks_header_names_its_section_title_and_paragraph():
+    assert baseline.rule_header(RULE_DOCS[0]) == "49 CFR 195.452 Pipeline integrity management, paragraph (c)."
+    assert baseline.rule_header({**RULE_DOCS[0], "paragraph": f"{config.ID}cfr/49/195.452"}) == (
+        "49 CFR 195.452 Pipeline integrity management.")
+
+
+def test_a_hybrid_run_loads_the_corpus_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(qa, "current_state", lambda driver: state())
+    gold = gold_file(**{"cq1-01": ("list", ["a"], None), "cq1-02": ("list", ["a"], None)})
+    driver = hybrid_driver()
+    out = qa.run("hybrid", [question("cq1-01"), question("cq1-02")], driver=driver, gold=gold,
+                 client=FakeClient([drafted([]), drafted([])]), embedder=StubEmbedder(), out=tmp_path / "r.jsonl")
+    lines = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [line["setup"] for line in lines] == ["hybrid", "hybrid"] and all(not line["error"] for line in lines)
+    assert sum("REPORTED_BY" in query for query, _ in driver.queries) == 1
+    assert "chunk text" not in out.read_text()
+
+
+def test_the_hybrid_prompt_is_a_versioned_file():
+    assert baseline.HYBRID_VERSION == "hybrid-v1" and "hybrid" in qa.SETUPS
+    assert (baseline.PROMPTS / "hybrid-v1.md").read_text().strip()
+
+
 # --- the harness ---
 
 def test_runs_record_cost_and_latency(tmp_path, monkeypatch):

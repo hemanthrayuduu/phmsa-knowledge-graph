@@ -452,6 +452,7 @@ The backtest's target and baselines are described in ⑦ and in [spec 6.2](../de
 
 **Configurations compared on test 6:**
 - plain vector RAG over narratives and rule text (the baseline)
+- hybrid RAG: BM25 keyword and vector search merged by rank, with document headers (a second baseline, added to check the first wasn't a straw man)
 - single-agent GraphRAG
 - the full multi-agent system
 
