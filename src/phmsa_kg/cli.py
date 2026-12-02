@@ -654,12 +654,18 @@ def eval_test5_command(args: argparse.Namespace) -> int:
             print(f"Wrote {rows} rows to {config.ORDER_LABELS_FILE}: the outcome and where columns are for the "
                   "maintainer to fill in.")
             return 0
-        run = orders.cached_readings(cases, labels.read_texts())
-        predicted: dict[str, str] = {o.alleged_violation: o.outcome for kept in run.kept.values() for o in kept}
-        result = test5.run(labels.read_labels(), predicted, cases=cases,
+        texts = labels.read_texts()
+
+        def predicted_by(readings: orders.Extraction) -> dict[str, str]:
+            return {o.alleged_violation: o.outcome for kept in readings.kept.values() for o in kept}
+
+        run = orders.cached_readings(cases, texts)
+        result = test5.run(labels.read_labels(), predicted_by(run), cases=cases,
                            dropped=sum(len(found) for found in run.dropped.values()),
                            quote_checked=run.quotes_checked, missing=len(run.missing),
-                           name_candidates=run.name_candidates)
+                           name_candidates=run.name_candidates,
+                           tried={version: predicted_by(orders.cached_readings(cases, texts, version))
+                                  for version in orders.TRIED_VERSIONS})
     except (test5.SheetHasLabels, labels.BadLabel, FileNotFoundError) as failure:
         print(f"eval test5 stopped: {failure}", file=sys.stderr)
         return 1

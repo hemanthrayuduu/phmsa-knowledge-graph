@@ -116,3 +116,22 @@ def test_the_report_holds_counts_and_scores_only(tmp_path):
 def test_an_empty_run_does_not_divide_by_zero():
     result = test5.run({}, {}, cases=cases(), dropped=0, quote_checked=0)
     assert result.labeled == 0 and result.scores["macro"].f1 == 0.0
+
+
+def test_a_tried_prompt_is_scored_beside_the_current_one_with_the_tuning_caveat():
+    from phmsa_kg.extract.orders import VERSION
+
+    a, b = violation_iri("A-1", "195.452(h)"), violation_iri("B-2", "195.402(c)")
+    result = test5.run({a: "upheld", b: "withdrawn"}, {a: "upheld", b: "withdrawn"}, cases=cases(), dropped=0,
+                       quote_checked=2, tried={"order-outcomes-v9": {a: "withdrawn", b: "withdrawn"},
+                                               "order-outcomes-empty": {}})
+    assert set(result.tried) == {"order-outcomes-v9"}  # a prompt with no cached readings is left out
+    tried = result.tried["order-outcomes-v9"]
+    assert tried.scores["upheld"].f1 == 0.0 and tried.correct == 1 and tried.false_withdrawn == 1
+    assert result.current.correct == 2 and result.current.false_withdrawn == 0
+    report = test5.render(result)
+    assert "## Other prompts tried" in report and "| `order-outcomes-v9` | 0.33 |" in report
+    assert f"| `{VERSION}` (current) | 1.00 |" in report and "| 2 of 2 | 0 |" in report and "| 1 of 2 | 1 |" in report
+    assert "optimistic" in report
+    plain = test5.run({a: "upheld"}, {a: "upheld"}, cases=cases(), dropped=0, quote_checked=1)
+    assert plain.current is None and "## Other prompts tried" not in test5.render(plain)

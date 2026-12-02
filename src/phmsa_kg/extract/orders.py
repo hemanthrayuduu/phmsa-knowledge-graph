@@ -26,6 +26,9 @@ from phmsa_kg.snapshot.scrub import find_names
 MODEL = "claude-haiku-5-5"
 PURPOSE = "order-outcomes"
 VERSION = "order-outcomes-v1"  # the prompt's file name, and its version in every cache key
+# Prompts tried and not adopted, whose cached readings test 5 also scores. They were written after reading v1's errors
+# against the hand labels, so their scores on those labels are optimistic; neither beat v1 even so.
+TRIED_VERSIONS = ("order-outcomes-v2", "order-outcomes-v3")
 EFFORT = "low"
 MAX_TOKENS = 2000  # about 400 are used: one outcome and a quote for each alleged violation
 CACHE_NAME = "order-outcomes"
@@ -162,10 +165,11 @@ def extract(client: Any, cases: Sequence[Any], texts: dict[str, str], *, poll_se
     return _collect(cases, texts, results)
 
 
-def cached_readings(cases: Sequence[Any], texts: dict[str, str]) -> Extraction:
-    """The orders' readings from the result cache alone, for test 5: no client, and no cost."""
+def cached_readings(cases: Sequence[Any], texts: dict[str, str], version: str = VERSION) -> Extraction:
+    """The orders' readings under the prompt `version`, from the result cache alone, for test 5: no client, and no
+    cost."""
     cache = ResultCache(CACHE_NAME)
-    requests = requests_for(cases, texts, load_prompt())
+    requests = requests_for(cases, texts, load_prompt(version))
     results = {iri: hit for iri, params in requests.items()
-               if (hit := cache.get(cache.key_for(params, VERSION))) is not None}
+               if (hit := cache.get(cache.key_for(params, version))) is not None}
     return _collect(cases, texts, results)

@@ -26,3 +26,13 @@ Can a model read what a final order decided for each alleged violation? For each
 | macro | 0.59 | 0.74 | 0.60 | 130 |
 
 A labeled violation the model gave no checked outcome for counts as a miss for its label. The macro average over the outcomes with a labeled violation leaves out any outcome with none.
+
+## Other prompts tried
+
+| Prompt | Macro F1 | upheld F1 | withdrawn F1 | not decided F1 | Read as labeled | Wrongly read as withdrawn |
+|---|---|---|---|---|---|---|
+| `order-outcomes-v1` (current) | 0.60 | 0.80 | 0.32 | 0.67 | 91 of 130 | 16 |
+| `order-outcomes-v2` | 0.52 | 0.74 | 0.29 | 0.54 | 83 of 130 | 7 |
+| `order-outcomes-v3` | 0.56 | 0.79 | 0.29 | 0.62 | 89 of 130 | 7 |
+
+The other prompts were written after reading the current prompt's errors against these same hand labels, to stop the model reading a withdrawn or reduced penalty, or a withdrawn compliance order, as a withdrawn violation. Because they were tuned on the labels they are scored on, their scores here are optimistic, and a prompt is adopted only if it scores better even so. A fair measure of a change needs orders the prompt was not tuned on.

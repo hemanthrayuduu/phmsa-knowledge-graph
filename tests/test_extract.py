@@ -124,6 +124,8 @@ def test_order_requests_follow_the_request_rules():
     assert all(v.iri in content and v.citation in content for v in violations())
     assert content.index(violations()[-1].iri) < content.index(TEXT)  # the violations, then the text
     assert orders.VERSION == "order-outcomes-v1" and orders.PURPOSE == "order-outcomes"
+    assert orders.TRIED_VERSIONS == ("order-outcomes-v2", "order-outcomes-v3")
+    assert all(len(orders.load_prompt(version)) > 2000 for version in orders.TRIED_VERSIONS)
 
 
 def test_the_schema_is_a_closed_object_with_the_three_outcomes():
@@ -182,6 +184,7 @@ def test_a_stand_in_batch_runs_end_to_end():
     assert batch.created == 1 and again.kept == run.kept
     cached = orders.cached_readings(cases, texts)  # and test 5 reads them without any client
     assert cached.kept == run.kept
+    assert orders.cached_readings(cases, texts, "order-outcomes-v2").kept == {}  # another prompt's readings are apart
 
 
 def test_a_case_with_no_reply_is_listed_as_missing():
