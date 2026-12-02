@@ -113,6 +113,11 @@ SECTION_NUMBER = re.compile(r"\d+\.\d+")
 SECTION_REFERENCE = re.compile(r"(?:49\s*C\.?F\.?R\.?\s*)?(?<![\d.])(?P<number>19\d\.\d+)(?:\([A-Za-z0-9]+\))*")
 # "per 1,000 mile-years" is the unit of the project's rates, so the 1,000 isn't a figure either.
 RATE_UNIT = re.compile(r"\bper\s+1,?000\b", re.IGNORECASE)
+# An evidence ID written in a claim, "(E1)", is not the figure 1.
+EVIDENCE_ID = re.compile(r"\bE\d+\b")
+# A short label that the cited evidence holds as a string, like the decades "pre-1940" and "1940s": one word with a digit
+# and a letter or hyphen, and not a number, a date or an IRI. Written whole in a claim, it is a label, not a figure.
+LABEL = re.compile(r"(?=[^\s/:]*\d)(?=[^\s/:]*[A-Za-z-])[^\s/:]{2,40}")
 CLAIM_KEY = re.compile(r"rank -?\d+ (?:reason|rule) \d+")  # how a reason's or a rule's failure line begins
 ANSWER_KEY = re.compile(r"claim \d+")  # how an answer's claim's failure line begins
 CAVEAT_KEY = re.compile(r"caveat \d+")  # how a caveat's failure line begins
@@ -164,9 +169,18 @@ def _strings(items: list[EvidenceItem]) -> list[str]:
     return [leaf for item in items for leaf in _leaves(item.values) if isinstance(leaf, str)]
 
 
+def _without_labels(text: str, held: list[str]) -> str:
+    """`text` with each label that `held` holds, written whole (any case), blanked out."""
+    for label in sorted({value for value in held if LABEL.fullmatch(value) and not WHOLE_NUMBER.fullmatch(value)
+                         and not DATE.fullmatch(value)}, key=len, reverse=True):
+        text = re.sub(rf"(?<![\w-]){re.escape(label)}(?![\w-])", " ", text, flags=re.IGNORECASE)
+    return text
+
+
 def claim_figures(text: str, items: list[EvidenceItem]) -> tuple[list[Figure], list[str]]:
     """The figures in a claim, and the ISO dates it writes that none of `items` holds as a value. Not figures: the
-    dates, the rate unit's 1,000 and the rule references `items` name."""
+    dates, the rate unit's 1,000, the rule references `items` name, the labels they hold (a decade like 1940s) and the
+    evidence IDs."""
     held = _strings(items)
     missing = [day for day in DATE.findall(text)
                if not any(value == day or value.startswith(f"{day}T") for value in held)]
@@ -174,7 +188,8 @@ def claim_figures(text: str, items: list[EvidenceItem]) -> tuple[list[Figure], l
     def reference(found: re.Match[str]) -> str:
         return " " if _section_found(found.group("number"), items) else found.group("number")
 
-    text = SECTION_REFERENCE.sub(reference, RATE_UNIT.sub(" ", DATE.sub(" ", text)))
+    text = _without_labels(EVIDENCE_ID.sub(" ", DATE.sub(" ", text)), held)
+    text = SECTION_REFERENCE.sub(reference, RATE_UNIT.sub(" ", text))
     return [Figure(found["number"].replace(",", ""), bool(found["percent"])) for found in FIGURE.finditer(text)], missing
 
 

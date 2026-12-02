@@ -293,6 +293,23 @@ def test_a_number_is_matched_only_against_the_numbers_of_the_items_a_claim_cites
         assert labels(check_answer(answer(wrong), ledger)) == ["result"]  # a result's number too
 
 
+def test_a_label_the_evidence_holds_and_an_evidence_id_are_not_figures():
+    # these false failures emptied true answers at random: "the pre-1940 decade row" read as the number 1940, and
+    # "(E1)" as the number 1
+    ledger = EvidenceLedger("test-build")
+    rates = add(ledger, "incident_rates", {"system": "hl", "dimension": "decade"},
+                {"rows": [{"decade": "pre-1940", "incidents": 57, "rate": 0.46702},
+                          {"decade": "1940s", "incidents": 111, "rate": 0.45547}],
+                 "note": "3 made-up words"}, []).evidence_id
+    claims = [Claim(text="The pre-1940 decade row shows 57 incidents", evidence=[rates]),
+              Claim(text="The 1940s rate is 0.455 per 1,000 mile-years (E1)", evidence=[rates]),
+              Claim(text="The PRE-1940 rate rounds to 0.467, as E1 states", evidence=[rates]),
+              Claim(text="The 1950s rate is 0.455", evidence=[rates]),  # a decade the evidence doesn't hold
+              Claim(text="The 1940s row shows 58 incidents", evidence=[rates]),  # a label doesn't excuse a figure
+              Claim(text="3 incidents", evidence=[rates])]  # a digit inside a sentence is still no figure
+    assert labels(check_claims(claims, ledger)) == ["claim 4", "claim 5", "claim 6"]
+
+
 def test_alleged_must_sit_beside_the_violation_word():
     ledger = EvidenceLedger("test-build")
     cited = add(ledger, "enforcement_history", {"operator_id": 1},
