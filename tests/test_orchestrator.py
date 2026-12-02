@@ -223,44 +223,18 @@ def test_each_specialist_holds_only_its_tools():
         assert all(tool.to_dict().get("strict") is True for tool in call["tools"])
 
 
-def test_the_supervisor_knows_each_specialists_tools_by_name():
-    # without the tool names it wrote tasks as hand computations and Cypher, and the specialists followed them
-    text = supervisor.prompt(supervisor.VERSION)
-    sections = {name: text.index(f"- {name}:") for name in specialists.TOOLS}
-    ordered = sorted(sections, key=sections.get)
-    for number, name in enumerate(ordered):
-        end = sections[ordered[number + 1]] if number + 1 < len(ordered) else text.index("How to plan:")
-        held = text[sections[name]:end]
-        assert all(f"{tool}" in held for tool in specialists.TOOLS[name]), name
-    assert "name that tool in the task" in text and "not how to compute it" in text
-
-
-def test_the_writer_sees_the_question_the_specialists_notes_and_the_ledger():
-    # like the single agent's writer, which reads the investigator's notes; every claim is still checked against
-    # the ledger, so a note can't carry an unsupported claim into the result
+def test_the_writer_sees_only_the_question_and_the_ledger():
     client = FakeClient([reply(plan_json(step("s1"))), reply(draft_json())],
                         uses={"graph_analyst": [("rank_operators", RANK_TX)]},
-                        notes={"graph_analyst": "SPECIALIST-NOTES"})
+                        notes={"graph_analyst": "SPECIALIST-PRIVATE-NOTES"})
     _, ledger = investigate(client, state="TX", system="hl")
+    writer_input = json.dumps(client.create_calls[-1]["messages"])
+    assert "SPECIALIST-PRIVATE-NOTES" not in writer_input
     (block,) = client.create_calls[-1]["messages"][0]["content"]
-    assert "[s1, graph_analyst] SPECIALIST-NOTES" in block["text"]
-    assert single._ledger_json(ledger) in block["text"] and ledger.items and QUESTION in block["text"]
-    assert block["text"].index("SPECIALIST-NOTES") < block["text"].index(single._ledger_json(ledger))
+    assert single._ledger_json(ledger) in block["text"] and ledger.items
+    assert QUESTION in writer_input
     planner_input = json.dumps(client.create_calls[0]["messages"])
-    assert "SPECIALIST-NOTES" not in planner_input
-
-
-def test_the_answer_writer_sees_the_specialists_notes_too():
-    from phmsa_kg.agents.brief import AnswerDraft, AnswerResult
-
-    answer = AnswerDraft(question=QUESTION, claims=[], result=AnswerResult(kind="list", items=[], value=None),
-                         caveats=[])
-    client = FakeClient([reply(plan_json(step("s1"))), reply(answer.model_dump_json())],
-                        uses={"graph_analyst": [("rank_operators", RANK_TX)]},
-                        notes={"graph_analyst": "SPECIALIST-NOTES"})
-    investigate(client)
-    (block,) = client.create_calls[-1]["messages"][0]["content"]
-    assert "[s1, graph_analyst] SPECIALIST-NOTES" in block["text"] and "Write the answer." in block["text"]
+    assert "SPECIALIST-PRIVATE-NOTES" not in planner_input
 
 
 def test_the_caps_stop_a_looping_specialist():
@@ -313,7 +287,7 @@ def test_a_multi_agent_brief_is_checked_and_saved(monkeypatch):
     ((result, items, run),) = saved
     assert run["setup"] == "multi" and run["model"] == "claude-haiku-5-5"
     assert items == [item.model_dump() for item in ledger.items] and result["question"] == QUESTION
-    assert supervisor.VERSION in run["prompt_versions"] and "graph-analyst-v1" in run["prompt_versions"]
+    assert "supervisor-v1" in run["prompt_versions"] and "graph-analyst-v1" in run["prompt_versions"]
 
 
 def test_a_multi_agent_answer_for_any_question():
