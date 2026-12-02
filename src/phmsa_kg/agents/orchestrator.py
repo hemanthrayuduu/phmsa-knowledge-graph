@@ -1,8 +1,10 @@
-"""The multi-agent investigation: a supervisor plans, the specialists run the plan in waves, a writer sees only the
-question and the evidence ledger, and code checks and saves the result.
+"""The multi-agent investigation: a supervisor plans, the specialists run the plan in waves, a writer reports from the
+question, the specialists' notes and the evidence ledger, and code checks and saves the result.
 
 One event loop: the steps of a wave run under `asyncio.gather`-style concurrency, so evidence IDs follow the order
-the results come back. A step receives the notes of the steps it depends on; the writer never sees any notes. Three
+the results come back. A step receives the notes of the steps it depends on, and the writer receives every step's
+notes, as the single agent's writer receives the investigator's. Every claim the writer makes is still checked against
+the ledger, so a note can't carry an unsupported claim into the result. Three
 caps hold the whole investigation: `MAX_STEPS` in the plan, `MAX_TOOL_CALLS` across every specialist (the ledger counts
 them), and the specialists' turns each. All model calls go through `phmsa_kg.llm`, so the spend guard stops them.
 """
@@ -182,13 +184,13 @@ async def run_investigation(question: str, setup: str = SETUP, as_of: date | Non
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     day = as_of if as_of is not None or (state and system) else AS_OF_LATEST
     plan = await supervisor.plan_for(question, client, trace, day, state=state, system=system)
-    await run_plan(plan, tools, client, ledger, trace, day)
+    notes = notes_text(plan, await run_plan(plan, tools, client, ledger, trace, day))
     versions = _versions(plan)
     if state and system:
         await _ensure_ranking(tools, state, system, ledger, trace)
-        result: Brief | Answer = await _brief(question, ledger, client, trace)
+        result: Brief | Answer = await _brief(question, ledger, client, trace, notes)
     else:
-        result = await _answer(question, day or AS_OF_LATEST, ledger, client, trace)
+        result = await _answer(question, day or AS_OF_LATEST, ledger, client, trace, notes)
     if save:
         result.investigation = await single._save(tools, result, ledger, trace, versions, setup=SETUP)
     return result
@@ -213,13 +215,15 @@ async def _ensure_ranking(tools: ToolBox, state: str, system: str, ledger: Evide
         raise AgentFailed(f"The ranking for {state} {system} could not be recorded, so no brief can be checked.")
 
 
-NO_NOTES = "There are no notes: the evidence ledger below is everything there is."
+def notes_text(plan: Plan, notes: dict[str, str]) -> str:
+    """Each step's notes, in plan order, headed by the step and its specialist."""
+    return "\n".join(f"[{step.id}, {step.specialist}] {notes.get(step.id, '')}" for step in plan.steps)
 
 
-async def _brief(question: str, ledger: EvidenceLedger, client: Any, trace: Trace) -> Brief:
-    """The writer sees the question and the ledger only."""
-    content = f"Write the brief.\n\nQuestion: {question}\n\n{NO_NOTES}\n\nEvidence ledger (JSON):\n" \
-              f"{single._ledger_json(ledger)}"
+async def _brief(question: str, ledger: EvidenceLedger, client: Any, trace: Trace, notes: str) -> Brief:
+    """The writer sees the question, the specialists' notes and the ledger."""
+    content = (f"Write the brief.\n\nQuestion: {question}\n\nSpecialists' notes:\n{notes}\n\n"
+               f"Evidence ledger (JSON):\n{single._ledger_json(ledger)}")
     draft: BriefDraft = await single._write(BriefDraft, content, client, trace, None)
     failures = check_citations(draft, ledger)
     if failures:
@@ -228,9 +232,9 @@ async def _brief(question: str, ledger: EvidenceLedger, client: Any, trace: Trac
     return strip_failing(draft, failures, as_of=single.ranking_date(ledger), build_id=ledger.build_id)
 
 
-async def _answer(question: str, day: date, ledger: EvidenceLedger, client: Any, trace: Trace) -> Answer:
-    content = (f"Write the answer.\n\nQuestion: {question}\n\nAs of: {day.isoformat()}\n\n{NO_NOTES}\n\n"
-               f"Evidence ledger (JSON):\n{single._ledger_json(ledger)}")
+async def _answer(question: str, day: date, ledger: EvidenceLedger, client: Any, trace: Trace, notes: str) -> Answer:
+    content = (f"Write the answer.\n\nQuestion: {question}\n\nAs of: {day.isoformat()}\n\nSpecialists' notes:\n"
+               f"{notes}\n\nEvidence ledger (JSON):\n{single._ledger_json(ledger)}")
     draft: AnswerDraft = await single._write(AnswerDraft, content, client, trace, None)
     failures = check_answer(draft, ledger)
     if failures:

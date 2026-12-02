@@ -393,7 +393,7 @@ A Python orchestrator calls the Claude API. The roles were agreed in brainstormi
 | Graph analyst | Rankings, rates, communities, similar operators | Domain tools on Neo4j, and guarded `cypher` |
 | Rules expert | Rule sections, cross-references, definitions | Domain rule tools, and guarded `sparql` |
 | Compliance checker | Significance checks on the cited records | `check_significance`, `section_text`, `describe_record` |
-| Report writer | Turns evidence into the brief | None. It sees only the evidence ledger |
+| Report writer | Turns evidence into the brief | None. It sees the specialists' notes and the evidence ledger, and every claim must cite the ledger |
 
 **How it works:**
 - **Supervisor plan:** the supervisor returns a plan as structured output: steps, the specialist for each, their inputs and the dependencies between steps.
@@ -499,7 +499,7 @@ Build reports and evaluation reports are written from these traces.
 
 ### Query time
 
-![Figure 3. One question end to end: the supervisor plans; the graph analyst, rules expert and compliance checker call MCP tools whose results go straight into the evidence ledger; the report writer sees only the ledger; a code check verifies every citation before the brief returns to the planner.](figures/query-sequence.png)
+![Figure 3. One question end to end: the supervisor plans; the graph analyst, rules expert and compliance checker call MCP tools whose results go straight into the evidence ledger; the report writer reads the specialists' notes and the ledger; a code check verifies every citation before the brief returns to the planner.](figures/query-sequence.png)
 
 *Figure 3. CQ8 end to end. Steps 7 and 11 can run in parallel once step 6 returns the top causes.*
 
@@ -510,7 +510,7 @@ The steps in Figure 3, in plain words:
 3. **Rank (3–6).** The graph analyst calls `rank_operators` and `incident_rates` with `state=TX`, `system=hazardous_liquid` and an `as_of` date. The ranked rows, with the IRIs behind each number, go into the ledger as evidence items.
 4. **Rules (7–10).** The rules expert asks for the rule sections tied to those causes (for example corrosion control in Part 195), as worded on the `as_of` date, and follows their cross-references. Section IRIs and text excerpts go into the ledger.
 5. **Checks (11–14).** The compliance checker confirms which cited incidents count as significant and flags anything inconsistent.
-6. **Write (15–16).** The report writer receives only the ledger and returns a draft brief, with evidence IDs on every claim.
+6. **Write (15–16).** The report writer receives the specialists' notes and the ledger, and returns a draft brief with evidence IDs on every claim. The notes help it read the evidence. They are not evidence themselves: a claim backed only by a note fails the citation check.
 7. **Check citations (17).** Code runs the citation check. Failing claims go back once, then are dropped and listed.
 8. **Save and return (18–19).** The investigation is saved to the graph, and the brief goes back to the planner.
 
