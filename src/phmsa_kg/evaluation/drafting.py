@@ -214,9 +214,10 @@ def cq7(driver: Any) -> list[dict[str, Any]]:
                                      "WHERE chunks <= 3 RETURN i.system AS system, i.report_number AS report, "
                                      "o.name AS operator, toString(i.date) AS date ORDER BY system, report")
             if _is_company(r["operator"])]
-    return [_q(7, f"What cause is coded for the {SYSTEMS[r['system']]} incident {r['report']}, reported by "
-                  f"{r['operator']} for {r['date']}? Answer with the cause label, and cite the narrative chunks that "
-                  "support it as evidence.", "list", "cq7-cause.cypher", evidence="cq7-chunks.cypher",
+    return [_q(7, f"What specific cause is coded for the {SYSTEMS[r['system']]} incident {r['report']}, reported by "
+                  f"{r['operator']} for {r['date']}? Answer with the one specific cause label PHMSA coded (the "
+                  "sub-cause, not its broader cause category), and cite the narrative chunks that support it as "
+                  "evidence.", "list", "cq7-cause.cypher", evidence="cq7-chunks.cypher",
                system=r["system"], report=r["report"]) for r in pick(rows, 10, "cq7")]
 
 
