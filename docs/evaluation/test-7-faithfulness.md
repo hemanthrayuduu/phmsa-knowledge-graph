@@ -9,6 +9,11 @@ Judge `claude-haiku-5-5`, prompt `faithfulness-judge-v1`, purpose `judge`, one b
 
 The sheet holds the claim's label and its cited evidence as plain text, so each verdict can be judged against what the claim cites.
 
+**The briefs judged here are older than two later changes.** They were written on 2026-12-01. On 2026-12-02 the
+multi-agent supervisor's prompt changed (`supervisor-v2`), and the citation check stopped reading decade labels and
+evidence IDs as figures; see the test 6 report. Both changes affect how briefs are made and checked, so these figures
+describe the earlier version.
+
 Claims with no usable reply (refused or cut off): 0
 
 Spot check: the maintainer checked 30 claims. The judge matched exactly on 30 (100.0%), agreed on supported against less on 30 (100.0%), kappa 1.00. The sample is stratified by the judge's verdict (a third from each), so agreement and kappa describe that sample and are not estimates for all claims.
