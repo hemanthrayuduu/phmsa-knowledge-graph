@@ -7,9 +7,9 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 | [1. Data foundation](#1-data-foundation) | Oct 8 | Done |
 | [2. Design](#2-design) | Oct 25 | Done |
 | [3. First build: the slice](#3-first-build-the-slice) | Oct 26 | Done |
-| [4. Core complete](#4-core-complete) | Nov 9 | In progress |
-| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Built; live runs wait on the API key |
-| [6. Release 1.0](#6-release-10) | Dec 7 | In progress |
+| [4. Core complete](#4-core-complete) | Nov 9 | Done |
+| [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Done |
+| [6. Release 1.0](#6-release-10) | Dec 7 | Measured; the data release and the tag remain |
 
 ## 1. Data foundation
 
@@ -47,7 +47,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## 4. Core complete
 
-*Components ② to ⑦ for all the data. Target Nov 9.*
+*Components ② to ⑦ for all the data. Target Nov 9. Done.*
 
 - [x] Reproducible builds: dependencies installed from the lock file, the snapshot checked against its SHA256 sums, and the snapshot tag and code commit recorded in each build
 - [x] CI on small sample fixtures: two operators' data, built and checked in CI, and `make verify`, which re-derives the answers from the raw files
@@ -57,26 +57,26 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [x] Mileage by material
 - [x] Paragraphs, defined terms with their scope, and dated section versions
 - [x] The link checks as a build gate, with accepted baselines
-- [ ] GraphDB Free as the rules store (the loader is written; it runs once a license key is in `secrets/graphdb.license`)
+- [x] GraphDB Free as the rules store, loaded on 2026-11-30 (the rule tools fall back to rdflib without it)
 - [x] Provenance on every fact (a named graph per source, with PROV-O) and operator aliases
-- [ ] The manufacturer table, reviewed (a draft lookup is in place)
+- [x] The manufacturer table, reviewed: drafted by Claude and checked by the maintainer ([test 3](docs/evaluation/test-3-names.md))
 - [x] Per-mile rates, as-of features, an interpretable risk score and the risk-ranking backtest (test 1, [report](docs/evaluation/test-1-backtest.md))
 - [x] Graph analytics in Neo4j Graph Data Science: communities of companies with similar failure causes (CQ5), look-alike companies and the large-penalty check (CQ6), and the most central rule sections
-- [ ] The 200-narrative pilot (test 2) and the read-all decision
+- [x] The 200-narrative pilot (test 2) and the read-all decision: 89.4% of the checked findings were correct, under the 90% bar, so there is no read-all ([report](docs/evaluation/test-2-narratives.md))
 
 **Done when** CQ1 to CQ7 are answered from the graphs, the gates pass, test 1 is run, and test 2 is measured.
 
 ## 5. Second build: the agents
 
-*Components ⑧ to ⑩. Target Nov 16. Built and tested with a stand-in client; the live runs need the key.*
+*Components ⑧ to ⑩. Target Nov 16. Done.*
 
 - [x] The domain MCP server: 22 tools, with the free-form `cypher` and `sparql` tools guarded, and saved investigations (`saved_by`)
 - [x] The official Neo4j MCP server set up read-only, and the MCP clients page ([docs/mcp-clients.md](docs/mcp-clients.md))
-- [ ] The GraphDB MCP proxy against a live GraphDB (written; it waits on the license key)
+- [x] The GraphDB MCP proxy against a live GraphDB
 - [x] A single agent with the evidence ledger and the citation check
 - [x] The supervisor, three specialists and a report writer, on the same tools
-- [ ] The first live brief (it needs an Anthropic API key)
-- [ ] The first run of test 6, against plain vector search (the runner and the 80 questions exist; the questions wait on the hand review)
+- [x] Live briefs from both setups
+- [x] Test 6: the agents against vector and hybrid search on 80 reviewed questions ([report](docs/evaluation/test-6-questions.md))
 
 **Done when** CQ8 briefs work from both agent setups.
 
@@ -86,11 +86,10 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 - [x] The Streamlit planner app
 - [x] Hardening: a spend guard shared by every checkout, traces, a result cache, batches and a cost report
-- [x] A written comparison of the local deployment with a hosted one ([docs/evaluation/deployment-comparison.md](docs/evaluation/deployment-comparison.md)); its LLM spend section waits on the live runs
-- [x] Reports for tests 1, 3 and 4 in `docs/evaluation/`, with the manufacturer half of test 3 waiting on the table's review
-- [ ] Reports for tests 2, 5, 6 and 7 (the code is built; test 2 and 7 need the API key, test 5 needs the hand labels of the 30 final orders, and test 6 needs the reviewed questions)
-- [ ] The final-order outcomes (test 5)
-- [ ] Release notes and a published summary of the results
+- [x] A written comparison of the local deployment with a hosted one ([docs/evaluation/deployment-comparison.md](docs/evaluation/deployment-comparison.md)), measured on the release build
+- [x] Reports for all seven tests in `docs/evaluation/`
+- [x] The final-order outcomes: 103 hand-labelled outcomes in the graph, and test 5 scores the model against the labels
+- [x] Release notes ([docs/release-notes/1.0.md](docs/release-notes/1.0.md)) and the results in the README
 - [ ] The snapshot `data-2026-11` published as a release, and the version tagged 1.0
 
 ## Later
@@ -102,4 +101,4 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## Budget
 
-LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls, and the agents and the model-based tests are the only code that does. Every call goes through one spend guard that stops at $25. None has run live yet, so nothing has been spent.
+LLM spend is capped at $30 for the whole project. The plan projects about $6 on Claude Haiku 5.5 (see the [cost estimate](docs/architecture/architecture.md#cost)). The first slice makes no LLM calls, and the agents and the model-based tests are the only code that does. Every call goes through one spend guard that stops at $25. All the live runs together cost $6.71 ([costs](docs/evaluation/costs.md)).

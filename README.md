@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: the full incident network is built, the risk ranking is backtested, the graph analytics are done, and the MCP server, the agents and the planner app are built.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, a risk ranking is scored against a backtest, communities, look-alikes and central rules are computed in Neo4j, and a domain MCP server, agents for cited inspection briefs and a planner app are built and tested with a stand-in client (their live runs wait on an API key). The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates; loading the rules graph into GraphDB waits on a license key. The numbers are in [Results so far](#results-so-far), the design is in [docs/design](docs/design/design-spec.md), and the rest is on the [roadmap](ROADMAP.md).
+> **Status: built and measured; Release 1.0 is being prepared.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and what remains is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -28,7 +28,7 @@ PHMSA publishes four datasets that were never designed to work together. Linked 
 
 The [data profile](docs/data/data-profile.md) covers each source and the findings that shape the design, from repeated incident numbers to rule changes inside the test window.
 
-## Planned architecture
+## Architecture
 
 - **Rules graph (RDF and OWL in GraphDB):** 49 CFR sections, paragraphs, cross-references, defined terms and dated versions, validated with SHACL.
 - **Incident network (Neo4j):** companies, incidents, pipe mileage, enforcement cases and alleged violations, with graph data science for patterns and similarity.
@@ -38,7 +38,23 @@ The [data profile](docs/data/data-profile.md) covers each source and the finding
 
 Details: the [architecture](docs/architecture/architecture.md) and a plain-English [business overview](docs/business-overview.md).
 
-## Results so far
+## Results
+
+### The seven tests
+
+Every test has a report in [docs/evaluation](docs/evaluation/), and each report names its build, model and prompt versions. The live runs used Claude Haiku 5.5 and cost $6.71 in all ([costs](docs/evaluation/costs.md)).
+
+| Test | What it measures | Result |
+|---|---|---|
+| [1](docs/evaluation/test-1-backtest.md) | The risk ranking, made with data known at the end of 2021 and scored on 2022 to 2026-08-31 | nDCG@10 0.496: ahead of pipe miles (0.463) and the past per-mile rate (0.486), behind the past significant count (0.500) |
+| [2](docs/evaluation/test-2-narratives.md) | The model reading 200 incident narratives | Cause category macro F1 0.71; 84 of 94 checked findings correct (89.4%), under the 90% bar, so no finding enters the graph |
+| [3](docs/evaluation/test-3-names.md) | Name resolution | Operators: 95.2% recall at 100% precision on PHMSA's own spellings. Manufacturers: the rule-based draft keeps 76.3% of its names against the reviewed table, at 100% recall |
+| [4](docs/evaluation/test-4-significance.md) | Significance reasoning | The SHACL-AF rule and the OWL class agree with PHMSA's flag on 8,062 of 8,062 incidents |
+| [5](docs/evaluation/test-5-final-orders.md) | The model reading 30 final orders, against 130 hand labels | Macro F1 0.60 (upheld 0.80); the graph keeps the hand labels |
+| [6](docs/evaluation/test-6-questions.md) | 80 competency questions: the agents against text search | Single agent 0.92, multi-agent 0.91 (each the mean of two runs), hybrid search 0.05, vector search 0.01 |
+| [7](docs/evaluation/test-7-faithfulness.md) | Each brief claim against the evidence it cites, read by a judge model | Supported: multi-agent 86.1%, single agent 76.1%; the judge matched 13 of the maintainer's 17 blind marks |
+
+The scores of tests 6 and 7 are optimistic: general fixes were made after reading the first runs on the same questions and briefs, and each report says which. The [deployment comparison](docs/evaluation/deployment-comparison.md) sets the local deployment, measured on the release build, beside a hosted one.
 
 ### The full graph
 
@@ -56,10 +72,10 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 | Rule sections of Parts 191, 192 and 195, with their paragraphs | 419 sections, 3,687 paragraphs |
 | Defined terms, and dated versions of the sections | 169 terms, 1,163 versions |
 | Text chunks for vector search (8,028 narratives, and the rule paragraphs) | 8,628 narrative chunks, 3,813 rule chunks |
-| RDF triples, in one named graph per source with PROV-O provenance | 1,157,633 |
-| Neo4j | 132,153 nodes (including the chunks and a build marker), 179,148 relationships |
+| RDF triples, in one named graph per source with PROV-O provenance | 1,157,819 |
+| Neo4j | 132,193 nodes (including the chunks, a build marker and 40 saved investigations), 182,957 relationships |
 
-PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. Every build also measures eight join rates (incidents to mileage, citations to sections, paragraphs and rule versions, and others) and fails when one drops more than half a point below its accepted baseline; `build-report.md` explains each rate's difference from the data profile. The full build took 76 s and peaked at 1,364 MB of memory on an 8 GB laptop. [The deployment comparison](docs/evaluation/deployment-comparison.md) sets that and the tool latencies beside what a hosted deployment would cost.
+PHMSA's written definition of a significant incident runs as SHACL-AF rules. Its result agrees with PHMSA's own flag on all 8,062 incidents, and the build stops on any disagreement. Every build also measures eight join rates (incidents to mileage, citations to sections, paragraphs and rule versions, and others) and fails when one drops more than half a point below its accepted baseline; `build-report.md` explains each rate's difference from the data profile. The release build took 84 s and peaked at 1,130 MB of memory on an 8 GB laptop. [The deployment comparison](docs/evaluation/deployment-comparison.md) sets that and the tool latencies beside what a hosted deployment would cost.
 
 ### The risk ranking, backtested
 
@@ -80,7 +96,7 @@ On the easier question of whether a unit has any significant incident at all, pi
 
 ### Name resolution and significance (tests 3 and 4)
 
-[Test 3](docs/evaluation/test-3-names.md) looks up every operator name PHMSA writes, through the `find_operator` tool the agents use, and scores it against the operator ID the name was filed under. A lookup that finds several operators is called ambiguous and never picks one. The operator half of the report is done and holds counts and scores only. Its manufacturer half waits on the review of the draft table.
+[Test 3](docs/evaluation/test-3-names.md) looks up every operator name PHMSA writes, through the `find_operator` tool the agents use, and scores it against the operator ID the name was filed under. A lookup that finds several operators is called ambiguous and never picks one. These are the exact spellings the graph indexes, so its 95.2% recall at 100% precision is a ceiling; the report's variants (a legal suffix dropped, "&" for "and") try other spellings. The manufacturer half scores the rule-based draft table against the reviewed one, which Claude drafted and the maintainer checked: 76.3% precision and 100% recall.
 
 [Test 4](docs/evaluation/test-4-significance.md) compares the project's two definitions of a significant incident, the SHACL-AF rule and the OWL class `kg:SignificantIncident`, with PHMSA's flag. Both agree on all 8,062 incidents.
 
@@ -198,9 +214,9 @@ The domain MCP server (`phmsa-kg mcp serve`) offers 22 read-only tools over the 
 
 Two agent setups draft a cited inspection brief or answer a question, with Claude Haiku 5.5 and the domain tools only: a single agent, and a supervisor with three specialists and a report writer. Every tool result gets an evidence ID before the model sees it. Code then checks each claim against that evidence and removes whatever fails. The caveats are not checked. A spend guard shared by every checkout logs each call and stops at $25 of the $30 budget. The planner app (`make app`) asks a question through either setup and opens every cited record. It also reads saved investigations without an API key.
 
-All of this is tested with a stand-in client. No live brief has been written yet, because a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`, so there is no sample here. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.122, about one correct pick in eight.
+Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 they score 0.92 and 0.91. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
 
-Still to come, as the [roadmap](ROADMAP.md) lists: GraphDB (once a license key is in place), the live runs, the reviewed manufacturer table and hand labels, and the remaining test reports.
+What remains for Release 1.0 is on the [roadmap](ROADMAP.md): publishing the snapshot `data-2026-11` and tagging the version. The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits.
 
 ## Run it
 
