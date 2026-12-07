@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-> **Status: built and measured; Release 1.0 is being prepared.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and what remains is on the [roadmap](ROADMAP.md).
+> **Status: Release 1.0, built and measured.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and later work is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -216,7 +216,7 @@ Two agent setups draft a cited inspection brief or answer a question, with Claud
 
 Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 they score 0.92 and 0.91. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
 
-What remains for Release 1.0 is on the [roadmap](ROADMAP.md): publishing the snapshot `data-2026-11` and tagging the version. The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits.
+Release 1.0 is tagged `v1.0.0`, and its data is the snapshot `data-2026-11`. The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits, and the [roadmap](ROADMAP.md) lists later work.
 
 ## Run it
 

@@ -9,7 +9,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 | [3. First build: the slice](#3-first-build-the-slice) | Oct 26 | Done |
 | [4. Core complete](#4-core-complete) | Nov 9 | Done |
 | [5. Second build: the agents](#5-second-build-the-agents) | Nov 16 | Done |
-| [6. Release 1.0](#6-release-10) | Dec 7 | Measured; the data release and the tag remain |
+| [6. Release 1.0](#6-release-10) | Dec 7 | Done |
 
 ## 1. Data foundation
 
@@ -82,7 +82,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 
 ## 6. Release 1.0
 
-*Target Dec 7.*
+*Target Dec 7. Done.*
 
 - [x] The Streamlit planner app
 - [x] Hardening: a spend guard shared by every checkout, traces, a result cache, batches and a cost report
@@ -90,7 +90,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [x] Reports for all seven tests in `docs/evaluation/`
 - [x] The final-order outcomes: 103 hand-labelled outcomes in the graph, and test 5 scores the model against the labels
 - [x] Release notes ([docs/release-notes/1.0.md](docs/release-notes/1.0.md)) and the results in the README
-- [ ] The snapshot `data-2026-11` published as a release, and the version tagged 1.0
+- [x] The snapshot `data-2026-11` published as a release, and the version tagged 1.0
 
 ## Later
 
