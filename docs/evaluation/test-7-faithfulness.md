@@ -11,7 +11,7 @@ The sheet holds the claim's label and its cited evidence as plain text, so each 
 
 Claims with no usable reply (refused or cut off): 0
 
-Spot check: the sheet is not filled in yet.
+Spot check: the maintainer checked 17 claims. The judge matched exactly on 11 (64.7%), agreed on supported against less on 11 (64.7%), kappa 0.16. The sample is stratified by the judge's verdict (a third from each), so agreement and kappa describe that sample and are not estimates for all claims.
 
 ## Which briefs these are
 
@@ -38,4 +38,17 @@ The maintainer checked a sample of 30 claims from the first version, 10 from eac
 - **Second pass:** after seeing the judge's verdicts, the maintainer changed 20 marks, and the final marks matched the judge on all 30. That pass is not an independent check.
 - **The quote rule:** of the judge's 10 unsupported verdicts in that sample, 4 came from the rule that the judge's quote must be found in the cited evidence, not from its reading.
 
-A fresh sample of 30 claims from these briefs, stratified the same way, is for the maintainer to mark without seeing the judge's verdicts. The spot-check line above will report it.
+## This version's spot check
+
+The sheet holds 30 claims from these briefs, 10 from each of the judge's verdicts. The judge's verdicts stayed hidden while they were marked.
+
+- **The maintainer** marked 17: the 10 the judge called supported and 7 of the 10 it called partly. The spot-check line above reports these 17.
+  - All 10 supported verdicts matched.
+  - Of the 7 partly verdicts, the maintainer called 6 supported and 1 partly.
+  - None of the judge's unsupported claims is among the 17, so the line above says nothing about them.
+- **Claude** (`claude-opus-5-5`, the assistant that wrote this project's code, not the judge) read the other 13 at the maintainer's request, also without the judge's verdicts. These are the 10 claims the judge called unsupported and the other 3 it called partly. Claude called 12 supported and 1 partly, and the judge's verdict matched on none of the 13. This is a model's reading, not a human check, and the line above doesn't count it.
+- **The judge's own reading decided every verdict.** Every quote the judge gave for these 30 claims was found in the evidence, so the quote rule changed none of them.
+  - On 5 of the 10 claims it called unsupported, its quote is the line that states one of the claim's own facts.
+  - On 3 claims, each a reason given for one ranked unit, it quoted a line about another unit. The judge's message holds the claim and its evidence, but not which ranked unit the claim is about.
+
+Both readings suggest the judge is stricter than a person reading the same evidence, so the shares above are probably low. Thirty claims are too few to say by how much.
