@@ -1,13 +1,13 @@
 # LLM costs
 
-Spent in all: $6.60 over 7480 calls.
+Spent in all: $6.71 over 8108 calls.
 
 ## By purpose
 
 | Purpose | Cost |
 |---|---|
 | investigation | $1.38 |
-| judge | $0.19 |
+| judge | $0.29 |
 | narrative-pilot | $0.03 |
 | order-outcomes | $0.05 |
 | qa | $4.96 |
@@ -21,18 +21,19 @@ Spent in all: $6.60 over 7480 calls.
 | 2026-12-01 | $2.37 |
 | 2026-12-02 | $2.44 |
 | 2026-12-03 | $1.55 |
+| 2026-12-07 | $0.10 |
 
 ## By model
 
 | Model | Cost |
 |---|---|
-| claude-haiku-5-5 | $6.60 |
+| claude-haiku-5-5 | $6.71 |
 
 ## Tokens
 
 | Input | Output | Cache writes | Cache reads |
 |---|---|---|---|
-| 7,332,950 | 7,968,401 | 15,141,245 | 25,671,412 |
+| 9,225,312 | 7,990,757 | 15,143,107 | 26,254,218 |
 
 ## Runs
 
@@ -1402,6 +1403,7 @@ Spent in all: $6.60 over 7480 calls.
 | 20261203T045731Z-832c | 9 | 12 | 103.7 s |
 | 20261203T045910Z-bce7 | 6 | 17 | 115.4 s |
 | 20261203T050115Z-a025 | 8 | 3 | 60.9 s |
+| 20261207T045220Z-945b | 1 | 0 | 1.7 s |
 | diag-vector-cq1-05 | 1 | 0 | 2.2 s |
 | diag2-vector-cq1-05 | 1 | 0 | 4.0 s |
 | diag3-vector-cq7-09 | 1 | 0 | 5.6 s |
