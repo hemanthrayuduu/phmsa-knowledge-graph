@@ -71,6 +71,18 @@ def test_judge_requests_carry_the_claim_and_its_evidence():
     assert test7.judge_requests(judged(), describe) == requests  # the same on every run
 
 
+def test_a_ranking_claim_names_the_unit_it_is_about():
+    texts = [p["messages"][0]["content"] for p in test7.judge_requests(judged(), describe).values()]
+    reason = next(t for t in texts if "The incident had 2 fatalities." in t)
+    rule = next(t for t in texts if "Integrity management applies." in t)
+    claim = next(t for t in texts if "Two people died." in t)
+    for text in (reason, rule):  # a reason or a rule says nothing of its unit, so the judge is told which it is
+        assert text.startswith("About: the unit ranked 1 in the brief, operator ID 1 (ACME)\n\nClaim:\n")
+    assert claim.startswith("Claim:\n")  # an answer's claims stand on their own
+    assert "About:" in test7.load_prompt()  # and the prompt says what the line is for
+    assert test7.VERSION == "faithfulness-judge-v2"
+
+
 def test_a_verdict_without_a_locatable_quote_is_unsupported():
     evidence = "facts.fatalities: 2\ncriteria: fatality or injury [NAME] more"
 

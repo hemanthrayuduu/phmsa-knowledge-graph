@@ -122,27 +122,30 @@ def _evidence_text(ids: Sequence[str], ledger: EvidenceLedger, describe: Describ
     return "\n\n".join(blocks)
 
 
-def _claims(draft: BriefDraft | AnswerDraft) -> list[tuple[str, str, list[str]]]:
-    """(label, text, cited evidence IDs) of every claim that cites something."""
-    found: list[tuple[str, str, list[str]]] = []
+def _claims(draft: BriefDraft | AnswerDraft) -> list[tuple[str, str, list[str], str | None]]:
+    """(label, text, cited evidence IDs, the unit it is about) of every claim that cites something. A reason or a rule
+    of a brief's ranking doesn't say which unit it is about, so the unit goes with it; an answer's claim has none."""
+    found: list[tuple[str, str, list[str], str | None]] = []
     if isinstance(draft, BriefDraft):
         for unit in draft.ranking:
+            about = f"the unit ranked {unit.rank} in the brief, operator ID {unit.operator} ({unit.operator_name})"
             for n, reason in enumerate(unit.reasons):
-                found.append((f"rank {unit.rank} reason {n}", reason.text, reason.evidence))
+                found.append((f"rank {unit.rank} reason {n}", reason.text, reason.evidence, about))
             for n, rule in enumerate(unit.rules_to_check):
-                found.append((f"rank {unit.rank} rule {n}", f"Check {rule.section}: {rule.why}", rule.evidence))
+                found.append((f"rank {unit.rank} rule {n}", f"Check {rule.section}: {rule.why}", rule.evidence, about))
     else:
-        found += [(f"claim {n}", claim.text, claim.evidence) for n, claim in enumerate(draft.claims)]
+        found += [(f"claim {n}", claim.text, claim.evidence, None) for n, claim in enumerate(draft.claims)]
     return found
 
 
 def claims_of(briefs: Iterable[JudgedBrief], describe: Describe | None = None) -> list[JudgedClaim]:
     out: list[JudgedClaim] = []
     for judged in briefs:
-        for label, text, ids in _claims(judged.draft):
+        for label, text, ids, about in _claims(judged.draft):
             evidence = _evidence_text(ids, judged.ledger, describe)
             key = hashlib.sha256(json.dumps([judged.setup, judged.brief_id, label]).encode()).hexdigest()[:40]
-            message = f"Claim:\n{text}\n\nCited evidence:\n{evidence or '(none of the cited items is in the ledger)'}"
+            message = (f"About: {about}\n\n" if about else "") + (
+                f"Claim:\n{text}\n\nCited evidence:\n{evidence or '(none of the cited items is in the ledger)'}")
             out.append(JudgedClaim(f"j-{key}", judged.setup, f"{judged.brief_id} {label}", text, evidence, message))
     return out
 
