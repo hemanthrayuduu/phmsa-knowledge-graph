@@ -22,7 +22,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
   - 49 CFR Parts 192 and 195, with each section's change history
 - [x] Remove the names and contact details of the people who filed reports
 - [x] Profile every source and measure how the sources join ([data profile](docs/data/data-profile.md))
-- [x] Publish the snapshot as the release `data-2026-10`, with `data/SHA256SUMS` in git ([data/README.md](data/README.md))
+- [x] Publish the snapshot as the release `data-2026-10`, with `data/SHA256SUMS` in git ([data/README.md](data/README.md)). It has since been withdrawn: `data-2026-11` replaces it and removes names from the narratives
 
 ## 2. Design
 

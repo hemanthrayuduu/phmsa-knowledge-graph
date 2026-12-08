@@ -12,7 +12,7 @@ unzip data/phmsa-kg-data-2026-11.zip -d data
 (cd data && shasum -a 256 -c SHA256SUMS)
 ```
 
-This creates `data/raw/` with the files below. Most folders keep the publisher's file names. The exceptions are `raw/final_orders_sample/`, whose texts are named by case number (`<CPF>.txt`, with `manifest.csv` beside them), and `raw/ecfr_title49_versions/`, whose files are named by date. The eCFR folders hold files fetched by this project's own commands with names this project chose (`part-*.xml`, `versions-*.json`). [`snapshot.json`](snapshot.json) names the snapshot and says what each source's data is as of. The previous snapshot, `data-2026-10`, stays downloadable from its own release.
+This creates `data/raw/` with the files below. Most folders keep the publisher's file names. The exceptions are `raw/final_orders_sample/`, whose texts are named by case number (`<CPF>.txt`, with `manifest.csv` beside them), and `raw/ecfr_title49_versions/`, whose files are named by date. The eCFR folders hold files fetched by this project's own commands with names this project chose (`part-*.xml`, `versions-*.json`). [`snapshot.json`](snapshot.json) names the snapshot and says what each source's data is as of. The previous snapshot, `data-2026-10`, has been withdrawn: it was published before names were removed from the incident narratives, and `data-2026-11` replaces it.
 
 ## What is in the snapshot
 
