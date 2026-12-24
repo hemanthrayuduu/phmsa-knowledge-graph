@@ -1,0 +1,23 @@
+# How the planner page looks. The app and the hosted copy both start in this folder, so both read it.
+[server]
+enableStaticServing = true  # serves src/phmsa_kg/app/static, the page's own typeface
+
+[theme]
+base = "light"
+primaryColor = "#14303D"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F6"
+textColor = "#14303D"
+linkColor = "#1F6391"
+borderColor = "#CBD6DC"
+baseRadius = "6px"
+baseFontSize = 17
+font = "Overpass, sans-serif"
+headingFont = "Overpass, sans-serif"
+headingFontSizes = ["2.6rem", "1.55rem", "1.2rem"]
+headingFontWeights = [750, 700, 700]
+
+[[theme.fontFaces]]
+family = "Overpass"
+url = "app/static/overpass-latin.woff2"
+weight = "400 800"

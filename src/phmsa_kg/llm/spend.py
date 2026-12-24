@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ STOP_AT = 25.0  # dollars: nothing is sent once the log shows this much, so the 
 CEILINGS: dict[str, float] = {  # dollars, by purpose (the plan's budget table)
     "smoke": 0.50, "narrative-pilot": 0.25, "narrative-all": 3.00, "order-outcomes": 0.25,
     "investigation": 4.00, "judge": 0.50, "qa": 6.00,
+    "visitors": 10.00,  # questions asked on a public copy, which also has its own limits (`agents.allowance`)
 }
 CHARS_PER_TOKEN = 3  # a pessimistic count, so an estimate runs high
 
@@ -35,6 +37,29 @@ def purpose_as(purpose: str) -> Iterator[None]:
         yield
     finally:
         _PURPOSE_AS.reset(token)
+
+
+@dataclass
+class Tab:
+    """What the calls made inside a `tab` block cost, and the most they may."""
+
+    limit: float
+    spent: float = 0.0
+
+
+_TAB: ContextVar[Tab | None] = ContextVar("tab", default=None)
+
+
+@contextmanager
+def tab(limit: float = float("inf")) -> Iterator[Tab]:
+    """Add up every call made inside the block, in this task and the tasks it starts. `guard` refuses the call that
+    could pass `limit` dollars."""
+    opened = Tab(limit)
+    token = _TAB.set(opened)
+    try:
+        yield opened
+    finally:
+        _TAB.reset(token)
 
 
 def _counted_as(purpose: str) -> str:
@@ -117,6 +142,9 @@ def record(usage: Any, *, model: str, purpose: str, run_id: str, batch: bool = F
              "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None) or 0,
              "cost": cost}
     _append(entry)
+    one = _TAB.get()
+    if one is not None:
+        one.spent += cost
     return cost
 
 
@@ -146,6 +174,10 @@ def guard(estimate: float, purpose: str) -> None:
     purpose = _counted_as(purpose)
     if purpose not in CEILINGS:
         raise UnknownPurpose(f"{purpose!r} has no ceiling: add it to phmsa_kg.llm.spend.CEILINGS")
+    one = _TAB.get()
+    if one is not None and one.spent + estimate > one.limit:
+        raise BudgetExceeded(f"This question has cost ${one.spent:.2f} and the next call could cost ${estimate:.2f} "
+                             f"more, which passes its ${one.limit:.2f} limit. Nothing more was sent.")
     total = spent()
     if total + estimate >= STOP_AT:
         raise BudgetExceeded(f"The usage log {USAGE_LOG} shows ${total:.2f} spent and this call could cost "

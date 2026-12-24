@@ -121,8 +121,20 @@ def test_guard_refuses_past_a_purpose_ceiling():
 
 def test_ceilings_match_the_budget_table():
     assert spend.CEILINGS == {"smoke": 0.5, "narrative-pilot": 0.25, "narrative-all": 3.0, "order-outcomes": 0.25,
-                              "investigation": 4.0, "judge": 0.5, "qa": 6.0}
+                              "investigation": 4.0, "judge": 0.5, "qa": 6.0, "visitors": 10.0}
     assert spend.STOP_AT == 25.0
+
+
+def test_a_tab_adds_up_the_calls_inside_it_and_refuses_the_one_that_could_pass_its_limit():
+    with spend.tab(0.10) as tab:
+        spend.guard(0.10, "smoke")
+        cost = spend.record(usage(10, 20, 30, 40), model=MODEL, purpose="smoke", run_id="r1")
+        assert tab.spent == pytest.approx(cost) and cost > 0
+        with pytest.raises(spend.BudgetExceeded, match="This question"):
+            spend.guard(0.10, "smoke")
+    spend.guard(0.10, "smoke")  # outside the block only the purpose's own ceiling holds
+    spend.record(usage(10, 20, 30, 40), model=MODEL, purpose="smoke", run_id="r2")
+    assert tab.spent == pytest.approx(cost)
 
 
 def test_estimate_is_the_worst_case_and_batches_are_half():

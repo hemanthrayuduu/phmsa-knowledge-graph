@@ -11,12 +11,22 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import re
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date
 from typing import Any
 
 import anthropic
+import neo4j
 
-from phmsa_kg.agents import single, specialists, supervisor
+from phmsa_kg import config
+from phmsa_kg.agents import allowance, live, single, specialists, supervisor
+from phmsa_kg.agents.allowance import CountUnavailable, Left, LimitReached
 from phmsa_kg.agents.brief import (
     Answer,
     AnswerDraft,
@@ -28,6 +38,7 @@ from phmsa_kg.agents.brief import (
     strip_failing,
 )
 from phmsa_kg.agents.ledger import UNKNOWN, EvidenceLedger
+from phmsa_kg.agents.live import Job, Stopped
 from phmsa_kg.agents.mcp_client import ToolBox, open_tools
 from phmsa_kg.agents.single import PURPOSE, WRITER, AgentFailed, BudgetExceeded
 from phmsa_kg.agents.supervisor import MAX_STEPS, Plan, Step
@@ -35,18 +46,54 @@ from phmsa_kg.analytics.graph import AS_OF_LATEST
 from phmsa_kg.llm import spend
 from phmsa_kg.llm.calls import make_async_client
 from phmsa_kg.llm.trace import Trace, new_run_id
+from phmsa_kg.mcp_server.evidence_graph import EvidenceGraph
+from phmsa_kg.mcp_server.graph_tools import GraphTools
+from phmsa_kg.mcp_server.memory import Memory
+from phmsa_kg.mcp_server.record_tools import RecordTools, kind_of
 
 SETUP = "multi"
 SETUPS = ("single", "multi")
 
 STOP_AT = spend.STOP_AT
 
-__all__ = ["MAX_STEPS", "STOP_AT", "AgentFailed", "BudgetExceeded", "NoApiKey", "ask", "describe", "recall",
-           "run_investigation", "run_plan", "spent"]
+PUBLIC = "PHMSA_KG_PUBLIC"  # set to 1 where strangers can reach the app: it saves nothing, and its questions are limited
+QUESTION_LENGTH = 300  # characters: the longest question a visitor of a public copy may ask
+AT_ONCE = 2  # questions a public copy works on at the same time
+
+__all__ = ["MAX_STEPS", "QUESTION_LENGTH", "STOP_AT", "AgentFailed", "BudgetExceeded", "Job", "LimitReached",
+           "LiveQuestionsOff", "NoApiKey", "Stopped", "ask", "begin", "describe", "follow", "graph_of", "left", "listed",
+           "openable", "opened", "overview", "public", "question_for", "recall", "run_investigation", "run_plan", "spent",
+           "stop"]
 
 
 class NoApiKey(RuntimeError):
     """A live question needs an Anthropic API key, and there is none."""
+
+
+class LiveQuestionsOff(RuntimeError):
+    """This copy can't take a live question now, and the reason, in words for the visitor."""
+
+
+_places = threading.BoundedSemaphore(AT_ONCE)
+_jobs = live.Jobs()
+
+
+def public() -> bool:
+    """Whether strangers can reach this copy, so that what they ask has to be limited."""
+    return os.environ.get(PUBLIC, "").strip().lower() in ("1", "true", "yes")
+
+
+def left(visitor: str) -> Left:
+    """What a visitor of a public copy may still ask today. Without a key, or a place to keep the count, it is
+    nothing."""
+    counted = allowance.configured()
+    if counted is None or not config.anthropic_key():
+        return Left(0, "Live questions are off on this copy. The ready-made answers are open.")
+    try:
+        return counted.left(visitor)
+    except CountUnavailable as failure:
+        print(f"The count of visitors' questions can't be read: {failure}", file=sys.stderr)
+        return Left(0, "Live questions can't be taken right now. The ready-made answers are open.")
 
 
 def spent() -> float:
@@ -55,12 +102,54 @@ def spent() -> float:
 
 
 def ask(question: str, setup: str = SETUP, as_of: date | None = None, state: str | None = None,
-        system: str | None = None) -> dict[str, Any]:
-    """A live question for the app, with a state and system for a brief. Returns the checked result and its ledger as
-    plain data. Raises NoApiKey without a key (before any network call), BudgetExceeded at the spend stop."""
-    ledger = EvidenceLedger()
+        system: str | None = None, *, visitor: str = "", tell: Callable[[str, Any], None] | None = None) -> dict[str, Any]:
+    """A live question for the app, with a state and system for a brief. Returns the checked result, its ledger, what
+    it cost in dollars and the seconds it took, as plain data. `tell` hears how it goes (`EvidenceLedger`).
+
+    Raises NoApiKey without a key (before any network call) and BudgetExceeded at the spend stop. In a public copy the
+    question counts for `visitor`, nothing is saved, and LimitReached or LiveQuestionsOff says why it can't start."""
+    if not public():
+        with spend.tab() as tab:
+            return _asked(question, setup, as_of, state, system, tell, tab, save=True)
+    counted = allowance.configured()
+    if counted is None or not config.anthropic_key():
+        raise LiveQuestionsOff(left(visitor).reason)
+    if len(question) > QUESTION_LENGTH:
+        raise LiveQuestionsOff(f"Keep the question under {QUESTION_LENGTH} characters.")
+    if not _places.acquire(blocking=False):
+        raise LiveQuestionsOff("Other visitors' questions are being answered right now. Try again in a minute.")
     try:
-        result = asyncio.run(run_investigation(question, setup, as_of, state=state, system=system, ledger=ledger))
+        try:
+            hold = counted.take(visitor)
+        except CountUnavailable as failure:
+            print(f"The count of visitors' questions can't be kept: {failure}", file=sys.stderr)
+            raise LiveQuestionsOff("Live questions can't be taken right now. The ready-made answers are open."
+                                   ) from failure
+        counts = False  # as one of the visitor's questions: not when it failed, but yes when they gave it up
+        with spend.purpose_as("visitors"), spend.tab(allowance.PER_QUESTION) as tab:
+            try:
+                answer = _asked(question, setup, as_of, state, system, tell, tab, save=False)
+                counts = True
+                return answer
+            except Stopped:
+                counts = True
+                raise
+            finally:
+                try:
+                    counted.settle(hold, visitor, tab.spent, counts)
+                except CountUnavailable as failure:  # the hold stays, so the day counts the question at its worst
+                    print(f"A question's cost couldn't be counted: {failure}", file=sys.stderr)
+    finally:
+        _places.release()
+
+
+def _asked(question: str, setup: str, as_of: date | None, state: str | None, system: str | None,
+           tell: Callable[[str, Any], None] | None, tab: spend.Tab, save: bool) -> dict[str, Any]:
+    ledger = EvidenceLedger(tell=tell)
+    started = time.monotonic()
+    try:
+        result = asyncio.run(run_investigation(question, setup, as_of, state=state, system=system, ledger=ledger,
+                                               save=save))
     except anthropic.AuthenticationError:
         raise NoApiKey("The Anthropic API rejected the key it was given (a 401). Check ANTHROPIC_API_KEY or the "
                        "profile or token in use.") from None
@@ -71,7 +160,34 @@ def ask(question: str, setup: str = SETUP, as_of: date | None = None, state: str
                        "the environment or in .env; an `ant auth login` profile or ANTHROPIC_AUTH_TOKEN also work."
                        ) from None
     return {"kind": "brief" if isinstance(result, Brief) else "answer", "result": result.model_dump(),
-            "ledger": [item.model_dump() for item in ledger.items]}
+            "ledger": [item.model_dump() for item in ledger.items], "cost": tab.spent,
+            "seconds": time.monotonic() - started}
+
+
+def begin(question: str, setup: str = SETUP, as_of: date | None = None, state: str | None = None,
+          system: str | None = None, *, title: str = "", visitor: str = "") -> str:
+    """Start a live question apart from the page that asks it, and return its ID for `follow`. The job's answer is
+    what `ask` returns, with the question and its graph; its failure is what `ask` raises."""
+    def work(tell: live.Tell) -> dict[str, Any]:
+        answer = ask(question, setup, as_of, state, system, visitor=visitor, tell=tell)
+        return {**answer, "question": question, "graph": graph_of(answer["result"], answer["ledger"])}
+
+    return _jobs.begin(title or question, work)
+
+
+def follow(name: str) -> Job | None:
+    """A question that was begun, or None when this copy no longer holds it."""
+    return _jobs.follow(name)
+
+
+def stop(name: str) -> None:
+    """Give a question up. It ends at its next step, and counts as asked."""
+    _jobs.stop(name)
+
+
+def question_for(state: str, system: str) -> str:
+    """The question a brief for a state and system answers."""
+    return single.default_question(state, system)
 
 
 def recall(operator_id: int, k: int = 5) -> list[dict[str, Any]]:
@@ -91,13 +207,73 @@ def recall(operator_id: int, k: int = 5) -> list[dict[str, Any]]:
     return asyncio.run(work())
 
 
-def describe(iri: str) -> dict[str, Any]:
-    """A record's allow-listed properties, as the `describe_record` tool returns them (an evidence item)."""
-    async def work() -> dict[str, Any]:
-        async with open_tools() as tools:
-            return _item_of(await tools.peek("describe_record", {"iri": iri}))
+@contextmanager
+def _graph() -> Iterator[GraphTools]:
+    uri, user, password = config.neo4j_settings()
+    with neo4j.GraphDatabase.driver(uri, auth=(user, password)) as driver:
+        yield GraphTools(driver)
 
-    return asyncio.run(work())
+
+BRIEF_FOR = re.compile(r"Which (hazardous liquid|gas transmission) units in ([A-Z]{2}) should inspectors look at first, "
+                       r"and which rules should they check\?")  # `single.default_question`
+OVERVIEW = """
+CALL () { MATCH (i:Incident) RETURN count(i) AS incidents }
+CALL () { MATCH (c:EnforcementCase) RETURN count(c) AS cases }
+CALL () { MATCH (s:Section) RETURN count(s) AS rules }
+CALL () { MATCH (o:Operator) RETURN count(o) AS operators }
+RETURN incidents, cases, rules, operators
+"""
+RANKED = "MATCH (r:RiskAssessment) RETURN DISTINCT r.system AS system, r.state AS state ORDER BY system, state"
+
+
+def overview() -> dict[str, Any]:
+    """What the graph holds, for the app's first page: how many incidents, cases, rules and operators, and the states
+    that have a ranking, for each system. A read of the database only."""
+    with _graph() as graph:
+        (counts, ranked), _ = graph._read(lambda tx: (tx.run(OVERVIEW).data(), tx.run(RANKED).data()))
+    states: dict[str, list[str]] = {}
+    for row in ranked:
+        states.setdefault(row["system"], []).append(row["state"])
+    return {**counts[0], "states": states}
+
+
+def listed() -> list[dict[str, Any]]:
+    """The investigations the agents saved, the newest of each question, the multi-agent one first. A brief for a
+    state and system carries them as `state` and `system`. A read of the database only."""
+    with _graph() as graph:
+        rows = Memory(graph).listed()
+    names = {name: system for system, name in single.SYSTEM_NAMES.items()}
+    chosen: dict[str, dict[str, Any]] = {}
+    for row in sorted(rows, key=lambda row: row["setup"] != SETUP):  # stable: the newest first within a setup
+        kept = chosen.setdefault(row["question"], dict(row))
+        found = BRIEF_FOR.fullmatch(row["question"])
+        if found:
+            kept |= {"system": names[found[1]], "state": found[2]}
+    return sorted(chosen.values(), key=lambda row: row["created_at"], reverse=True)
+
+
+def graph_of(result: dict[str, Any], ledger: list[dict[str, Any]]) -> dict[str, Any]:
+    """The records behind a result and the links between them (`EvidenceGraph.of`). A read of the database only."""
+    with _graph() as graph:
+        return EvidenceGraph(graph).of(result, ledger)
+
+
+def opened(iri: str) -> dict[str, Any] | None:
+    """One saved investigation with its ledger, or None. A read of the database only."""
+    with _graph() as graph:
+        return Memory(graph).opened(iri)
+
+
+def openable(iri: str) -> bool:
+    """Whether `describe` knows this kind of record. A score, a cause or a community has no record to open."""
+    return kind_of(iri) is not None
+
+
+def describe(iri: str) -> dict[str, Any]:
+    """A record's allow-listed properties, an evidence item: what the `describe_record` tool returns, read without
+    starting the tool server, which takes seconds."""
+    with _graph() as graph:
+        return RecordTools(graph).describe_record(iri).model_dump()
 
 
 def _item_of(result: Any) -> dict[str, Any]:
@@ -182,10 +358,13 @@ async def run_investigation(question: str, setup: str = SETUP, as_of: date | Non
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     day = as_of if as_of is not None or (state and system) else AS_OF_LATEST
     plan = await supervisor.plan_for(question, client, trace, day, state=state, system=system)
+    ledger.tell("plan", plan)
     await run_plan(plan, tools, client, ledger, trace, day)
     versions = _versions(plan)
     if state and system:
         await _ensure_ranking(tools, state, system, ledger, trace)
+    ledger.tell("write", None)
+    if state and system:
         result: Brief | Answer = await _brief(question, ledger, client, trace)
     else:
         result = await _answer(question, day or AS_OF_LATEST, ledger, client, trace)

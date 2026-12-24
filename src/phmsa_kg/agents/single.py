@@ -248,6 +248,7 @@ async def run_brief(question: str, state: str, system: str, client: Any = None, 
         ledger.build_id = build_id
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     notes = await investigate(question, state, system, tools, client, ledger, trace)
+    ledger.tell("write", None)
     draft = await write_brief(question, ledger, notes, client, trace=trace)
     failures = check_citations(draft, ledger)
     if failures:
@@ -274,6 +275,7 @@ async def answer(question: str, as_of: date | None = None, client: Any = None, t
     ledger = ledger if ledger is not None else EvidenceLedger()
     trace = Trace(run_id or new_run_id(), PURPOSE, build_id=ledger.build_id)
     notes = await explore(question, day, tools, client, ledger, trace)
+    ledger.tell("write", None)
     draft = await write_answer(question, day, ledger, notes, client, trace=trace)
     failures = check_answer(draft, ledger)
     if failures:

@@ -169,6 +169,24 @@ def test_recall_says_when_the_build_differs():
 
 # --- in Neo4j ----------------------------------------------------------------------------------------------------
 
+def test_the_list_of_saved_investigations_names_each_and_reads_no_result():
+    listed = [{"iri": "i1", "question": "Which first?", "setup": "multi", "created_at": "2026-12-01T00:00:00+00:00"}]
+    driver = ReadDriver({memory.LISTED: listed, BUILD: [{"id": SAVED_BUILD}]})
+    assert memory.Memory(GraphTools(driver)).listed() == listed
+    assert "brief_json" not in memory.LISTED and "ledger_json" not in memory.LISTED
+
+
+def test_one_saved_investigation_opens_with_its_result_and_ledger():
+    row = {"iri": "i1", "question": "Which first?", "setup": "multi", "as_of": "2026-08-31", "build_id": "earlier",
+           "created_at": "2026-12-01T00:00:00+00:00", "saved_by": "agent", "brief_json": json.dumps(checked_answer()),
+           "ledger_json": json.dumps(ledger_items())}
+    opened = memory.Memory(GraphTools(ReadDriver({memory.OPENED: [row], BUILD: [{"id": SAVED_BUILD}]}))).opened("i1")
+    assert opened["result"] == checked_answer() and opened["ledger"] == ledger_items()
+    assert opened["earlier_build"] is True and "brief_json" not in opened
+    nothing = memory.Memory(GraphTools(ReadDriver({memory.OPENED: [], BUILD: [{"id": SAVED_BUILD}]})))
+    assert nothing.opened("i1") is None
+
+
 def _save(driver, run_id: str, question: str = "What about Marshall?", saved_by: str = "agent") -> str:
     marshall = incident_iri("hl", "20100181")
     ledger = [{"evidence_id": "E1", "tool": "operator_profile", "arguments": {}, "build_id": SAVED_BUILD, "values": {},
@@ -297,3 +315,21 @@ def test_load_makes_investigation_iri_unique_and_relinking_never_scans_every_nod
 
     walk(plan)
     assert not any("AllNodesScan" in name for name in operators), operators
+
+
+@pytest.mark.neo4j
+def test_the_list_is_the_newest_of_each_question_and_setup_newest_first_without_client_saves(neo4j_driver, tiny_facts):
+    nodes, rels = to_rows(tiny_facts, {}, MAPPING)
+    load(nodes, rels, neo4j_driver, MAPPING)
+    saved = [_save(neo4j_driver, "test-list-1", "Which first?"), _save(neo4j_driver, "test-list-2", "Which first?"),
+             _save(neo4j_driver, "test-list-3", "Another?"), _save(neo4j_driver, "test-list-4", "A client's?", "client")]
+    with neo4j_driver.session() as session:
+        for day, iri in zip((1, 3, 2, 4), saved, strict=True):
+            session.run("MATCH (i:Investigation {iri: $iri}) SET i.created_at = $at", iri=iri,
+                        at=f"2026-12-0{day}T00:00:00+00:00").consume()
+    try:
+        listed = memory.Memory(GraphTools(neo4j_driver)).listed()
+        assert [row["iri"] for row in listed] == [saved[1], saved[2]]
+    finally:
+        for iri in saved:
+            _delete(neo4j_driver, iri)

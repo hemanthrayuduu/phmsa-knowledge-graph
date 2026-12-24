@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -22,10 +22,13 @@ class EvidenceItem(BaseModel):
 
 class EvidenceLedger:
     """One investigation's evidence. The server's items carry no ID (it answers many clients); the ledger numbers them
-    in the order they come back. `build_id` is the build of the first item, unless it is given."""
+    in the order they come back. `build_id` is the build of the first item, unless it is given. `tell`, when given,
+    hears how the investigation goes, so that a page can show it: ("plan", the plan), ("evidence", an item) for each
+    result, and ("write", None) before the writer starts."""
 
-    def __init__(self, build_id: str = UNKNOWN):
+    def __init__(self, build_id: str = UNKNOWN, tell: Callable[[str, Any], None] | None = None):
         self.build_id = build_id
+        self.tell = tell or (lambda what, detail: None)
         self.items: list[EvidenceItem] = []
         self.tool_calls = 0  # every tool call of the investigation, recorded or not: the cap counts these
 
@@ -37,6 +40,7 @@ class EvidenceLedger:
         if self.build_id == UNKNOWN:
             self.build_id = item.build_id
         self.items.append(item)
+        self.tell("evidence", item)
         return item
 
     @classmethod

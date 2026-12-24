@@ -1,0 +1,45 @@
+.graph {
+  --ink: #14303d; --pipe: #b7c5cd; --stage: #f1f5f6; --marker: #ffc629; --flare: #d23b2a; --steel: #35719f;
+  --rule: #2a7656; --quiet: #7d909b;
+  color: var(--ink); font-family: Overpass, sans-serif; font-size: 15px; line-height: 1.4;
+}
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 8px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key svg { width: 18px; height: 18px; overflow: visible; }
+.more {
+  margin-left: auto; padding: 5px 12px; border: 1px solid var(--ink); border-radius: 6px; background: #fff;
+  color: var(--ink); font: inherit; cursor: pointer;
+}
+.more:hover { background: var(--stage); }
+.stage { display: block; width: 100%; background: var(--stage); border-radius: 6px; }
+.pipe { stroke: var(--pipe); stroke-width: 4; stroke-linecap: round; }
+.pipe.asked { stroke-width: 7; }
+.node { cursor: pointer; outline: none; }
+.shape { stroke: var(--ink); stroke-width: 1.5; }
+.node text { fill: var(--ink); font-size: 12px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.node .halo { stroke: var(--stage); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.node .light { fill: #fff; }
+.node:hover .shape, .node:focus-visible .shape, .node.chosen .shape { stroke-width: 4; }
+.question .shape { fill: var(--ink); }
+.operator .shape { fill: var(--marker); }
+.risk .shape { fill: #fff; }
+.incident .shape { fill: var(--flare); }
+.case .shape { fill: var(--steel); }
+.rule .shape { fill: var(--rule); }
+.other .shape { fill: var(--quiet); }
+.dim { opacity: 0.2; }
+.pipe.lit { stroke: var(--ink); }
+.card { min-height: 72px; padding: 12px 2px 0; }
+.card h4 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.card p { margin: 0 0 6px; max-width: 70ch; }
+.card dl { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 8px; }
+.card dl div { display: flex; gap: 6px; }
+.card dt { color: #4d6573; }
+.card dd { margin: 0; font-weight: 600; }
+.card ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.card li button {
+  padding: 0; border: 0; background: none; color: #1f6391; font: inherit; text-align: left; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer;
+}
+.graph button:focus-visible, .graph a:focus-visible { outline: 3px solid var(--marker); outline-offset: 2px; }
+.graph a { color: #1f6391; }

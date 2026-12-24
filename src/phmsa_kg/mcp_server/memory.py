@@ -65,6 +65,21 @@ ORDER BY i.created_at DESC, i.iri LIMIT $k
 
 LEDGER = "MATCH (i:Investigation {iri: $iri}) RETURN i.ledger_json AS ledger_json"
 
+# What the agents saved, for a page to list, newest first: the newest of each question and setup, and no client's.
+LISTED = """
+MATCH (i:Investigation) WHERE i.saved_by = 'agent'
+WITH i ORDER BY i.created_at DESC, i.iri
+WITH i.question AS question, i.setup AS setup, collect(i)[0] AS newest
+RETURN newest.iri AS iri, question, setup, newest.created_at AS created_at
+ORDER BY created_at DESC, iri
+"""
+
+OPENED = """
+MATCH (i:Investigation {iri: $iri}) WHERE i.saved_by = 'agent'
+RETURN i.iri AS iri, i.question AS question, i.setup AS setup, i.as_of AS as_of, i.build_id AS build_id,
+       i.created_at AS created_at, i.saved_by AS saved_by, i.brief_json AS brief_json, i.ledger_json AS ledger_json
+"""
+
 
 class InvestigationRefused(ValueError):
     """What was given can't be saved as an investigation, and why."""
@@ -194,3 +209,20 @@ class Memory:
         not a tool, and no model is given it. An empty list when there is no such investigation."""
         rows, _ = self.graph._read(lambda tx: tx.run(LEDGER, iri=iri).data())
         return json.loads(rows[0]["ledger_json"] or "[]") if rows else []
+
+    def listed(self) -> list[dict[str, Any]]:
+        """The investigations the agents saved, the newest of each question and setup, without their results. Code
+        reads it for the app; it is not a tool."""
+        rows, _ = self.graph._read(lambda tx: tx.run(LISTED).data())
+        return rows
+
+    def opened(self, iri: str) -> dict[str, Any] | None:
+        """One investigation the agents saved, as `recall_investigations` shapes it, with its ledger; None when there
+        is no such one. Code reads it for the app; it is not a tool."""
+        rows, build = self.graph._read(lambda tx: tx.run(OPENED, iri=iri).data())
+        if not rows:
+            return None
+        row = dict(rows[0])
+        row["result"] = json.loads(row.pop("brief_json") or "null")
+        row["ledger"] = json.loads(row.pop("ledger_json") or "[]")
+        return {**row, "earlier_build": row["build_id"] != build}
