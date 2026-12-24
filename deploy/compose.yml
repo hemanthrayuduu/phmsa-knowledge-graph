@@ -1,0 +1,15 @@
+# The hosted copy, run on this machine to test it with the limits planned for hosting: http://127.0.0.1:8502
+# Live questions work when it is given a key: docker compose --env-file .env -f deploy/compose.yml up -d --build
+name: phmsa-hosted
+
+services:
+  planner:
+    image: phmsa-kg-hosted
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PHMSA_KG_ALLOWANCE: /srv/phmsa-kg/data/cache/allowance.json  # a hosted copy keeps it outside the container
+    ports:
+      - "127.0.0.1:8502:8501"
+    cpus: 1.5
+    mem_limit: 3g

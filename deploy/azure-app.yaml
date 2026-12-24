@@ -1,0 +1,50 @@
+# The hosted copy on Azure Container Apps: one replica at most, and none when nobody is visiting.
+# deploy/README.md says how to fill in the ${...} values. The filled-in copy holds the API key: delete it after use.
+location: ${LOCATION}
+identity:
+  type: UserAssigned
+  userAssignedIdentities:
+    "${PULL_IDENTITY_ID}": {}
+properties:
+  environmentId: ${ENVIRONMENT_ID}
+  configuration:
+    activeRevisionsMode: Single
+    secrets:
+      - name: anthropic-api-key
+        value: ${ANTHROPIC_API_KEY}
+    registries:
+      - server: ${REGISTRY}
+        identity: ${PULL_IDENTITY_ID}
+    ingress:
+      external: true
+      targetPort: 8501
+      transport: http
+      allowInsecure: false
+  template:
+    scale:
+      minReplicas: 0
+      maxReplicas: 1
+      rules:
+        - name: visitors
+          http:
+            metadata:
+              concurrentRequests: "100"
+    containers:
+      - name: planner
+        image: ${REGISTRY}/phmsa-kg-hosted:${TAG}
+        resources: {cpu: 1.5, memory: 3Gi}
+        env:
+          - name: ANTHROPIC_API_KEY
+            secretRef: anthropic-api-key
+          - name: PHMSA_KG_ALLOWANCE  # the count of visitors' questions, which outlives the container
+            value: https://${STORAGE}.blob.core.windows.net/allowance/count.json
+          - name: AZURE_CLIENT_ID
+            value: ${PULL_IDENTITY_CLIENT_ID}
+        probes:  # the page answers once Neo4j does
+          - type: Startup
+            httpGet: {path: /_stcore/health, port: 8501}
+            periodSeconds: 5
+            failureThreshold: 60
+          - type: Readiness
+            httpGet: {path: /_stcore/health, port: 8501}
+            periodSeconds: 10

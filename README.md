@@ -4,6 +4,8 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
+**[Try the live planner](https://phmsa-planner.nicebush-ce3acaaa.canadacentral.azurecontainerapps.io/).** Open a state's inspection brief, or ask a question in plain English, and see the records behind the answer as a graph. No sign-up; each visitor can ask 5 questions a day. The first visit after a quiet spell takes about 25 seconds to start.
+
 > **Status: Release 1.0, built and measured.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and later work is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
@@ -212,7 +214,7 @@ Three queries in [queries/browser/](queries/browser/) draw the results as graphs
 
 The domain MCP server (`phmsa-kg mcp serve`) offers 22 read-only tools over the graphs, and one write, `save_investigation`. Every result is an evidence item with its source IRIs. The free-form `cypher` and `sparql` tools are guarded: one read statement, 50 rows, and no write, no `LOAD CSV`, no `SERVICE`. The [MCP clients page](docs/mcp-clients.md) shows how to connect Claude Desktop to it, to the official Neo4j server and to GraphDB.
 
-Two agent setups draft a cited inspection brief or answer a question, with Claude Haiku 5.5 and the domain tools only: a single agent, and a supervisor with three specialists and a report writer. Every tool result gets an evidence ID before the model sees it. Code then checks each claim against that evidence and removes whatever fails. The caveats are not checked. A spend guard shared by every checkout logs each call and stops at $25 of the $30 budget. The planner app (`make app`) asks a question through either setup and opens every cited record. It also reads saved investigations without an API key.
+Two agent setups draft a cited inspection brief or answer a question, with Claude Haiku 5.5 and the domain tools only: a single agent, and a supervisor with three specialists and a report writer. Every tool result gets an evidence ID before the model sees it. Code then checks each claim against that evidence and removes whatever fails. The caveats are not checked. A spend guard shared by every checkout logs each call and stops at $25 of the $30 budget. The planner app (`make app`) makes a state's inspection brief or asks a question through either setup. It shows the agents' steps as they work, and then the answer with a graph of the records behind it, each of which opens. It also reads saved investigations without an API key. [deploy/README.md](deploy/README.md) says how to host a public copy with limited questions.
 
 Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 they score 0.92 and 0.91. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
 
@@ -291,6 +293,7 @@ src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader,
   llm/                     the one path to the API: prices, spend guard, traces, batches, cost report
   evaluation/              the tests: names, significance, narratives, orders, questions, judge
   app/                     the planner app (Streamlit)
+deploy/                    a hosted copy of the planner app in one container, and how to put it on Azure
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
 queries/                   SPARQL and Cypher for the competency questions; browser/ has Neo4j Browser queries
 benchmark/                 the 80 questions with gold answers, the narrative pilot sample, final-order labels

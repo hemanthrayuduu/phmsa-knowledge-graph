@@ -98,7 +98,7 @@ This section records what the code does today, so the rest of the document can b
 - **Saved investigations:** an `Investigation` node holds the question, the checked result, the evidence ledger and PROV-O properties, and links `ABOUT` its operators and `CITES` the records its claims cite. Each carries `saved_by`: `agent` when the project's agents save it after their own citation check, `client` when an MCP client saves it through `save_investigation`. Recall leaves client saves out unless asked, and flags an investigation made on an earlier build. A rebuild relinks saved investigations from their stored lists.
 - **Agents:** a single agent, and a supervisor with three specialists (graph analyst, rules expert, compliance checker) and a report writer. They use the domain server's tools only, and each specialist holds only its own. The official Neo4j MCP server runs read-only and is for people exploring the graph. The agents never use it, because of the limit described under [Security and privacy](#security-and-privacy).
 - **Spend guard:** `phmsa_kg.llm` is the one path to the API. One usage log, shared by every checkout, prices each call (cache writes, cache reads, prompts over 100,000 tokens and batches included). Nothing is sent once the logged spend reaches $25, or when a call would pass its purpose's ceiling. See [Cost](#cost).
-- **Planner app (⑩):** the Streamlit app serves 127.0.0.1:8501, asks a question through the orchestrator (single or multi-agent), draws the brief or answer with every cited record opening from the ledger, and lists saved investigations. Saved investigations read without an API key.
+- **Planner app (⑩):** the Streamlit app serves 127.0.0.1:8501, asks a question through the orchestrator (single or multi-agent), draws the brief or answer with a graph of the records behind it, and lists saved investigations. Every cited record opens from the ledger. Saved investigations read without an API key.
 
 ---
 
@@ -425,10 +425,10 @@ A Python orchestrator calls the Claude API. The roles were agreed in brainstormi
 
 A small Streamlit app has three parts:
 - a question box
-- the ranked brief
+- the ranked brief, or the answer, beside a graph of the records behind it
 - an evidence panel where every citation opens the underlying record (incident report, enforcement case or rule text)
 
-It talks only to the orchestrator, which runs the single agent or the supervisor. A second tab lists saved investigations, and those read without an API key. A live question stops when the logged spend reaches the cap. For exploration without the agents, **other MCP clients** (for example Claude Desktop) connect straight to the MCP layer.
+It talks only to the orchestrator, which runs the single agent or the supervisor. The first page also opens saved investigations, which need no API key. A live question runs apart from the page, so a reload comes back to it, and stops when the logged spend reaches the cap. A public copy (`PHMSA_KG_PUBLIC=1`) limits questions by visitor, day and month, and saves none ([deploy/README.md](../../deploy/README.md)). For exploration without the agents, **other MCP clients** (for example Claude Desktop) connect straight to the MCP layer.
 
 **Status:** Agreed (Streamlit, [D18](#key-decisions), and the planner persona).
 

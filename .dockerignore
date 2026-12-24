@@ -1,0 +1,17 @@
+# Only what the hosted images need goes to the build: no data, secrets, private files or environments.
+*
+!src
+!ontology
+!queries
+!.streamlit
+!requirements.lock
+!pyproject.toml
+!README.md
+!LICENSE
+!deploy/serve.py
+!deploy/start.py
+!deploy/neo4j.conf
+!deploy/build/neo4j.dump
+!deploy/build/rules
+**/__pycache__
+**/*.egg-info
