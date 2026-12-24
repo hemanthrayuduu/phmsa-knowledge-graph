@@ -88,6 +88,7 @@ def test_build_stops_before_reading_an_unverified_snapshot(tmp_path):
 
 def test_build_json_records_the_snapshot_and_the_code(tmp_path, monkeypatch, tiny_facts):
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "read_narratives", lambda *args: {})  # no raw file is read
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts)
     result = build_slice(build_dir=tmp_path, operators=iter([11169]), load_neo4j=False)  # even a one-shot iterable
     record = json.loads((result.out_dir / "build.json").read_text())

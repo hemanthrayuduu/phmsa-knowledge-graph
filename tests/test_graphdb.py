@@ -15,6 +15,7 @@ from phmsa_kg.snapshot.verify import load_snapshot
 def built_tiny(tmp_path, monkeypatch, tiny_facts_with_cases):
     monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "none.json")
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "read_narratives", lambda *args: {})  # no raw file is read
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
     monkeypatch.setattr(build_module, "_load_neo4j", lambda *args: (True, "loaded (stand-in)"))  # not the shared database
     return tmp_path

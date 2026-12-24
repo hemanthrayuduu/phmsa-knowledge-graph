@@ -13,6 +13,7 @@ from phmsa_kg.validate.gate import GateFailed
 def test_failed_build_keeps_latest(tmp_path, monkeypatch, tiny_facts_with_cases):
     monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "none.json")  # independent of the repository's baselines
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "read_narratives", lambda *args: {})  # no raw file is read
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
     good = build_slice(build_dir=tmp_path, load_neo4j=False)
     assert (good.out_dir / "build-report.md").exists()
@@ -32,6 +33,7 @@ def test_link_gate_applies_to_the_full_build_only(tmp_path, monkeypatch, tiny_fa
     baselines.write_text(json.dumps({"citation_to_section": {"value": "0.9900"}}))  # tiny facts link 2 of 3
     monkeypatch.setattr(config, "LINK_BASELINES", baselines)
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "read_narratives", lambda *args: {})  # no raw file is read
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: tiny_facts_with_cases)
     builds = tmp_path / "build"
     partial = build_slice(build_dir=builds, load_neo4j=False)  # a slice's rates are reported, not gated
@@ -48,6 +50,7 @@ def test_link_gate_applies_to_the_full_build_only(tmp_path, monkeypatch, tiny_fa
 def _stub_build(tmp_path, monkeypatch, facts):
     monkeypatch.setattr(config, "LINK_BASELINES", tmp_path / "none.json")
     monkeypatch.setattr(build_module, "verify_snapshot", lambda data_dir, sources: load_snapshot())
+    monkeypatch.setattr(build_module, "read_narratives", lambda *args: {})  # no raw file is read
     monkeypatch.setattr(build_module, "build_facts", lambda *args, **kwargs: facts)
 
 
