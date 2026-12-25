@@ -10,6 +10,7 @@
 !LICENSE
 !deploy/serve.py
 !deploy/start.py
+!deploy/load.sh
 !deploy/neo4j.conf
 !deploy/build/neo4j.dump
 !deploy/build/rules

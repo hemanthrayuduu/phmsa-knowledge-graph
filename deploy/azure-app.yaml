@@ -40,11 +40,12 @@ properties:
             value: https://${STORAGE}.blob.core.windows.net/allowance/count.json
           - name: AZURE_CLIENT_ID
             value: ${PULL_IDENTITY_CLIENT_ID}
-        probes:  # the page answers once Neo4j does
+        probes:  # the page answers once Neo4j does. A visitor waits for these, so they are often.
           - type: Startup
             httpGet: {path: /_stcore/health, port: 8501}
-            periodSeconds: 5
-            failureThreshold: 60
+            periodSeconds: 1
+            failureThreshold: 240
           - type: Readiness
             httpGet: {path: /_stcore/health, port: 8501}
-            periodSeconds: 10
+            periodSeconds: 2
+            failureThreshold: 5

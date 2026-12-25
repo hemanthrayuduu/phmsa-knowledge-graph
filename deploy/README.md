@@ -67,11 +67,12 @@ The compose file takes `ANTHROPIC_API_KEY` from `.env`, and live questions spend
 
 ## Put it on Azure Container Apps
 
-`azure-app.yaml` describes the app: at most one copy, and none when nobody is visiting. It fits an *express* environment, which bills by use only and allows one container in an app.
+`azure-app.yaml` describes the app: at most one copy, and none when nobody is visiting. It runs in either type of environment, both billed by use. After a stop, an *express* one answered the next visitor in about 13 seconds, and a *standard* one (`WorkloadProfiles`) in 30 to 56, in five tries each. Only a standard one can have a custom domain, so with an express one, let the domain forward to the app's address. Name the type when you create it.
 
 ```sh
-export LOCATION=canadacentral TAG=1.0.0-3 REGISTRY=<name>.azurecr.io STORAGE=<a storage account name nobody has>
-docker buildx build --platform linux/amd64 -f deploy/Dockerfile -t $REGISTRY/phmsa-kg-hosted:$TAG --push .
+export LOCATION=canadacentral TAG=1.0.0-4 REGISTRY=<name>.azurecr.io STORAGE=<a storage account name nobody has>
+docker buildx build --platform linux/amd64 -f deploy/Dockerfile --provenance=false . \
+  --output type=image,name=$REGISTRY/phmsa-kg-hosted:$TAG,push=true,compression=zstd,force-compression=true,oci-mediatypes=true
 az group create -n rg-phmsa-kg -l $LOCATION
 az containerapp env create -n cae-phmsa-kg -g rg-phmsa-kg -l $LOCATION --environment-mode Express --logs-destination none
 az identity create -n id-phmsa-kg-pull -g rg-phmsa-kg -l $LOCATION
@@ -87,14 +88,30 @@ az role assignment create --role "Storage Blob Data Contributor" --scope <the co
 
 export PULL_IDENTITY_ID=<the identity's resource ID> PULL_IDENTITY_CLIENT_ID=<its clientId>
 export ENVIRONMENT_ID=<the environment's resource ID>
-(umask 077; set -a; . ./.env; set +a; envsubst < deploy/azure-app.yaml > /tmp/azure-app.yaml)   # holds the API key
+export ANTHROPIC_API_KEY=$(sed -nE 's/^ANTHROPIC_API_KEY=[[:space:]]*([^[:space:]]+).*/\1/p' .env)
+(umask 077; envsubst < deploy/azure-app.yaml > /tmp/azure-app.yaml)   # holds the API key
 az containerapp create -n phmsa-planner -g rg-phmsa-kg --yaml /tmp/azure-app.yaml
-rm /tmp/azure-app.yaml
+rm /tmp/azure-app.yaml; unset ANTHROPIC_API_KEY
 ```
 
-The command prints the public address. For a later version, push a new tag and run `az containerapp update` with the same file. The app stops about five minutes after the last visitor leaves, and the next visit then waits about 25 seconds while it starts. An open tab counts as a visitor.
+The command prints the public address. For a later version, push a new tag and run `az containerapp update` with the same file. The app stops about five minutes after the last visitor leaves, and the next visit then waits while it starts, and up to about 10 seconds more for the first page. An open tab counts as a visitor.
 
-The code in an express environment can use the pull identity, so give that identity no role but the two above.
+The app's own code can use the pull identity, so give that identity no role but the two above.
+
+**To use your own domain in a standard environment,** for example `pipelines.example.com`, add two records where the domain's DNS is kept:
+
+| Type | Name | Value |
+|---|---|---|
+| CNAME | `pipelines` | the app's address, without `https://` |
+| TXT | `asuid.pipelines` | the output of `az containerapp show -n phmsa-planner -g rg-phmsa-kg --query properties.customDomainVerificationId -o tsv` |
+
+The CNAME must point straight at the app: a proxy in between, such as Cloudflare's, stops the certificate from being issued or renewed. Then add the domain, with a free certificate that Azure renews:
+
+```sh
+az containerapp hostname add -n phmsa-planner -g rg-phmsa-kg --hostname pipelines.example.com
+az containerapp hostname bind -n phmsa-planner -g rg-phmsa-kg --hostname pipelines.example.com \
+  --environment cae-phmsa-kg --validation-method CNAME
+```
 
 **To turn live questions off,** take the count's address away; the saved answers stay open:
 
