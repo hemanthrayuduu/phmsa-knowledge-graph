@@ -4,7 +4,7 @@ A knowledge graph of U.S. pipeline safety, built from public data published by t
 
 The goal is a tool that helps a safety regulator decide where to inspect next, where every answer traces back to the source records and to the exact rule paragraphs involved.
 
-**[Try the live planner](https://phmsa-planner.nicebush-ce3acaaa.canadacentral.azurecontainerapps.io/).** Open a state's inspection brief, or ask a question in plain English, and see the records behind the answer as a graph. No sign-up; each visitor can ask 5 questions a day. The first visit after a quiet spell takes about 25 seconds to start.
+**[Try the live planner](https://hemanthrayuduu.github.io/phmsa-knowledge-graph/).** Open a state's inspection brief, or ask a question in plain English, and see the records behind the answer as a graph. No sign-up; each visitor can ask 5 questions a day. The first visit after a quiet spell takes about 20 seconds to start.
 
 > **Status: Release 1.0, built and measured.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and later work is on the [roadmap](ROADMAP.md).
 

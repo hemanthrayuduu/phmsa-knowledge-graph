@@ -98,6 +98,12 @@ The command prints the public address. For a later version, push a new tag and r
 
 The app's own code can use the pull identity, so give that identity no role but the two above.
 
+**A shorter address:** `pages/` is one small page that opens the app, published with GitHub Pages at https://hemanthrayuduu.github.io/phmsa-knowledge-graph/. It says what the app is, and stays on screen while a stopped app starts. If the app's address changes, change it in `pages/index.html`, commit, and publish the folder again:
+
+```sh
+git push origin "$(git subtree split --prefix deploy/pages):refs/heads/gh-pages"
+```
+
 **To use your own domain in a standard environment,** for example `pipelines.example.com`, add two records where the domain's DNS is kept:
 
 | Type | Name | Value |
