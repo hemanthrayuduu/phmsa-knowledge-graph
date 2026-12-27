@@ -1,0 +1,350 @@
+{
+ "build": "all-20261201T000822Z",
+ "checksums": {
+  "assessments": "18e2f616d7afac5f",
+  "communities": "a3958834c0d3f7d8",
+  "lookalikes": "d1b99a1503c237c4"
+ },
+ "neo4j": {
+  "build": "all-20261201T000822Z",
+  "loaded_at": "2026-12-01T00:09:26.13Z"
+ },
+ "questions": {
+  "fresh-ambiguous-1": {
+   "candidates": {
+    "31325": 4,
+    "40971": 1
+   },
+   "kind": "ambiguous"
+  },
+  "fresh-ambiguous-2": {
+   "candidates": {
+    "1682": 1,
+    "18386": 5
+   },
+   "kind": "ambiguous"
+  },
+  "fresh-cq1-1": {
+   "items": [
+    "192.465",
+    "192.723"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq1-2": {
+   "items": [
+    "192.625"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq1-3": {
+   "items": [
+    "195.303",
+    "195.305",
+    "195.406"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq1-4": {
+   "items": [
+    "191.1",
+    "191.21",
+    "192.14"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq2-1": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "fresh-cq2-2": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "fresh-cq2-3": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "fresh-cq2-4": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "fresh-cq3-1": {
+   "items": [
+    "195.52",
+    "191.15",
+    "191.5",
+    "192.805",
+    "195.54"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq3-2": {
+   "items": [
+    "195.402",
+    "195.446",
+    "195.52"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq3-3": {
+   "items": [
+    "195.440",
+    "195.452",
+    "195.402",
+    "192.605",
+    "195.52"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq3-4": {
+   "items": [
+    "192.605",
+    "192.805",
+    "199.202"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq4-1": {
+   "items": [],
+   "kind": "number",
+   "places": 3,
+   "value": 0.7256454344021969
+  },
+  "fresh-cq4-2": {
+   "items": [],
+   "kind": "number",
+   "value": 48
+  },
+  "fresh-cq4-3": {
+   "items": [],
+   "kind": "number",
+   "places": 3,
+   "value": 0.4426372762527934
+  },
+  "fresh-cq4-4": {
+   "items": [],
+   "kind": "number",
+   "value": 35
+  },
+  "fresh-cq5-1": {
+   "items": [
+    "12408",
+    "12498",
+    "12874",
+    "13063",
+    "13769",
+    "19730",
+    "2620",
+    "2704",
+    "2748",
+    "31451",
+    "31604",
+    "32163",
+    "4280"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq5-2": {
+   "items": [
+    "14210",
+    "15007",
+    "15518",
+    "15931",
+    "18484",
+    "22655",
+    "31978"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq5-3": {
+   "items": [],
+   "kind": "number",
+   "value": 3
+  },
+  "fresh-cq5-4": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "fresh-cq6-1": {
+   "items": [
+    "26049",
+    "39043",
+    "31663"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq6-2": {
+   "items": [
+    "10012",
+    "15014",
+    "31627"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq6-3": {
+   "items": [],
+   "kind": "yes_no",
+   "value": true
+  },
+  "fresh-cq6-4": {
+   "items": [],
+   "kind": "yes_no",
+   "value": false
+  },
+  "fresh-cq7-1": {
+   "items": [
+    "NON-THREADED CONNECTION FAILURE"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq7-2": {
+   "items": [
+    "EXTERNAL CORROSION"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq7-3": {
+   "items": [
+    "VALVE LEFT OR PLACED IN WRONG POSITION, BUT NOT RESULTING IN A TANK, VESSEL, OR SUMP/SEPARATOR OVERFLOW OR FACILITY OVERPRESSURE"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq7-4": {
+   "items": [
+    "NON-THREADED CONNECTION FAILURE"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-cq8-1": {
+   "items": [
+    "40498",
+    "32099",
+    "30829",
+    "5081",
+    "39754",
+    "39401",
+    "32147",
+    "31684",
+    "22610",
+    "40951"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq8-2": {
+   "items": [
+    "19235",
+    "32626",
+    "19570",
+    "180",
+    "189",
+    "18516",
+    "2688",
+    "2456",
+    "19160",
+    "31728"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq8-3": {
+   "items": [
+    "5081",
+    "31618",
+    "22610",
+    "9175",
+    "39944",
+    "32334",
+    "39401",
+    "31684",
+    "10012",
+    "31189"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-cq8-4": {
+   "items": [
+    "40419",
+    "39746",
+    "39043",
+    "31555",
+    "30826",
+    "31684",
+    "22610",
+    "473",
+    "32109",
+    "31822"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-join-1": {
+   "items": [
+    "13120",
+    "31618",
+    "4280",
+    "4900"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-join-2": {
+   "items": [
+    "192.463",
+    "192.465",
+    "192.706"
+   ],
+   "kind": "list",
+   "value": null
+  },
+  "fresh-join-3": {
+   "items": [
+    "12576",
+    "31728",
+    "31618"
+   ],
+   "kind": "ranking",
+   "value": null
+  },
+  "fresh-join-4": {
+   "items": [],
+   "kind": "number",
+   "places": 0,
+   "value": 3338.242
+  },
+  "fresh-unanswerable-1": {
+   "covered": 0,
+   "kind": "unanswerable",
+   "reason": "PHMSA's incident files start on 2010-01-01."
+  },
+  "fresh-unanswerable-2": {
+   "covered": 0,
+   "kind": "unanswerable",
+   "reason": "The data has hazardous liquid, gas transmission, gathering and storage incidents, but none on gas distribution systems."
+  }
+ },
+ "seed": 20261226
+}

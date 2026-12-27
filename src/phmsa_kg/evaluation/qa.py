@@ -16,7 +16,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -239,7 +240,7 @@ def pin(driver: Any, questions: list[Question], path: Path | None = None,
 Answerer = Callable[[str, str], Awaitable[Any]]  # (question text, run ID) -> Answer
 
 
-def _cost_of(run_id: str) -> float:
+def cost_of(run_id: str) -> float:
     return sum(entry["cost"] for entry in spend.read_log(spend.USAGE_LOG)
                if entry.get("run_id") == run_id and "kind" not in entry)
 
@@ -272,7 +273,7 @@ async def _run_all(setup: str, questions: list[Question], gold: dict[str, Any], 
             errors_in_a_row = errors_in_a_row + 1 if error else 0
             results.write(json.dumps({
                 "id": q.id, "cq": q.cq, "kind": q.kind, "setup": setup, "run_id": run_id, "accuracy": accuracy,
-                "cost": _cost_of(run_id), "latency_s": round(time.monotonic() - started, 3), "error": error,
+                "cost": cost_of(run_id), "latency_s": round(time.monotonic() - started, 3), "error": error,
                 "removed_claims": removed, "result": result, "build_id": build,
                 "at": datetime.now(UTC).isoformat(timespec="seconds")}) + "\n")
             results.flush()
@@ -280,8 +281,15 @@ async def _run_all(setup: str, questions: list[Question], gold: dict[str, Any], 
 
 async def _with_setup(setup: str, questions: list[Question], gold: dict[str, Any], out: Path, driver: Any,
                       client: Any, embedder: Any) -> None:
-    """Run with the real setup: the vector or hybrid baseline over `driver`, or an agent over the domain MCP server,
-    opened once for the whole run. No investigation is saved: a run writes nothing to the graph."""
+    """Run every question with the real setup (`answering`)."""
+    async with answering(setup, driver, client, embedder) as answer:
+        await _run_all(setup, questions, gold, answer, out)
+
+
+@asynccontextmanager
+async def answering(setup: str, driver: Any, client: Any = None, embedder: Any = None) -> AsyncIterator[Answerer]:
+    """The real setup, ready to answer: the vector or hybrid baseline over `driver`, or an agent over the domain MCP
+    server, opened once for the whole run. No investigation is saved: a run writes nothing to the graph."""
     if client is None:
         from phmsa_kg.llm.calls import make_async_client
 
@@ -299,7 +307,7 @@ async def _with_setup(setup: str, questions: list[Question], gold: dict[str, Any
                                                     corpus=corpus, run_id=run_id)
             return await baseline.vector_answer(text, client=client, driver=driver, embedder=embedder, run_id=run_id)
 
-        await _run_all(setup, questions, gold, retrieval, out)
+        yield retrieval
         return
     from phmsa_kg.agents import orchestrator, single
     from phmsa_kg.agents.mcp_client import open_tools
@@ -311,7 +319,7 @@ async def _with_setup(setup: str, questions: list[Question], gold: dict[str, Any
             return await orchestrator.run_investigation(text, setup="multi", client=client, tools=tools,
                                                         run_id=run_id, save=False)
 
-        await _run_all(setup, questions, gold, agent, out)
+        yield agent
 
 
 def run(setup: str, questions: list[Question], *, driver: Any, gold: dict[str, Any] | None = None,

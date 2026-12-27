@@ -34,7 +34,7 @@ def _text(name: str) -> str:
     return (QUERIES_DIR / name).read_text()
 
 
-def _is_company(name: str | None) -> bool:
+def is_company(name: str | None) -> bool:
     return bool(name and COMPANY.search(name.upper()))
 
 
@@ -70,7 +70,7 @@ def cq2(driver: Any) -> list[dict[str, Any]]:
         rows = [r for r in _rows(driver, "MATCH (i:Incident)-[:REPORTED_BY]->(o:Operator) WHERE i.significant = $flag "
                                          "AND i.state IS NOT NULL RETURN i.system AS system, i.report_number AS report, "
                                          "o.name AS operator, toString(i.date) AS date, i.state AS state "
-                                         "ORDER BY system, report", {"flag": flag}) if _is_company(r["operator"])]
+                                         "ORDER BY system, report", {"flag": flag}) if is_company(r["operator"])]
         for r in pick(rows, 5, f"cq2-{flag}"):
             out.append(_q(2, f"Was the {SYSTEMS[r['system']]} incident {r['report']}, reported by {r['operator']} "
                              f"for {r['date']} in {r['state']}, a significant incident under PHMSA's definition? "
@@ -156,7 +156,7 @@ def _communities(driver: Any) -> list[dict[str, Any]]:
 
 def cq5(driver: Any) -> list[dict[str, Any]]:
     small = [c for c in _communities(driver) if 3 <= c["size"] <= 20]
-    people = [(c["system"], m) for c in small for m in c["members"] if _is_company(m["name"])]
+    people = [(c["system"], m) for c in small for m in c["members"] if is_company(m["name"])]
     where = {"hl": "hazardous liquid", "gt": "gas transmission"}
     out = []
     for system, m in pick(people, 4, "cq5-list"):
@@ -173,7 +173,7 @@ def cq5(driver: Any) -> list[dict[str, Any]]:
             mine = [c for c in small if c["system"] == system and any(x["id"] == a["id"] for x in c["members"])]
             theirs = [c for c in small if c["system"] == system and c not in mine]
             pool = [m for c in (mine if want_same else theirs) for m in c["members"]
-                    if m["id"] != a["id"] and _is_company(m["name"])]
+                    if m["id"] != a["id"] and is_company(m["name"])]
             pairs += [(system, a, m) for m in pool]
         for system, a, b in pick(pairs, 2, f"cq5-{want_same}"):
             out.append(_q(5, f"Are {a['name']} (operator ID {a['id']}) and {b['name']} (operator ID {b['id']}) in the "
@@ -184,7 +184,7 @@ def cq5(driver: Any) -> list[dict[str, Any]]:
 
 def cq6(driver: Any) -> list[dict[str, Any]]:
     ops = [r for r in _rows(driver, "MATCH (a:Operator)-[:SIMILAR_TO]->(:Operator) RETURN DISTINCT a.operator_id AS id, "
-                                    "a.name AS name ORDER BY id") if _is_company(r["name"])]
+                                    "a.name AS name ORDER BY id") if is_company(r["name"])]
     scores = {r["id"]: r["scores"] for r in _rows(
         driver, "MATCH (a:Operator)-[any:SIMILAR_TO]->(:Operator) WITH a, max(any.as_of) AS latest "
                 "MATCH (a)-[r:SIMILAR_TO {as_of: latest}]->(:Operator) WITH a, r ORDER BY r.rank "
@@ -213,7 +213,7 @@ def cq7(driver: Any) -> list[dict[str, Any]]:
                                      "MATCH (i)-[:HAS_NARRATIVE]->(n:NarrativeChunk) WITH i, o, count(n) AS chunks "
                                      "WHERE chunks <= 3 RETURN i.system AS system, i.report_number AS report, "
                                      "o.name AS operator, toString(i.date) AS date ORDER BY system, report")
-            if _is_company(r["operator"])]
+            if is_company(r["operator"])]
     return [_q(7, f"What specific cause is coded for the {SYSTEMS[r['system']]} incident {r['report']}, reported by "
                   f"{r['operator']} for {r['date']}? Answer with the one specific cause label PHMSA coded (the "
                   "sub-cause, not its broader cause category), and cite the narrative chunks that support it as "
