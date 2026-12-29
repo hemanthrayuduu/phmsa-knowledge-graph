@@ -72,7 +72,7 @@ The one slow tool aggregates over all of the pipe mileage by decade. Every other
 
 ### LLM spend
 
-Every live run used Claude Haiku 5.5, logged by purpose in [costs.md](costs.md) (`phmsa-kg costs --write`). All of them together cost $6.71 over 8,108 model calls, under a spend guard that stops the project at $25.
+Every live run used Claude Haiku 5.5, logged by purpose in [costs.md](costs.md) (`phmsa-kg costs --write`). Up to the release, all of them together cost $6.71 over 8,108 model calls, under a spend guard that stops the project at $25.
 
 | What | Cost |
 |---|---|

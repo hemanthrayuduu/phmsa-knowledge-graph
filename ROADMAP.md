@@ -76,7 +76,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [x] A single agent with the evidence ledger and the citation check
 - [x] The supervisor, three specialists and a report writer, on the same tools
 - [x] Live briefs from both setups
-- [x] Test 6: the agents against vector and hybrid search on 80 reviewed questions ([report](docs/evaluation/test-6-questions.md))
+- [x] Test 6: the agents against vector and hybrid search on 80 reviewed questions ([report](docs/evaluation/test-6-questions.md)), and once more on 40 fresh ones ([report](docs/evaluation/test-6-fresh.md))
 
 **Done when** CQ8 briefs work from both agent setups.
 

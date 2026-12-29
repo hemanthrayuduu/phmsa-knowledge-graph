@@ -66,7 +66,7 @@ The agents' columns are the means of their two runs.
 
 Graph-style questions need the graph, not better retrieval.
 
-**The scores are optimistic.** The three fixes below were made after seeing the first results on these same 80 questions. Each fix is general: one CQ's wording, one prompt and one rule of the check, with no per-question change. But a fresh set of questions would measure them more fairly.
+**The scores are optimistic.** The three fixes below were made after seeing the first results on these same 80 questions. Each fix is general: one CQ's wording, one prompt and one rule of the check, with no per-question change. A fresh set of questions measures them more fairly: on [32 new ones](test-6-fresh.md), the single agent scored 0.87 and the multi-agent system 0.81.
 
 ## What changed after the first runs
 

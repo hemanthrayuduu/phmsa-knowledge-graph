@@ -6,7 +6,7 @@ The goal is a tool that helps a safety regulator decide where to inspect next, w
 
 **[Try the live planner](https://hemanthrayuduu.github.io/phmsa-knowledge-graph/).** Open a state's inspection brief, or ask a question in plain English, and see the records behind the answer as a graph. No sign-up; each visitor can ask 5 questions a day. The first visit after a quiet spell takes about 20 seconds to start.
 
-> **Status: Release 1.0, built and measured.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, for $6.71 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and later work is on the [roadmap](ROADMAP.md).
+> **Status: Release 1.0, built and measured.** Every incident, enforcement case and mileage record is built and loaded into RDF and Neo4j, and the rules graph into GraphDB (or rdflib without a license key). A risk ranking is backtested; communities, look-alikes and central rules are computed in Neo4j; and a domain MCP server, agents that write cited inspection briefs, and a planner app run live on Claude Haiku 5.5. All seven tests are measured, and test 6 again on fresh questions, for $7.36 of model calls in all. The rules are parsed to the paragraph, with defined terms and dated versions, every fact carries its source's provenance, and builds are gated on eight join rates. The numbers are in [Results](#results), the design is in [docs/design](docs/design/design-spec.md), and later work is on the [roadmap](ROADMAP.md).
 
 ## Why a knowledge graph
 
@@ -44,7 +44,7 @@ Details: the [architecture](docs/architecture/architecture.md) and a plain-Engli
 
 ### The seven tests
 
-Every test has a report in [docs/evaluation](docs/evaluation/), and each report names its build, model and prompt versions. The live runs used Claude Haiku 5.5 and cost $6.71 in all ([costs](docs/evaluation/costs.md)).
+Every test has a report in [docs/evaluation](docs/evaluation/), and each report names its build, model and prompt versions. The live runs used Claude Haiku 5.5 and cost $7.36 in all ([costs](docs/evaluation/costs.md)).
 
 | Test | What it measures | Result |
 |---|---|---|
@@ -54,9 +54,10 @@ Every test has a report in [docs/evaluation](docs/evaluation/), and each report 
 | [4](docs/evaluation/test-4-significance.md) | Significance reasoning | The SHACL-AF rule and the OWL class agree with PHMSA's flag on 8,062 of 8,062 incidents |
 | [5](docs/evaluation/test-5-final-orders.md) | The model reading 30 final orders, against 130 hand labels | Macro F1 0.60 (upheld 0.80); the graph keeps the hand labels |
 | [6](docs/evaluation/test-6-questions.md) | 80 competency questions: the agents against text search | Single agent 0.92, multi-agent 0.91 (each the mean of two runs), hybrid search 0.05, vector search 0.01 |
+| [6, fresh](docs/evaluation/test-6-fresh.md) | 40 new questions, fixed before one run, with nothing changed afterward | 32 standard questions: single agent 0.87, multi-agent 0.81, hybrid search 0.00, vector search 0.05. 8 hard ones: 0.63, 0.69, 0.00 and 0.00 |
 | [7](docs/evaluation/test-7-faithfulness.md) | Each brief claim against the evidence it cites, read by a judge model | Supported: multi-agent 86.1%, single agent 76.1%; the judge matched 13 of the maintainer's 17 blind marks |
 
-The scores of tests 6 and 7 are optimistic: general fixes were made after reading the first runs on the same questions and briefs, and each report says which. The [deployment comparison](docs/evaluation/deployment-comparison.md) sets the local deployment, measured on the release build, beside a hosted one.
+The scores of tests 6 and 7 are optimistic: general fixes were made after reading the first runs on the same questions and briefs, and each report says which. The fresh questions are the fairer measure of the agents, though a small one. Two things to know about them: the API refused 20 questions at a spending limit and they were asked again (counted as 0, the agents' standard scores are 0.78 and 0.69), and the scoring code has a mistake that lowers some hard scores (by the written rule, 0.88 and 0.75). The report explains both. The [deployment comparison](docs/evaluation/deployment-comparison.md) sets the local deployment, measured on the release build, beside a hosted one.
 
 ### The full graph
 
@@ -216,7 +217,7 @@ The domain MCP server (`phmsa-kg mcp serve`) offers 22 read-only tools over the 
 
 Two agent setups draft a cited inspection brief or answer a question, with Claude Haiku 5.5 and the domain tools only: a single agent, and a supervisor with three specialists and a report writer. Every tool result gets an evidence ID before the model sees it. Code then checks each claim against that evidence and removes whatever fails. The caveats are not checked. A spend guard shared by every checkout logs each call and stops at $25 of the $30 budget. The planner app (`make app`) makes a state's inspection brief or asks a question through either setup. It shows the agents' steps as they work, and then the answer with a graph of the records behind it, each of which opens. It also reads saved investigations without an API key. [deploy/README.md](deploy/README.md) says how to host a public copy with limited questions.
 
-Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 they score 0.92 and 0.91. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
+Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 the single agent scores 0.92 and the multi-agent system 0.91; on 32 fresh ones, 0.87 and 0.81. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
 
 Release 1.0 is tagged `v1.0.0`, and its data is the snapshot `data-2026-11`. The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits, and the [roadmap](ROADMAP.md) lists later work.
 
@@ -263,6 +264,7 @@ The evaluation, the servers and the maintenance commands:
 .venv/bin/phmsa-kg eval test4                # test 4: the significance rule and the OWL class against PHMSA's flag
 .venv/bin/phmsa-kg eval test5                # test 5: the model's readings of the sampled final orders against hand labels
 .venv/bin/phmsa-kg eval qa                   # test 6: the 80 questions, answered by a setup and scored against gold answers
+.venv/bin/python -m phmsa_kg.evaluation.fresh_run scores   # test 6 again: the scores on the 40 fresh questions (each setup ran once)
 .venv/bin/phmsa-kg eval test7                # test 7: a judge scores each claim against the evidence it cites
 .venv/bin/phmsa-kg mcp serve                 # the domain MCP server over stdio (what an MCP client starts)
 .venv/bin/phmsa-kg mcp neo4j                 # the official Neo4j MCP server, read-only
@@ -296,7 +298,7 @@ src/phmsa_kg/              ingest, CFR parsing, facts, SHACL gate, Neo4j loader,
 deploy/                    a hosted copy of the planner app in one container, and how to put it on Azure
 ontology/                  OWL ontology, SHACL shapes (including the significance rule), Neo4j mapping
 queries/                   SPARQL and Cypher for the competency questions; browser/ has Neo4j Browser queries
-benchmark/                 the 80 questions with gold answers, the narrative pilot sample, final-order labels
+benchmark/                 the 80 questions and the 40 fresh ones with gold answers, the narrative pilot sample, final-order labels
 tests/                     unit tests, plus data and Neo4j tests that skip when unavailable
   fixtures/data/           two operators' rows of every source (Enbridge and Equitrans Midstream), so CI builds and verifies
 docs/
