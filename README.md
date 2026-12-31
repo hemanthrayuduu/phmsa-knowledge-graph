@@ -219,7 +219,37 @@ Two agent setups draft a cited inspection brief or answer a question, with Claud
 
 Both setups run live on Claude Haiku 5.5; a live run needs `ANTHROPIC_API_KEY` in the environment or in `.env`. On the 80 competency questions of test 6 the single agent scores 0.92 and the multi-agent system 0.91; on 32 fresh ones, 0.87 and 0.81. In test 7 a judge model found 86.1% of the multi-agent system's brief claims, and 76.1% of the single agent's, fully supported by the evidence they cite. A brief costs about $0.02. The agents work from the top 5 units of the ranking, so a brief can be no more accurate than that excerpt: in the backtest, P@10 for hazardous liquid was 0.150, about one correct pick in seven.
 
-Release 1.0 is tagged `v1.0.0`, and its data is the snapshot `data-2026-11`. The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits, and the [roadmap](ROADMAP.md) lists later work.
+Release 1.0 is tagged `v1.0.0`. It was built from the snapshot `data-2026-11`, which `data-2026-12` has replaced: the same data with more names removed ([data/README.md](data/README.md)). The [release notes](docs/release-notes/1.0.md) list what 1.0 holds and its known limits, and the [roadmap](ROADMAP.md) lists later work.
+
+## Safety, privacy and standards
+
+This project is safe to read, run and try as a research demonstration. It is not a certified safety product, and nobody should decide where to inspect, dig or operate a pipeline from its answers alone.
+
+**What keeps it safe:**
+
+- **AI answers are checked and labeled.** Code compares each claim with the records it cites and removes a claim that fails. Every answer on the planner page says that AI wrote it, in words and in a form that programs can read. Answers can still be wrong: on fresh questions the agents scored 0.87 and 0.81 out of 1, and in the backtest about one hazardous liquid pick in seven was right.
+- **The AI can only read the graph.** Its free-form query tools accept one read statement and return at most 50 rows. The public copy's database is read-only, and nothing outside its container can reach it.
+- **Personal details are removed from the data.** The names, e-mail addresses and phone numbers of the people who filed reports are gone, and so is every name found in the review of the incident narratives and orders. A name written without a title such as "Mr." can still remain in the download, as it does in PHMSA's own files. The public site leaves the narratives out. [data/README.md](data/README.md) says what was removed.
+- **Visitors are not tracked.** The planner page has no sign-up, ads or analytics. A question goes to Anthropic's API to be answered, so don't type personal information into it. The site keeps the answer for an hour at most, and counts questions by a scrambled form of the visitor's internet address, with a key that changes each day.
+- **The code is watched.** GitHub scans the repository for leaked keys and flawed libraries, and a [weekly check](.github/workflows/audit.yml) compares every pinned Python library with the public lists of known flaws. On 31 December 2026 one was open: Pillow 13.0.0 has a flaw with no fix yet, in a function (`ImageMath`) that this project doesn't use.
+
+**Standards it uses:**
+
+| For | Standard |
+|---|---|
+| The graph and its vocabulary | W3C RDF, RDFS, OWL 2, SKOS and XML Schema datatypes; Dublin Core terms; schema.org |
+| Checking the data | W3C SHACL, with SHACL rules |
+| Asking questions | W3C SPARQL for RDF; Cypher for Neo4j |
+| Where each fact came from | W3C PROV-O |
+| Tools for AI agents | Model Context Protocol (MCP) |
+| Marking AI-written answers | schema.org's `digitalSourceType`, with the press industry's (IPTC) term for text made by a trained model |
+| Checking downloads | SHA-256 checksums |
+
+**Laws people ask about.** This is the author's reading, not legal advice, and no lawyer or auditor has reviewed the project.
+
+- **HIPAA (US health privacy) doesn't apply.** It covers health care providers, health plans, clearinghouses and the companies that handle patient data for them. This project is none of these and holds no patient records.
+- **EU AI Act.** This is a free, open-source student project, and it isn't clear that the Act reaches it. The part most likely to matter is Article 50: tell people when they are dealing with AI, and mark AI-written text so that software can detect it. The planner page is built to do both. The Act's high-risk rules cover AI used as a safety component of critical infrastructure, such as a gas supply. This project isn't one and must not be used as one.
+- **Not claimed:** the project has no security certification (such as ISO 27001 or SOC 2), no outside audit and no formal accessibility review.
 
 ## Run it
 
@@ -318,7 +348,7 @@ The full layout the project grows into is in the [architecture document](docs/ar
 
 ## Data and license
 
-The data is open government data from PHMSA and the Office of the Federal Register (eCFR); the snapshot is published as a [GitHub release](https://github.com/hemanthrayuduu/phmsa-knowledge-graph/releases), and [data/README.md](data/README.md) lists sources, dates and how to download it. Contact details of the people who filed reports were removed before publishing. The data is not covered by this repository's license. Code and documentation are licensed under the [Apache License 2.0](LICENSE).
+The data is open government data from PHMSA and the Office of the Federal Register (eCFR); the snapshot is published as a [GitHub release](https://github.com/hemanthrayuduu/phmsa-knowledge-graph/releases), and [data/README.md](data/README.md) lists sources, dates and how to download it. Contact details of the people who filed reports were removed before publishing ([Safety, privacy and standards](#safety-privacy-and-standards)). The data is not covered by this repository's license. Code and documentation are licensed under the [Apache License 2.0](LICENSE).
 
 ## Author
 

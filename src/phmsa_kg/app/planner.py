@@ -301,6 +301,7 @@ def answer_page(row: dict[str, Any]) -> None:
         place = views.brief_place(ledger) if brief else None
         st.title(views.plain(f"{place}: inspect these first" if place else row.get("question", "")))
         st.caption(answer_line(row))
+        views.render_ai_mark(by_claude=bool(row.get("live")) or row.get("saved_by") == "agent")
         found, drawing = st.columns([5, 7], gap="large")
         with found:
             if brief:

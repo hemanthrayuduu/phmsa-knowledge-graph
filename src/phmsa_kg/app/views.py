@@ -8,6 +8,7 @@ Every rule a brief or an answer cites is an alleged violation, never a finding: 
 from __future__ import annotations
 
 import html
+import json
 import re
 from collections.abc import Callable
 from datetime import date
@@ -17,6 +18,7 @@ import streamlit as st
 
 ALLEGED = "Rules come from enforcement cases. Each is an alleged violation, not a finding that the operator broke it."
 RECORD_ALLEGED = "An alleged violation: the citation as an enforcement case recorded it, not a finding."
+AI_SOURCE = "https://schema.org/TrainedAlgorithmicMediaDigitalSource"  # made by a trained model; IPTC's term too
 SAVERS = {"agent": "saved by the agent", "client": "saved by an MCP client (its ledger is the client's own)"}
 SYSTEMS = {"hl": "hazardous liquid", "gt": "gas transmission"}
 STATES = {
@@ -86,6 +88,18 @@ def saved_line(row: dict[str, Any]) -> str:
     if row.get("earlier_build"):
         line += ". It was made on an earlier build than the database holds now"
     return line
+
+
+def render_ai_mark(by_claude: bool) -> None:
+    """Say that AI wrote the answer: in words for the visitor, and as schema.org's term for a program. The mark is fixed
+    text with nothing of the answer in it, so it is the one place where the page lets a script element through."""
+    facts = {"@context": "https://schema.org", "@type": "CreativeWork", "digitalSourceType": AI_SOURCE}
+    if by_claude:
+        facts["creditText"] = "Written by Claude, Anthropic's AI model"
+    st.html(f'<p class="ai-mark" data-digital-source-type="{AI_SOURCE}">Written by AI'
+            f'{" (Claude, from Anthropic)" if by_claude else ""}. It can be wrong: check the records it cites, and don’t '
+            f'base a safety decision on it.</p><script type="application/ld+json">{json.dumps(facts)}</script>',
+            unsafe_allow_javascript=True)
 
 
 def place(state: str, system: str) -> str:

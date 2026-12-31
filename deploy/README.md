@@ -70,7 +70,7 @@ The compose file takes `ANTHROPIC_API_KEY` from `.env`, and live questions spend
 `azure-app.yaml` describes the app: at most one copy, and none when nobody is visiting. It runs in either type of environment, both billed by use. After a stop, an *express* one answered the next visitor in about 13 seconds, and a *standard* one (`WorkloadProfiles`) in 30 to 56, in five tries each. Only a standard one can have a custom domain, so with an express one, let the domain forward to the app's address. Name the type when you create it.
 
 ```sh
-export LOCATION=canadacentral TAG=1.0.0-4 REGISTRY=<name>.azurecr.io STORAGE=<a storage account name nobody has>
+export LOCATION=canadacentral TAG=1.0.0-5 REGISTRY=<name>.azurecr.io STORAGE=<a storage account name nobody has>
 docker buildx build --platform linux/amd64 -f deploy/Dockerfile --provenance=false . \
   --output type=image,name=$REGISTRY/phmsa-kg-hosted:$TAG,push=true,compression=zstd,force-compression=true,oci-mediatypes=true
 az group create -n rg-phmsa-kg -l $LOCATION

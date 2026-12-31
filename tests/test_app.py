@@ -3,6 +3,7 @@ every sentence here is made up."""
 
 import ast
 import html
+import json
 import re
 import threading
 from pathlib import Path
@@ -221,6 +222,29 @@ def test_an_answer_with_no_single_result_says_what_there_is(monkeypatch, stand_i
     monkeypatch.setattr(orchestrator, "graph_of", lambda result, ledger: GRAPH if records else {"nodes": [], "edges": []})
     found = [str(element.value) for element in answer_of(app, ANSWER_IRI).markdown]
     assert any(says in value for value in found) if says else "A made-up fact." in found[0]
+
+
+def ai_facts(app) -> list[dict]:
+    """The marks a program can read: the JSON-LD blocks of the page."""
+    return [json.loads(found) for part in pages_html(app)
+            for found in re.findall(r'<script type="application/ld\+json">(.*?)</script>', part, re.DOTALL)]
+
+
+@pytest.mark.parametrize("iri", [BRIEF_IRI, ANSWER_IRI])
+def test_every_answer_says_that_ai_wrote_it_to_people_and_to_programs(app, iri):
+    assert not ai_facts(app)  # the first page is not an answer
+    answer_of(app, iri)
+    assert "Written by AI (Claude, from Anthropic). It can be wrong" in shown(app)
+    [facts] = ai_facts(app)
+    assert facts["@context"] == "https://schema.org" and facts["creditText"] == "Written by Claude, Anthropic's AI model"
+    assert facts["digitalSourceType"] == "https://schema.org/TrainedAlgorithmicMediaDigitalSource"
+    assert any(f'data-digital-source-type="{facts["digitalSourceType"]}"' in part for part in pages_html(app))
+
+
+def test_an_answer_another_program_saved_is_not_called_claudes(stand_in, app):
+    stand_in[BRIEF_IRI] = saved(saved_by="client")
+    answer_of(app)
+    assert "Written by AI. It can be wrong" in shown(app) and "creditText" not in ai_facts(app)[0]
 
 
 def test_a_client_save_is_marked_and_an_earlier_build_is_said(stand_in, app):
