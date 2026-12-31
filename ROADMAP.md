@@ -90,7 +90,7 @@ This page shows where the PHMSA Knowledge Graph stands and what comes next. The 
 - [x] Reports for all seven tests in `docs/evaluation/`
 - [x] The final-order outcomes: 103 hand-labelled outcomes in the graph, and test 5 scores the model against the labels
 - [x] Release notes ([docs/release-notes/1.0.md](docs/release-notes/1.0.md)) and the results in the README
-- [x] The snapshot `data-2026-11` published as a release, and the version tagged 1.0
+- [x] The snapshot `data-2026-11` published as a release, and the version tagged 1.0. `data-2026-12` has since replaced the snapshot: the same data, with the reviewed names removed from every record ([data/README.md](data/README.md))
 
 ## Later
 

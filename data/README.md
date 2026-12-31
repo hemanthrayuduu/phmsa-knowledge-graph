@@ -7,12 +7,12 @@ The project is built from snapshots of public data. The snapshot files are not s
 From the repository root:
 
 ```bash
-gh release download data-2026-11 --repo hemanthrayuduu/phmsa-knowledge-graph --dir data
-unzip data/phmsa-kg-data-2026-11.zip -d data
+gh release download data-2026-12 --repo hemanthrayuduu/phmsa-knowledge-graph --dir data
+unzip data/phmsa-kg-data-2026-12.zip -d data
 (cd data && shasum -a 256 -c SHA256SUMS)
 ```
 
-This creates `data/raw/` with the files below. Most folders keep the publisher's file names. The exceptions are `raw/final_orders_sample/`, whose texts are named by case number (`<CPF>.txt`, with `manifest.csv` beside them), and `raw/ecfr_title49_versions/`, whose files are named by date. The eCFR folders hold files fetched by this project's own commands with names this project chose (`part-*.xml`, `versions-*.json`). [`snapshot.json`](snapshot.json) names the snapshot and says what each source's data is as of. The previous snapshot, `data-2026-10`, has been withdrawn: it was published before names were removed from the incident narratives, and `data-2026-11` replaces it.
+This creates `data/raw/` with the files below. Most folders keep the publisher's file names. The exceptions are `raw/final_orders_sample/`, whose texts are named by case number (`<CPF>.txt`, with `manifest.csv` beside them), and `raw/ecfr_title49_versions/`, whose files are named by date. The eCFR folders hold files fetched by this project's own commands with names this project chose (`part-*.xml`, `versions-*.json`). [`snapshot.json`](snapshot.json) names the snapshot and says what each source's data is as of. Two earlier snapshots have been withdrawn: `data-2026-10`, published before names were removed from the incident narratives, and `data-2026-11`, which still held some of the reviewed names.
 
 ## What is in the snapshot
 
@@ -30,7 +30,13 @@ This creates `data/raw/` with the files below. Most folders keep the publisher's
 
 Left out of the snapshot because they are outside the project's scope or duplicate other files: gas distribution annual reports, incident files before 2010 and for gas distribution and LNG, the incident files without PHMSA's flags, and the per-part `.csv` copies of the annual reports.
 
-## What is new in data-2026-11
+## What is new in data-2026-12
+
+The same files and figures as `data-2026-11`, with 85 more mentions of names replaced by `[NAME]`, in 43 incident narratives and 20 order texts. They name people whom the review had already removed where it found them, but who also stood in other records, or in the same order, without a title. The scrub tool now removes a reviewed full name from every record, and the check before a release fails if one is left. A comparison confirmed that those narratives and order texts differ in nothing but the names, and that every other file and cell is unchanged.
+
+Release 1.0 and its test reports were made from `data-2026-11`. The reports were not run again, because the names play no part in the counts, the links or the rankings.
+
+## What was new in data-2026-11
 
 `data-2026-11` keeps every file of `data-2026-10` and adds:
 
@@ -51,7 +57,7 @@ PHMSA's incident and annual-report files include the names, job titles, e-mail a
 
 From `data-2026-11`:
 
-- **Names in incident narratives and order texts:** each honorific (Mr, Mrs, Ms, Miss or Dr, in any case, with or without a period) followed by a capitalized name was listed and reviewed by hand once. Each real name was replaced with `[NAME]`: the person's full name where it continues past the match, and the person's other mentions in the same narrative or order. Two other people those narratives name were removed too. False hits, such as "MS" for Mississippi, "DR" for drive or a vessel named after a person, were kept. The review changed 31 narratives (18 hazardous liquid, 13 gas) and 28 of the 30 order texts.
+- **Names in incident narratives and order texts:** each honorific (Mr, Mrs, Ms, Miss or Dr, in any case, with or without a period) followed by a capitalized name was listed and reviewed by hand once. Each real name was replaced with `[NAME]`: the person's full name where it continues past the match, and the person's other mentions in the same narrative or order. Two other people those narratives name were removed too. False hits, such as "MS" for Mississippi, "DR" for drive or a vessel named after a person, were kept. The review changed 31 narratives (18 hazardous liquid, 13 gas) and 28 of the 30 order texts. Since `data-2026-12`, a full name removed from one record is removed from all of them.
 - **Order texts:** the 29 e-mail addresses and 14 phone numbers they held were replaced with `[email removed]` and `[phone removed]`, as in the narratives. A check before release confirms that no narrative or order text holds an e-mail address or phone number, and that every name candidate left was reviewed and kept.
 
 Everything else is exactly as published. In the workbooks, the edit touched only those cells and the matching entries in each file's shared-string table, and a check confirmed that every other cell is unchanged. A name written without an honorific, such as that of the official who signs an order, can remain where the review didn't see it; the project scans narratives before indexing them. The original files are available from the publishers above.

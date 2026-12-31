@@ -1,7 +1,8 @@
 """Remove names, e-mail addresses and phone numbers from a staged snapshot's narratives and order texts.
 
 Names are found by their honorific and reviewed once: each candidate goes to a review list in `private/`, the reviewer
-marks it `scrub` or `keep`, and the reviewed spans become `[NAME]`. E-mail addresses and phone numbers are removed
+marks it `scrub` or `keep`, and the reviewed spans become `[NAME]`. A full name reviewed in one record is then removed
+from every other record that holds it, with or without an honorific. E-mail addresses and phone numbers are removed
 without review, with the markers data-2026-10 used. A workbook keeps every cell but the narratives that change.
 """
 
@@ -93,6 +94,32 @@ def _whole(span: str) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(span)}(?!\w)")
 
 
+def _full_name(span: str) -> re.Pattern[str] | None:
+    """A reviewed span's full name wherever it stands: in any case, without its honorific, with or without a middle
+    initial, and across a line break. None for a span with one name word, which may be a place or another person."""
+    words = [word.strip(".,;:") for word in re.sub(rf"^{_TITLE}(?:\.\s*|\s+)", "", span.strip()).split()]
+    words = [word for word in words if len(word) > 1]
+    if len(words) < 2:
+        return None
+    return re.compile(r"(?<!\w)" + r"\s+(?:[A-Za-z]\.?\s+)?".join(map(re.escape, words)) + r"(?!\w)", re.IGNORECASE)
+
+
+def other_mentions(records: Iterable[tuple[str, str, str]],
+                   spans: dict[tuple[str, str], list[str]]) -> dict[tuple[str, str], list[str]]:
+    """Where each full name the review scrubs stands in any of the `(source, key, text)` records, as it is written
+    there, sorted. In a record that holds the full name, the capitalized surname on its own counts too."""
+    names = {found.pattern: found for each in spans.values() for span in each if (found := _full_name(span))}
+    mentions: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for source, key, text in records:
+        for name in names.values():
+            hits = [hit.group(0) for hit in name.finditer(text)]
+            if hits:
+                surname = re.compile(_whole(hits[0].split()[-1]).pattern, re.IGNORECASE)
+                alone = (hit.group(0) for hit in surname.finditer(name.sub(" ", text)))
+                mentions[source, key].update(hits, (word for word in alone if word[0].isupper()))
+    return {record: sorted(found) for record, found in mentions.items()}
+
+
 def scrub_text(text: str, spans: Iterable[str]) -> str:
     """`text` with each e-mail address and phone number replaced by `[email removed]` or `[phone removed]`; then each
     span, where it stands as whole words, replaced by [NAME]. The addresses go first, so a name inside one can't break
@@ -178,8 +205,8 @@ def check_privacy(records: Iterable[tuple[str, str, str]], keeps: set[tuple[str,
                   scrubs: dict[int, tuple[str, str, str]]) -> None:
     """Raise ScrubIncomplete naming each e-mail address and phone number left in the records, each name candidate
     that isn't a reviewed keep, and each `scrub` row of the review that wasn't applied: no record has its source and
-    key, or its span still stands in the record. A release checks the staged texts this way first. A review row is
-    named by its number, never by its span."""
+    key, its span still stands in the record, or its full name stands in another one. A release checks the staged texts
+    this way first. A review row is named by its number, never by its span."""
     problems: list[str] = []
     texts: dict[tuple[str, str], list[str]] = defaultdict(list)
     for source, key, text in records:
@@ -193,6 +220,10 @@ def check_privacy(records: Iterable[tuple[str, str, str]], keeps: set[tuple[str,
             problems.append(f"review row {number}: {source} {key} matches no staged record")
         elif any(_whole(span).search(text) for text in texts[source, key]):
             problems.append(f"review row {number}: its span is still in {source} {key}")
+        everywhere = [(where, record, text) for (where, record), found in texts.items() for text in found]
+        problems += [f"{where} {record}: a name that review row {number} removes elsewhere"
+                     for where, record in other_mentions(everywhere, {(source, key): [span]})
+                     if (where, record) != (source, key)]
     if problems:
         raise ScrubIncomplete(problems)
 
@@ -210,11 +241,14 @@ def staged_texts(stage_dir: Path) -> Iterator[tuple[str, str, str]]:
 
 
 def apply_review(stage_dir: Path, spans: dict[tuple[str, str], list[str]]) -> dict[str, int]:
-    """Scrub the staged narratives and order texts in place: the review's spans, and contact details everywhere.
+    """Scrub the staged narratives and order texts in place: the review's spans, the full names among them in every
+    other record, and contact details everywhere.
 
     Returns how many narratives or texts changed, by incident file and for the order folder.
     """
     stage_dir = Path(stage_dir)
+    also = other_mentions(staged_texts(stage_dir), spans)
+    spans = {record: [*spans.get(record, []), *also.get(record, [])] for record in spans.keys() | also.keys()}
     changed: dict[str, int] = {}
     for source, sheet in NARRATIVES.items():
         path = stage_dir / source

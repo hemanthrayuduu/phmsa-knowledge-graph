@@ -11,14 +11,17 @@ from phmsa_kg.snapshot.scrub import (
     PHONE,
     REVIEW_COLUMNS,
     ScrubIncomplete,
+    apply_review,
     changed_cells,
     check_privacy,
     find_names,
+    other_mentions,
     read_keeps,
     read_review,
     read_scrubs,
     scrub_text,
     scrub_workbook,
+    staged_texts,
 )
 
 
@@ -197,6 +200,42 @@ def test_gate_refuses_an_unapplied_scrub_row(tmp_path):
     assert failure.value.problems == [  # each names the review row, never the span
         "review row 3: its span is still in raw/x.xlsx 20200002",
         "review row 4: raw/x.xlsx 20209999 matches no staged record"]
+
+
+REVIEWED = {("raw/o/1.txt", "1"): ["Ms. Jane Doe", "Mr. Roe"]}  # a full name, and a surname on its own
+
+
+@pytest.mark.parametrize("text, found", [
+    ("PER JANE DOE, THE PUMP WAS RESET", ["JANE DOE"]),  # no title, and in capitals
+    ("Jane Q. Doe called. Later Doe left.", ["Doe", "Jane Q. Doe"]),  # a middle initial, then the surname alone
+    ("JANE\nDOE ARRIVED", ["JANE\nDOE"]),
+    ("DOE CREEK AND MR. ROE", []),  # a surname alone may be a place or another person: the review decides those
+    ("JANE DOERING", []),
+])
+def test_a_reviewed_full_name_is_found_in_every_record(text, found):
+    records = [("raw/x.xlsx", "20200001", text)]
+    assert other_mentions(records, REVIEWED) == ({("raw/x.xlsx", "20200001"): found} if found else {})
+
+
+def test_a_name_reviewed_in_one_record_is_scrubbed_from_every_record(tmp_path):
+    from conftest import write_incident_sheet
+
+    for path, sheet in NARRATIVES.items():
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        text = "PER JANE DOE THE PUMP WAS RESET" if sheet.startswith("hl") else "NEAR DOE CREEK"
+        write_incident_sheet(target.parent, sheet, [{"REPORT_NUMBER": "20200001", "NARRATIVE": text}])
+    orders = tmp_path / ORDERS
+    orders.mkdir(parents=True)
+    (orders / "1.txt").write_text("Dear Ms. Jane Doe:")
+    review = {(f"{ORDERS}/1.txt", "1"): ["Ms. Jane Doe"]}
+    scrubs = {2: (f"{ORDERS}/1.txt", "1", "Ms. Jane Doe")}
+    with pytest.raises(ScrubIncomplete) as failure:  # the release gate finds it too, and doesn't print it
+        check_privacy([("raw/x.xlsx", "20200001", "PER JANE DOE"), (f"{ORDERS}/1.txt", "1", "[NAME]")], set(), scrubs)
+    assert failure.value.problems == ["raw/x.xlsx 20200001: a name that review row 2 removes elsewhere"]
+    assert list(apply_review(tmp_path, review).values()) == [1, 0, 1]
+    assert [text for _, _, text in staged_texts(tmp_path)] == [
+        "PER [NAME] THE PUMP WAS RESET", "NEAR DOE CREEK", "Dear [NAME]:"]
 
 
 @pytest.mark.parametrize("number", ["713-555-0100 x123", "(713) 555-0100 ext. 45", "713.555.0100 Ext 4567",
