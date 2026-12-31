@@ -13,7 +13,7 @@ defusedxml==0.7.1
 docstring_parser==0.18.0
 et_xmlfile==2.0.0
 fastembed==0.9.1
-filelock==4.2.10
+filelock==4.7.0
 flatbuffers==25.12.19
 fsspec==2026.9.0
 h11==0.16.0
@@ -44,7 +44,7 @@ neo4j==6.4.1
 numpy==2.5.4
 onnxruntime==1.32.0
 openpyxl==3.1.5
-opentelemetry-api==1.45.1
+opentelemetry-api==1.46.2
 owlrl==7.6.2
 packaging==26.3
 pandas==3.1.0
@@ -62,7 +62,7 @@ pydeck==0.9.3
 Pygments==2.21.0
 PyJWT==2.15.1
 pyparsing==3.3.3
-pypdf==6.21.4
+pypdf==7.4.2
 pyshacl==0.40.2
 pytest==9.2.0
 pytest-timeout==2.4.0

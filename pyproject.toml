@@ -22,7 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-timeout>=2.3", "ruff>=0.6", "mypy>=2.4.0", "types-PyYAML>=6.0.12.20260906"]
-snapshot = ["pypdf>=6.21.4"]
+snapshot = ["pypdf>=7.2.0"]
 agents = ["anthropic[mcp]>=1.1", "httpx>=0.28"]
 embed = ["fastembed>=0.9"]
 app = ["streamlit>=1.50"]

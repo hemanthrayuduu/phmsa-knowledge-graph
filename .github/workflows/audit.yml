@@ -1,0 +1,22 @@
+# Checks the pinned libraries against the public lists of known security flaws, every Monday and when the pins change.
+# It fails when a flaw has a fixed version to move to. A flaw with no fix yet is printed, and doesn't fail the check.
+name: library audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  push:
+    paths: [requirements.lock, .github/workflows/audit.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run pip-audit -r requirements.lock --no-deps --disable-pip --format json --output audit.json || test -s audit.json
+      - run: jq -r '.dependencies[] | .name as $name | .version as $version | .vulns[]? | "\($name) \($version) \(.id), fixed in \(if .fix_versions == [] then "no version yet" else (.fix_versions | join(", ")) end)"' audit.json
+      - run: jq -e '[.dependencies[].vulns[]? | select(.fix_versions != [])] == []' audit.json
