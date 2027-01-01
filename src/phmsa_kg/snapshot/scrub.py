@@ -1,9 +1,10 @@
 """Remove names, e-mail addresses and phone numbers from a staged snapshot's narratives and order texts.
 
 Names are found by their honorific and reviewed once: each candidate goes to a review list in `private/`, the reviewer
-marks it `scrub` or `keep`, and the reviewed spans become `[NAME]`. A full name reviewed in one record is then removed
-from every other record that holds it, with or without an honorific. E-mail addresses and phone numbers are removed
-without review, with the markers data-2026-10 used. A workbook keeps every cell but the narratives that change.
+marks it `scrub` or `keep`, and the reviewed spans become `[NAME]`. The reviewer can add a row for a name that stands
+without an honorific. A full name reviewed in one record is then removed from every other record that holds it, with or
+without an honorific. E-mail addresses and phone numbers are removed without review, with the markers data-2026-10
+used. A workbook keeps every cell but the narratives that change.
 """
 
 from __future__ import annotations
@@ -104,10 +105,19 @@ def _full_name(span: str) -> re.Pattern[str] | None:
     return re.compile(r"(?<!\w)" + r"\s+(?:[A-Za-z]\.?\s+)?".join(map(re.escape, words)) + r"(?!\w)", re.IGNORECASE)
 
 
+# After a surname, a word that makes it a place's or a company's name: Harris County, Morrow Construction.
+_PLACE_OR_COMPANY = re.compile(
+    r"(?:['’]s)?[ \-]+(?:county|parish|city|township|creek|river|lake|island|bay|road|rd|street|st|avenue|ave|highway|hwy|"
+    r"ranch|farms?|field|unit|station|terminal|plant|facility|pipelines?|pipe|line|midstream|energy|gas|oil|petroleum|"
+    r"products|partners|operations|company|co|inc|llc|lp|corp|corporation|services?|construction|trucking|excavating|"
+    r"excavation|drilling|contracting|contractors|brothers|bros|valves?|pumps?)\b", re.IGNORECASE)
+
+
 def other_mentions(records: Iterable[tuple[str, str, str]],
                    spans: dict[tuple[str, str], list[str]]) -> dict[tuple[str, str], list[str]]:
     """Where each full name the review scrubs stands in any of the `(source, key, text)` records, as it is written
-    there, sorted. In a record that holds the full name, the capitalized surname on its own counts too."""
+    there, sorted. In a record that holds the full name, the capitalized surname on its own counts too, unless the
+    record also uses it as the name of a place or a company."""
     names = {found.pattern: found for each in spans.values() for span in each if (found := _full_name(span))}
     mentions: dict[tuple[str, str], set[str]] = defaultdict(set)
     for source, key, text in records:
@@ -115,8 +125,11 @@ def other_mentions(records: Iterable[tuple[str, str, str]],
             hits = [hit.group(0) for hit in name.finditer(text)]
             if hits:
                 surname = re.compile(_whole(hits[0].split()[-1]).pattern, re.IGNORECASE)
-                alone = (hit.group(0) for hit in surname.finditer(name.sub(" ", text)))
-                mentions[source, key].update(hits, (word for word in alone if word[0].isupper()))
+                rest = name.sub(" ", text)
+                alone = [hit for hit in surname.finditer(rest) if hit.group(0)[0].isupper()]
+                if any(_PLACE_OR_COMPANY.match(rest, hit.end()) for hit in alone):
+                    alone = []  # the review decides these
+                mentions[source, key].update(hits, (hit.group(0) for hit in alone))
     return {record: sorted(found) for record, found in mentions.items()}
 
 

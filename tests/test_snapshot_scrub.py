@@ -211,6 +211,8 @@ REVIEWED = {("raw/o/1.txt", "1"): ["Ms. Jane Doe", "Mr. Roe"]}  # a full name, a
     ("JANE\nDOE ARRIVED", ["JANE\nDOE"]),
     ("DOE CREEK AND MR. ROE", []),  # a surname alone may be a place or another person: the review decides those
     ("JANE DOERING", []),
+    ("JANE DOE (DOE COUNTY SHERIFF) CALLED", ["JANE DOE"]),  # the surname is a place's or a company's name here too
+    ("JANE DOE OF DOE CONSTRUCTION. DOE LEFT", ["JANE DOE"]),
 ])
 def test_a_reviewed_full_name_is_found_in_every_record(text, found):
     records = [("raw/x.xlsx", "20200001", text)]

@@ -1,6 +1,6 @@
 """Copy the graph into an empty Neo4j for a hosted copy, without the incident narratives.
 
-A narrative is free text that a person wrote, and a name without a title can remain in one (`data/README.md`). The
+A narrative is free text that a person wrote, and a name can remain in one (`data/README.md`). The
 hosted page never shows narratives, so they stay out, and so do the saved investigations that quote one. The records are
 copied into a new database, because a deleted record's text stays in Neo4j's files until something overwrites it.
 

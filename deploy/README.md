@@ -25,7 +25,7 @@ The count is one small JSON document outside the container, which forgets everyt
 
 A visitor is an internet address, so people who share one share its five questions, and someone who changes address gets five more. The daily and monthly limits hold for everyone together. A spend limit on the API key's workspace is a second stop, outside the app.
 
-**What the hosted graph leaves out:** the incident narratives, and any saved investigation that quotes one. A narrative is free text, and a name written without a title can remain in one ([data/README.md](../data/README.md)). The page never shows them, and a question about a report's wording finds nothing. `hosted_copy` copies the rest into a new database, since text deleted from a Neo4j database stays in its files for a time.
+**What the hosted graph leaves out:** the incident narratives, and any saved investigation that quotes one. A narrative is free text, and a name can remain in one ([data/README.md](../data/README.md)). The page never shows them, and a question about a report's wording finds nothing. `hosted_copy` copies the rest into a new database, since text deleted from a Neo4j database stays in its files for a time.
 
 ## Make the graph file and the rules files
 
